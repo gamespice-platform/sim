@@ -163,6 +163,7 @@ pub(crate) fn pass(source: &Skel, target: &mut Skel, covers: &Array<Gd<MeshInsta
 impl GSSimWornPose {
     #[func]
     fn follow_worn(mut worn: Worn, sk: Option<Skel>) {
+        let _entered = crate::stock::entered(&worn, "follow");
         if let Some(sk) = sk {
             follow(&mut worn, sk);
         }
@@ -173,6 +174,7 @@ impl GSSimWornPose {
     }
     #[func]
     fn stand_worn(mut worn: Worn) {
+        let _entered = crate::stock::entered(&worn, "_stand");
         stand(&mut worn);
     }
 }

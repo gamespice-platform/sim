@@ -70,6 +70,7 @@ impl GSSimDeathrunGameNode {
     }
     #[func(gd_self)]
     fn tick_once(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "tick_once");
         tick_once(this.upcast(), tick);
     }
     #[func(gd_self)]
@@ -82,6 +83,7 @@ impl GSSimDeathrunGameNode {
     }
     #[func(gd_self)]
     fn _step(this: Gd<Self>, delta: f64) {
+        let _entered = crate::stock::entered(&this, "_step");
         step(this.upcast(), delta);
     }
 }
@@ -787,5 +789,5 @@ fn step(mut game: Obj, delta: f64) {
 
 #[godot_api(secondary)]
 impl GSSimDeathrunGameNode{
-#[func(gd_self)]fn toggle_flashlight(this:Gd<Self>,id:StringName)->bool{crate::round_use::controls::light(&mut this.upcast(),&id)}
+#[func(gd_self)]fn toggle_flashlight(this:Gd<Self>,id:StringName)->bool{let _entered=crate::stock::entered(&this,"toggle_flashlight");crate::round_use::controls::light(&mut this.upcast(),&id)}
 }

@@ -287,6 +287,7 @@ impl GSSimDeliveryNode {
     }
     #[func(gd_self)]
     fn in_lot(this: Gd<Self>, key: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "in_lot");
         choice::in_lot(&mut this.upcast(), &key)
     }
     /// What a garage button or a key asks for, answered by this world without a bridge.
@@ -316,6 +317,7 @@ impl GSSimDeliveryNode {
     }
     #[func(gd_self)]
     fn toggle_flashlight(this: Gd<Self>, key: StringName) -> Variant {
+        let _entered = crate::stock::entered(&this, "toggle_flashlight");
         flashlight(&mut this.upcast(), &key)
     }
 }

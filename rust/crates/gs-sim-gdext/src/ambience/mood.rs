@@ -477,6 +477,7 @@ pub(super) fn choose(native: &GSSimAmbience, layer: &mut Obj, manager: &Gd<Node>
 impl GSSimAmbienceNode {
     #[func(gd_self)]
     fn _choose(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_choose");
         let mut layer = this.upcast::<Object>();
         if let Ok(native) = layer.get("_native").try_to::<Gd<GSSimAmbience>>()
             && let Ok(manager) = layer.get("manager").try_to::<Gd<Node>>()
@@ -486,10 +487,12 @@ impl GSSimAmbienceNode {
     }
     #[func(gd_self)]
     fn _switch(this: Gd<Self>, to: StringName, fade: f64) {
+        let _entered = crate::stock::entered(&this, "_switch");
         switch(&mut this.upcast(), to, fade);
     }
     #[func(gd_self)]
     fn _apply_mood(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_apply_mood");
         let mut layer = this.upcast::<Object>();
         if let Some(config) = obj(&layer, "config") {
             apply(&mut layer, &config);
@@ -497,6 +500,7 @@ impl GSSimAmbienceNode {
     }
     #[func(gd_self)]
     fn _start_mood(this: Gd<Self>, id: StringName, #[opt(default = false)] retry: bool) {
+        let _entered = crate::stock::entered(&this, "_start_mood");
         start(&mut this.upcast(), id, retry);
     }
     /// The stock `effective_mood`.

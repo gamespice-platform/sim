@@ -332,22 +332,27 @@ pub(super) fn put_at(game: &mut Obj, driver: &Obj, stage: i64) {
 impl GSSimDeliveryTick {
     #[func]
     fn pay_now(mut trip: Obj, config: Obj) -> i64 {
+        let _entered = crate::stock::entered(&trip, "pay_now");
         pay(&mut trip, &config)
     }
     #[func]
     fn deliver_trip(mut game: Obj, driver: Obj) {
+        let _entered = crate::stock::entered(&game, "_deliver");
         deliver(&mut game, &driver);
     }
     #[func]
     fn place_trip(mut game: Obj, driver: Obj, stage: i64) {
+        let _entered = crate::stock::entered(&game, "_put_at");
         put_at(&mut game, &driver, stage);
     }
     #[func]
     fn collision_exceptions(mut game: Obj) {
+        let _entered = crate::stock::entered(&game, "_refresh_exceptions");
         exceptions(&mut game);
     }
     #[func]
     fn place_truck(mut truck: Obj, where_: Transform3D) {
+        let _entered = crate::stock::entered(&truck, "place");
         place(&mut truck, where_);
     }
 }

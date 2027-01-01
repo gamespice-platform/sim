@@ -235,6 +235,7 @@ impl GSSimIconSet {
         id: StringName,
         #[opt(default=StringName::default())] tag: StringName,
     ) -> Option<Gd<Texture2D>> {
+        let _entered = crate::stock::entered(&this, "texture_for");
         picture(&mut this.upcast(), &id, &tag)
     }
     #[func(gd_self)]
@@ -244,6 +245,7 @@ impl GSSimIconSet {
         tag: StringName,
         colour: Color,
     ) -> Option<Gd<Texture2D>> {
+        let _entered = crate::stock::entered(&this, "silhouette_for");
         halo(&mut this.upcast(), &id, &tag, colour)
     }
 }
@@ -254,10 +256,12 @@ pub struct GSSimWeaponIconStyle {}
 impl GSSimWeaponIconStyle {
     #[func(gd_self)]
     fn texture(this: Gd<Self>, id: StringName) -> Option<Gd<Texture2D>> {
+        let _entered = crate::stock::entered(&this, "texture");
         weapon(&mut this.upcast(), &id)
     }
     #[func(gd_self)]
     fn icon_set(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "icon_set");
         icon_set(&mut this.upcast())
     }
 }

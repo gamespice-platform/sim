@@ -612,6 +612,7 @@ pub(crate) fn watching(hud: &mut Gd<Object>, text: GString) {
 impl GSSimGameHudNode {
     #[func(gd_self)]
     fn set_watching(this: Gd<Self>, text: GString) {
+        let _entered = crate::stock::entered(&this, "set_watching");
         watching(&mut this.upcast(), text);
     }
 }

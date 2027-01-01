@@ -297,26 +297,32 @@ pub struct GSSimRadioStation {}
 impl GSSimRadioStation {
     #[func(gd_self)]
     fn update(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "update");
         update(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _advance(this: Gd<Self>, start_at: f64) {
+        let _entered = crate::stock::entered(&this, "_advance");
         advance(&mut this.upcast(), start_at);
     }
     #[func(gd_self)]
     fn _end(this: Gd<Self>) -> f64 {
+        let _entered = crate::stock::entered(&this, "_end");
         end(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _planned(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "_planned");
         planned(&mut this.upcast())
     }
     #[func(gd_self)]
     fn peek_next(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "peek_next");
         next(&mut this.upcast())
     }
     #[func(gd_self)]
     fn now_playing(this: Gd<Self>, #[opt(default=-1.0)] at: f64) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "now_playing");
         playing(&mut this.upcast(), at)
     }
 }

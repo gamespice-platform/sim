@@ -188,6 +188,7 @@ impl GSSimWipeoutView {
 
     #[func]
     fn stamp_client(&self, mut client: Obj, command: Obj) {
+        let _entered = crate::stock::entered(&client, "_stamp");
         self.buttons(&mut client, &command);
     }
 }

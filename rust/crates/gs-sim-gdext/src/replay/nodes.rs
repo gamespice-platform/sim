@@ -143,6 +143,7 @@ impl INode for GSSimKillcamNode {
 impl GSSimKillcamNode {
     #[func(gd_self)]
     fn request_skip(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "request_skip");
         request(&mut this.upcast());
     }
     #[func(gd_self)]
@@ -154,6 +155,7 @@ impl GSSimKillcamNode {
     }
     #[func(gd_self)]
     fn _finish(this: Gd<Self>, skipped: bool) {
+        let _entered = crate::stock::entered(&this, "_finish");
         finish(&mut this.upcast(), skipped);
     }
 }

@@ -76,12 +76,14 @@ impl INode3D for GSSimAwWorldModelNode {
 impl GSSimAwWorldModelNode {
     #[func(gd_self)]
     fn _runs_stopped(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "_runs_stopped");
         let mut model = this.upcast::<Node3D>();
         KEYS.with(|k| runs_stopped(&mut model, k))
     }
 
     #[func(gd_self)]
     fn _person(this: Gd<Self>) -> Option<Gd<Object>> {
+        let _entered = crate::stock::entered(&this, "_person");
         person(&mut this.upcast())
     }
 
@@ -97,11 +99,13 @@ impl GSSimAwWorldModelNode {
 
     #[func(gd_self)]
     fn _wake(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_wake");
         KEYS.with(|k| wake(&mut this.upcast(), k));
     }
 
     #[func(gd_self)]
     fn _show_in_hand(this: Gd<Self>, shown: bool) {
+        let _entered = crate::stock::entered(&this, "_show_in_hand");
         show(&mut this.upcast(), shown);
     }
 }

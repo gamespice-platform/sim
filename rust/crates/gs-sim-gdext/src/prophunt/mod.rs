@@ -4,7 +4,7 @@ pub(crate) mod flight;
 mod gather;
 mod hider;
 mod hunter;
-mod interest;
+pub(crate) mod interest;
 pub(crate) mod minds;
 mod minds_run;
 pub(crate) mod tick;

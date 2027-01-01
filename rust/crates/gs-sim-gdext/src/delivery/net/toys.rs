@@ -193,10 +193,12 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn release_toys(mut bridge: Obj) {
+        let _entered = crate::stock::entered(&bridge, "_release_toys");
         release(&mut bridge);
     }
     #[func]
     fn pair_toys(mut bridge: Obj) {
+        let _entered = crate::stock::entered(&bridge, "_pair_pending_toys");
         pair(&mut bridge);
     }
     #[func]
@@ -205,6 +207,7 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn apply_toys(mut bridge: Obj, map: StringName, ids: PackedInt64Array) {
+        let _entered = crate::stock::entered(&bridge, "_apply_toys");
         apply(&mut bridge, map, ids);
     }
 }

@@ -378,6 +378,7 @@ impl GSSimLmBridge {
     }
     #[func(gd_self)]
     fn _send_progress(this: Gd<Self>, key: StringName) {
+        let _entered = crate::stock::entered(&this, "_send_progress");
         progress(&this.upcast(), &key);
     }
     #[func(gd_self)]
@@ -395,10 +396,12 @@ impl GSSimLmBridge {
     }
     #[func(gd_self)]
     fn _tell_key(this: Gd<Self>, key: StringName, kind: i64, data: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_tell_key");
         private(&this.upcast(), &key, kind, data.to_variant());
     }
     #[func(gd_self)]
     fn _tell(this: Gd<Self>, peer_id: i64, kind: i64, data: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_tell");
         tell(&this.upcast(), peer_id, kind, data.to_variant());
     }
     #[func(gd_self)]

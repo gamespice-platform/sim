@@ -594,6 +594,7 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn trip_facts(mut client: Obj, me: Option<Obj>) -> VarDictionary {
+        let _entered = crate::stock::entered(&client, "_trip_facts");
         facts(&mut client, &me)
     }
     /// The stock `_spray`, for a script that overrides it and calls super.

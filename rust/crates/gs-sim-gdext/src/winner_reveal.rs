@@ -402,6 +402,7 @@ impl GSSimWinnerRevealNode {
     }
     #[func(gd_self)]
     fn _pose(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_pose");
         pose(&mut this.upcast());
     }
     #[func(gd_self)]

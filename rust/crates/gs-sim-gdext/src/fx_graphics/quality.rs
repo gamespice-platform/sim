@@ -388,16 +388,19 @@ impl GSSimFxGraphicsNode {
     }
     #[func(gd_self)]
     fn _track(this: Gd<Self>, target: Gd<Node>) {
+        let _entered = crate::stock::entered(&this, "_track");
         let mut node = this.upcast::<Node>();
         let hooks = GRAPHICS.own(&node);
         track(&mut node, target, hooks);
     }
     #[func(gd_self)]
     fn _apply_camera(this: Gd<Self>, vp: Gd<Viewport>) {
+        let _entered = crate::stock::entered(&this, "_apply_camera");
         camera(&mut this.upcast(), &vp);
     }
     #[func(gd_self)]
     fn _apply_node(this: Gd<Self>, target: Obj) {
+        let _entered = crate::stock::entered(&this, "_apply_node");
         let mut node = this.upcast::<Node>();
         let hooks = GRAPHICS.own(&node);
         update(&mut node, target, hooks);

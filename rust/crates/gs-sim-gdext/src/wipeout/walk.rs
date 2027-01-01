@@ -329,6 +329,7 @@ impl GSSimWipeoutAfter {
     }
     #[func]
     fn read_player(&self, player: Obj, delta: f64) {
+        let _entered = crate::stock::entered(&player, "read_keys");
         keys(self, &player, delta);
     }
     #[func]

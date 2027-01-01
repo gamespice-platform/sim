@@ -282,6 +282,7 @@ impl GSSimTrailClient {
     }
     #[func(gd_self)]
     fn _apply(this: Gd<Self>, actor: i64) {
+        let _entered = crate::stock::entered(&this, "_apply");
         let mut client = this.upcast::<Object>();
         if let Some(figure) = figure(&client, actor) {
             attach(&mut client, actor, figure);

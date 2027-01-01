@@ -170,6 +170,7 @@ impl GSSimFpsModifiers {
     }
     #[func]
     fn has_modifier(&self, mut motor: Obj, state: Obj, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&motor, "has_modifier");
         contains(&mut motor, &state, &id)
     }
     #[func]

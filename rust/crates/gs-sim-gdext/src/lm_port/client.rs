@@ -507,6 +507,7 @@ impl INode3D for GSSimLmClient {
 impl GSSimLmClient {
     #[func(gd_self)]
     fn _covered(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "_covered");
         world::covered(&this.upcast())
     }
 }

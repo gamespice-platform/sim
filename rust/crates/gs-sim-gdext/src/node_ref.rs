@@ -247,6 +247,7 @@ impl GSSimNodeReference {
         context: Option<Target>,
         #[opt(default=GString::from("noderef"))] channel: GString,
     ) -> Option<Target> {
+        let _entered = crate::stock::entered(&this, "resolve_or_null");
         let Some(node) = context else {
             godot_warn!("{channel}: GSNodeRef.resolve() needs a context node.");
             return None;
@@ -255,10 +256,12 @@ impl GSSimNodeReference {
     }
     #[func(gd_self)]
     fn _find(this: Gd<Self>, context: Target) -> Option<Target> {
+        let _entered = crate::stock::entered(&this, "_find");
         find(&mut this.upcast(), &context)
     }
     #[func(gd_self)]
     fn _matches_type(this: Gd<Self>, node: Target, wanted: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "_matches_type");
         matches(&mut this.upcast(), &node, &wanted)
     }
 }

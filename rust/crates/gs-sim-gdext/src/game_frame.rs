@@ -1042,6 +1042,7 @@ impl GSSimGameFrameNode {
     }
     #[func(gd_self)]
     fn is_typing(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_typing");
         let node = this.upcast::<Object>();
         CHAT.extends(&node) && chat_typing(&node)
     }

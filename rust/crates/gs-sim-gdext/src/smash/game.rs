@@ -324,10 +324,12 @@ impl GSSimCopter {
     }
     #[func]
     fn step_game(mut game: Obj, delta: f64) {
+        let _entered = crate::stock::entered(&game, "_step");
         step(&mut game, delta)
     }
     #[func]
     fn walk(mut game: Obj, delta: f64, covered: bool) {
+        let _entered = crate::stock::entered(&game, "_walk");
         walk::run(&mut game, delta, covered)
     }
     #[func]

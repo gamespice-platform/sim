@@ -338,6 +338,7 @@ impl GSSimDeliveryHazards {
 
     #[func(gd_self)]
     fn setup_sites(this: Gd<Self>, mut owner: Obj) {
+        let _entered = crate::stock::entered(&owner, "_setup_sites");
         let mut this = this;
         let Some(game) = obj(&owner, "_game") else {
             return;

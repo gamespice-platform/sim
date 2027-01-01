@@ -203,6 +203,7 @@ impl GSSimFigureStrike {
     }
     #[func]
     fn begin_figure(mut figure: Figure, which: GString, entry: f64) {
+        let _entered = crate::stock::entered(&figure, "_begin_strike");
         start(&mut figure, &which.to_string(), entry, true)
     }
     #[constant]

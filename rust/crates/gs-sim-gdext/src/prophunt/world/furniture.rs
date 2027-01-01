@@ -228,6 +228,7 @@ impl GSSimPhGame {
     }
     #[func]
     fn break_piece(mut map: Obj, index: i64) -> bool {
+        let _entered = crate::stock::entered(&map, "break_prop");
         break_prop(&mut map, index)
     }
 }

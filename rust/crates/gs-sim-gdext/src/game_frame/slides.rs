@@ -200,6 +200,7 @@ pub(super) fn bind(host: &mut Obj, mut source: Obj, link: bool) {
 impl GSSimGameFrameNode {
     #[func(gd_self)]
     fn _on_cvar(this: Gd<Self>, name: GString, value: GString) {
+        let _entered = crate::stock::entered(&this, "_on_cvar");
         cvar(&mut this.upcast(), &name.to_string(), &value.to_string());
     }
     #[func(gd_self)]

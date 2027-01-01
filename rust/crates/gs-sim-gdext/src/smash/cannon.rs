@@ -377,6 +377,7 @@ pub(super) fn drop(game: &Obj, copter: &Obj) {
 impl GSSimCopter {
     #[func]
     fn cannon(mut cannon: Obj, delta: f64, elapsed: f64, active: Obj) {
+        let _entered = crate::stock::entered(&cannon, "advance");
         advance(&mut cannon, delta, elapsed, active)
     }
     #[func]

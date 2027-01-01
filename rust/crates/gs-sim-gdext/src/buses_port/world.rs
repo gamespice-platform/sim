@@ -509,6 +509,7 @@ impl GSSimBusesTick {
     }
     #[func]
     fn step_game(mut game: Obj, delta: f64) {
+        let _entered = crate::stock::entered(&game, "_step");
         step(&mut game, delta)
     }
     #[func]
@@ -517,6 +518,7 @@ impl GSSimBusesTick {
     }
     #[func]
     fn walk_players(mut game: Obj, delta: f64) {
+        let _entered = crate::stock::entered(&game, "_walk_players");
         walk(&mut game, delta)
     }
     #[func]
@@ -529,6 +531,7 @@ impl GSSimBusesTick {
     }
     #[func]
     fn horn(mut game: Obj, player: Obj) -> bool {
+        let _entered = crate::stock::entered(&game, "sound_horn");
         horn(&mut game, &player)
     }
 }

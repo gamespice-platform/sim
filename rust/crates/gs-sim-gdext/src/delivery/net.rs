@@ -616,6 +616,7 @@ pub(crate) fn client_tick(bridge: &mut Obj, tick: i64, command: Option<Obj>) {
 impl GSSimDeliveryTick {
     #[func]
     fn send_trip(mut bridge: Obj, key: StringName) {
+        let _entered = crate::stock::entered(&bridge, "_send_trip");
         send_trip(&mut bridge, &key.to_variant());
     }
     #[func]
@@ -625,10 +626,12 @@ impl GSSimDeliveryTick {
 
     #[func]
     fn server_tick(mut bridge: Obj, tick: i64) {
+        let _entered = crate::stock::entered(&bridge, "server_tick");
         server_tick(&mut bridge, tick);
     }
     #[func]
     fn client_tick(mut bridge: Obj, tick: i64, command: Option<Obj>) {
+        let _entered = crate::stock::entered(&bridge, "client_tick");
         client_tick(&mut bridge, tick, command);
     }
     #[func]
@@ -647,26 +650,32 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn tell(mut bridge: Obj, peer: i64, kind: i64, data: VarDictionary) {
+        let _entered = crate::stock::entered(&bridge, "_tell");
         tell(&mut bridge, peer, kind, &data.to_variant());
     }
     #[func]
     fn broadcast(mut bridge: Obj, kind: i64, data: VarDictionary) {
+        let _entered = crate::stock::entered(&bridge, "_broadcast");
         broadcast(&mut bridge, kind, &data);
     }
     #[func]
     fn ask(mut bridge: Obj, kind: i64, data: VarDictionary) {
+        let _entered = crate::stock::entered(&bridge, "_ask");
         ask(&mut bridge, kind, &data);
     }
     #[func]
     fn ask_act(mut bridge: Obj, action: GString, args: VarDictionary) {
+        let _entered = crate::stock::entered(&bridge, "ask_act");
         ask_act(&mut bridge, &action, args);
     }
     #[func]
     fn act(mut bridge: Obj, key: StringName, args: VarDictionary) -> Variant {
+        let _entered = crate::stock::entered(&bridge, "act");
         act(&mut bridge, &key, args)
     }
     #[func]
     fn send_garage(mut bridge: Obj, key: StringName) {
+        let _entered = crate::stock::entered(&bridge, "_send_garage");
         garage(&mut bridge, &key);
     }
     #[func]
@@ -679,6 +688,7 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn notice(mut bridge: Obj, peer: i64, text: GString) {
+        let _entered = crate::stock::entered(&bridge, "notice");
         notice(&mut bridge, peer, &text);
     }
     #[func]
@@ -729,18 +739,22 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn walk_player(mut game: Obj, key: StringName, at: Vector3, yaw: f64) -> bool {
+        let _entered = crate::stock::entered(&game, "walk");
         walk_player(&mut game, &key, at, yaw)
     }
     #[func]
     fn walkable(mut game: Obj, at: Vector3) -> bool {
+        let _entered = crate::stock::entered(&game, "walkable");
         walk::walkable(&mut game, at)
     }
     #[func]
     fn put_on_foot(mut game: Obj, mut driver: Obj, where_: Transform3D) {
+        let _entered = crate::stock::entered(&game, "_put_on_foot");
         walk::place(&mut game, &mut driver, where_);
     }
     #[func]
     fn garage_view(mut game: Obj, key: StringName) -> VarDictionary {
+        let _entered = crate::stock::entered(&game, "garage_view");
         garage_view(&mut game, &key)
     }
     #[func]

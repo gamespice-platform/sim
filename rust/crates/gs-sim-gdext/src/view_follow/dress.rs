@@ -215,6 +215,7 @@ impl GSSimViewFollow {
 impl GSSimViewFollow {
     #[func]
     fn wear(&self, mut host: Obj, body: Obj, mut arms: Obj) {
+        let _entered = crate::stock::entered(&host, "_wear_look");
         self.wear_look(&mut host, &body, &mut arms);
     }
     #[func]

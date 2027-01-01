@@ -210,22 +210,27 @@ impl GSSimFlashCrowdNode {
     }
     #[func(gd_self)]
     fn place(this: Gd<Self>, key: Variant, at: Vector3, direction: Vector3) {
+        let _entered = crate::stock::entered(&this, "place");
         place(&mut this.upcast(), &key, at, direction);
     }
     #[func(gd_self)]
     fn set_lit(this: Gd<Self>, key: Variant, on: bool) {
+        let _entered = crate::stock::entered(&this, "set_lit");
         lit(&mut this.upcast(), &key, on);
     }
     #[func(gd_self)]
     fn remove(this: Gd<Self>, key: Variant) {
+        let _entered = crate::stock::entered(&this, "remove");
         remove(&mut this.upcast(), &key);
     }
     #[func(gd_self)]
     fn retain(this: Gd<Self>, keys: VarArray) {
+        let _entered = crate::stock::entered(&this, "retain");
         retain(&mut this.upcast(), &keys);
     }
     #[func(gd_self)]
     fn beam_ids(this: Gd<Self>, keys: VarArray) -> PackedInt64Array {
+        let _entered = crate::stock::entered(&this, "beam_ids");
         beam_ids(&mut this.upcast(), &keys)
     }
 }

@@ -485,14 +485,17 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn driver_body(mut bridge: Obj, key: StringName) -> VarDictionary {
+        let _entered = crate::stock::entered(&bridge, "_driver_body");
         body(&mut bridge, &key)
     }
     #[func]
     fn broadcast_driver(mut bridge: Obj, key: StringName) {
+        let _entered = crate::stock::entered(&bridge, "_broadcast_driver");
         publish(&mut bridge, &key);
     }
     #[func]
     fn send_place(mut bridge: Obj, key: StringName) {
+        let _entered = crate::stock::entered(&bridge, "_send_place");
         place(&mut bridge, &key);
     }
     #[func]

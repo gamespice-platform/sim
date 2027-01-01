@@ -175,6 +175,7 @@ fn apply(host: &mut Obj, sample: VarDictionary) {
 impl GSSimWipeoutView {
     #[func]
     fn replay_frame(mut host: Obj) {
+        let _entered = crate::stock::entered(&host, "frame");
         capture(&mut host);
     }
     #[func]

@@ -232,10 +232,12 @@ impl GSSimNpcLimbs {
     }
     #[func]
     fn apply_mask(mut limbs: Gd<Node>, bits: i64) {
+        let _entered = crate::stock::entered(&limbs, "apply_mask");
         apply(&mut limbs, bits)
     }
     #[func]
     fn sever(mut limbs: Gd<Node>, key: StringName, point: Vector3, impulse: Vector3, silent: bool) {
+        let _entered = crate::stock::entered(&limbs, "sever");
         sever(&mut limbs, &key, point, impulse, silent)
     }
     #[func]

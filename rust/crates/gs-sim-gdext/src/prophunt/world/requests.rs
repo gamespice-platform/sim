@@ -387,18 +387,22 @@ pub(crate) fn taunt(game: &mut Obj, id: &StringName, taunt: &StringName) -> bool
 impl GSSimPhPlayer {
     #[func(gd_self)]
     fn apply_disguise(this: Gd<Self>, next: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "apply_disguise");
         wear(&mut this.upcast(), next)
     }
     #[func(gd_self)]
     fn is_disguised(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_disguised");
         disguised(&this.upcast())
     }
     #[func(gd_self)]
     fn _fit_hitboxes(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_fit_hitboxes");
         hitboxes(&mut this.upcast())
     }
     #[func(gd_self)]
     fn is_alive(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_alive");
         alive(&this.upcast())
     }
 }
@@ -414,10 +418,12 @@ impl GSSimPhGame {
     }
     #[func(gd_self)]
     fn turn(this: Gd<Self>, id: StringName, how: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "turn");
         turn(&mut this.upcast(), &id, how)
     }
     #[func(gd_self)]
     fn toggle_flashlight(this: Gd<Self>, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "toggle_flashlight");
         light(&mut this.upcast(), &id)
     }
     #[func(gd_self)]
@@ -426,14 +432,17 @@ impl GSSimPhGame {
         id: StringName,
         #[opt(default=StringName::default())] taunt_id: StringName,
     ) -> bool {
+        let _entered = crate::stock::entered(&this, "taunt");
         taunt(&mut this.upcast(), &id, &taunt_id)
     }
     #[func(gd_self)]
     fn apply_disguise_wire(this: Gd<Self>, id: StringName, wire: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "apply_disguise_wire");
         apply(&mut this.upcast(), &id, wire)
     }
     #[func(gd_self)]
     fn _make_room(this: Gd<Self>, mut player: Obj, next: Obj) -> bool {
+        let _entered = crate::stock::entered(&this, "_make_room");
         room(&mut this.upcast(), &mut player, &next)
     }
 }
@@ -441,6 +450,7 @@ impl GSSimPhGame {
 impl GSSimPhGame {
     #[func(gd_self)]
     fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
+        let _entered = crate::stock::entered(&this, "_on_taunt_due");
         crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::default(), true, now);
     }
     #[func(gd_self)]

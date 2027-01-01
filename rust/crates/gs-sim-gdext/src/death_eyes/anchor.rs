@@ -306,6 +306,7 @@ impl GSSimDeathEyes {
     }
     #[func]
     fn ready_body(mut view: Obj, mut victim: Obj) {
+        let _entered = crate::stock::entered(&view, "ready_body");
         ready(&mut view, &mut victim);
     }
     #[func]
@@ -317,14 +318,17 @@ impl GSSimDeathEyes {
         seconds: f64,
         headshot: bool,
     ) -> bool {
+        let _entered = crate::stock::entered(&view, "start");
         start(&mut view, camera, broke, rag, seconds, headshot)
     }
     #[func]
     fn running(mut view: Obj, alive: bool) -> bool {
+        let _entered = crate::stock::entered(&view, "running");
         running(&mut view, alive)
     }
     #[func]
     fn stop(mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "stop");
         stop(&mut view);
     }
 }

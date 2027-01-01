@@ -103,6 +103,7 @@ pub(crate) fn projectiles(shots: &mut Obj, delta: f64) {
 impl GSSimPhProjectiles {
     #[func(gd_self)]
     fn tick(this: Gd<Self>, delta: f64) {
+        let _entered = crate::stock::entered(&this, "tick");
         projectiles(&mut this.upcast(), delta);
     }
 }

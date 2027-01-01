@@ -291,11 +291,13 @@ impl GSSimDeliveryTick {
     #[cfg(feature = "vehicle")]
     #[func]
     fn truck_grip(mut truck: Obj, value: f64) {
+        let _entered = crate::stock::entered(&truck, "set_grip");
         grip(&mut truck, value);
     }
 
     #[func]
     fn run_world(mut game: Obj, delta: f64) {
+        let _entered = crate::stock::entered(&game, "step");
         step(&mut game, delta);
     }
 
@@ -320,6 +322,7 @@ impl GSSimDeliveryTick {
 
     #[func]
     fn fall(mut game: Obj, driver: Obj, why: GString) {
+        let _entered = crate::stock::entered(&game, "_fall");
         fall(&mut game, &driver, &why.to_variant());
     }
 }

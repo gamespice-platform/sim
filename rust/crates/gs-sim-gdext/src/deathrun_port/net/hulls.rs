@@ -94,10 +94,12 @@ impl GSSimDeathrunHullView {
     }
     #[func(gd_self)]
     fn record(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "record");
         record(&this.upcast(), tick);
     }
     #[func(gd_self)]
     fn fill(this: Gd<Self>, mut packet: Obj, tick: i64, mine: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "fill");
         fill(&this.upcast(), &mut packet, tick, mine.as_ref());
     }
     #[func(gd_self)]

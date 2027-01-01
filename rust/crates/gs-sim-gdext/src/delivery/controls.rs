@@ -230,10 +230,12 @@ impl GSSimDeliveryClientNode {
     }
     #[func(gd_self)]
     fn _show_garage(this: Gd<Self>, visible: bool) {
+        let _entered = crate::stock::entered(&this, "_show_garage");
         show(&mut this.upcast(), visible);
     }
     #[func(gd_self)]
     fn _on_flash_switch(this: Gd<Self>, want: bool) {
+        let _entered = crate::stock::entered(&this, "_on_flash_switch");
         switch(&mut this.upcast(), want);
     }
 }

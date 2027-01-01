@@ -196,6 +196,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
 impl GSSimDeliveryTick {
     #[func]
     fn admit(mut bridge: Obj, peer: i64) {
+        let _entered = crate::stock::entered(&bridge, "_admit");
         admit(&mut bridge, peer);
     }
     #[func]

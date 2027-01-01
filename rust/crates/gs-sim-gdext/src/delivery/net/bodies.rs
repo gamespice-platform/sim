@@ -481,14 +481,22 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn replicate(mut bridge: Obj, behaviour: Obj, body: Obj, peer: i64, id: i64) -> i64 {
+        let _entered = crate::stock::entered(&bridge, "_replicate");
         replicate(&mut bridge, behaviour, &body, peer, id)
     }
     #[func]
     fn replicate_walker(mut bridge: Obj, driver: Obj) {
+        let _entered = crate::stock::entered(&bridge, "_replicate_walker");
         walker(&mut bridge, &driver);
     }
     #[func]
     fn drop_mirror(mut bridge: Obj, key: StringName, walker: bool) {
+        let hook = if walker {
+            "_drop_mirror_walker"
+        } else {
+            "_drop_mirror_truck"
+        };
+        let _entered = crate::stock::entered(&bridge, hook);
         if let Some(mut driver) = driver(&bridge, &key) {
             if walker {
                 drop_body(&mut bridge, &mut driver, "walker");
@@ -500,6 +508,7 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn forget(mut bridge: Obj, body: Obj) {
+        let _entered = crate::stock::entered(&bridge, "_forget");
         forget(&mut bridge, &body);
     }
     #[func]

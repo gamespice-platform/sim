@@ -165,6 +165,7 @@ impl GSSimPhGame {
     }
     #[func]
     fn progress_died(mut stats: Obj, id: StringName, by: StringName, why: StringName) {
+        let _entered = crate::stock::entered(&stats, "on_died");
         progress(&mut stats, &id, &by, &why);
     }
 }

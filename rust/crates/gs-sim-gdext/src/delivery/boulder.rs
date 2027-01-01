@@ -144,6 +144,7 @@ impl GSSimDeliveryTick {
         site: VarDictionary,
         lead: f64,
     ) {
+        let _entered = crate::stock::entered(&game, "_drop_boulder");
         drop(
             &mut game,
             &route.to_variant(),

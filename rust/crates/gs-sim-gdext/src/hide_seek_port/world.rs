@@ -650,6 +650,7 @@ impl GSSimHsGame {
     }
     #[func(gd_self)]
     fn _advance_doors(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_advance_doors");
         crate::round_use::pose(&mut this.upcast(), true);
     }
     #[func(gd_self)]
@@ -710,6 +711,7 @@ impl GSSimHsGame {
 impl GSSimHsGame {
     #[func(gd_self)]
     fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
+        let _entered = crate::stock::entered(&this, "_on_taunt_due");
         crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::default(), true, now);
     }
     #[func(gd_self)]
@@ -718,12 +720,14 @@ impl GSSimHsGame {
         id: StringName,
         #[opt(default=StringName::default())] taunt_id: StringName,
     ) -> bool {
+        let _entered = crate::stock::entered(&this, "taunt");
         let mut game = this.upcast();
         let time = now(&game);
         crate::round_use::controls::taunt(&mut game, &id, &taunt_id, false, time)
     }
     #[func(gd_self)]
     fn toggle_flashlight(this: Gd<Self>, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "toggle_flashlight");
         crate::round_use::controls::light(&mut this.upcast(), &id)
     }
 }

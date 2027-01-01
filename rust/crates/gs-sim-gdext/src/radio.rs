@@ -263,6 +263,7 @@ impl INode for GSSimRadioNode {
 impl GSSimRadioNode {
     #[func(gd_self)]
     fn handle_input(this: Gd<Self>, event: Gd<InputEvent>) -> bool {
+        let _entered = crate::stock::entered(&this, "handle_input");
         input(&mut this.upcast(), &event)
     }
     #[func(gd_self)]
@@ -284,10 +285,12 @@ impl GSSimRadioNode {
     }
     #[func(gd_self)]
     fn expected_position(this: Gd<Self>) -> f64 {
+        let _entered = crate::stock::entered(&this, "expected_position");
         position(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _halt_sink(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_halt_sink");
         halt(&mut this.upcast());
     }
 }
@@ -376,6 +379,7 @@ impl IPanelContainer for GSSimRadioHudNode {
 impl GSSimRadioHudNode {
     #[func(gd_self)]
     fn _update_progress(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_update_progress");
         let mut hud = this.upcast::<Object>();
         let mut client = obj(&hud, "client");
         progress(&mut hud, &mut client);

@@ -393,6 +393,7 @@ impl GSSimDeliveryNode {
 impl GSSimDeliveryClientNode {
     #[func(gd_self)]
     fn use_choice(this: Gd<Self>) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "use_choice");
         client(&mut this.upcast())
     }
     #[func(gd_self)]

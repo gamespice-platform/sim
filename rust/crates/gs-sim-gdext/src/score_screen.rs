@@ -252,6 +252,7 @@ pub struct GSSimTableNode {
 impl GSSimTableNode {
     #[func(gd_self)]
     fn _rebuild(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_rebuild");
         rebuild(&mut this.upcast());
     }
     #[func(gd_self)]

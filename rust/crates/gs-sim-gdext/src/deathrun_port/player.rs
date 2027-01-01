@@ -198,6 +198,7 @@ impl GSSimDeathrunPlayer {
     }
     #[func(gd_self)]
     fn before_tick(this: Gd<Self>, delta: f64) -> bool {
+        let _entered = crate::stock::entered(&this, "before_tick");
         before(&this.upcast(), delta)
     }
     #[func(gd_self)]
@@ -207,6 +208,7 @@ impl GSSimDeathrunPlayer {
         delta: f64,
         #[opt(default = false)] served: bool,
     ) {
+        let _entered = crate::stock::entered(&this, "step_controller");
         step(&this.upcast(), tick, delta, served)
     }
     #[func(gd_self)]
@@ -217,6 +219,7 @@ impl GSSimDeathrunPlayer {
     }
     #[func(gd_self)]
     fn _tick_controller(this: Gd<Self>, tick: i64, delta: f64, served: bool) {
+        let _entered = crate::stock::entered(&this, "_tick_controller");
         let player = this.upcast::<Object>();
         if let Some(controller) = obj(&player, "controller") {
             motor(&player, &controller, tick, delta, served);

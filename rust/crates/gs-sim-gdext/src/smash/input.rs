@@ -328,12 +328,14 @@ impl GSSimCopter {
     }
     #[func]
     fn stamp_client(mut client: Obj, command: Option<Obj>) {
+        let _entered = crate::stock::entered(&client, "_stamp");
         if let Some(mut command) = command {
             stamp(&mut client, &mut command)
         }
     }
     #[func]
     fn drawn_client(mut client: Obj, command: Option<Obj>) {
+        let _entered = crate::stock::entered(&client, "_drive_view_model");
         drawn(&mut client, command)
     }
     /// Once, when a client adopts its offline player.
@@ -350,6 +352,7 @@ impl GSSimCopter {
     }
     #[func]
     fn correct_drawn(mut client: Obj) -> bool {
+        let _entered = crate::stock::entered(&client, "correct_drawn");
         correct(&mut client)
     }
 }

@@ -95,6 +95,7 @@ fn request(lamp: &mut Obj, want: bool) -> bool {
 impl GSSimFlashlightNode {
     #[func(gd_self)]
     fn toggle(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "toggle");
         toggle(&mut this.upcast())
     }
 
@@ -184,6 +185,7 @@ fn rank(crowd: &mut Obj) {
 impl GSSimFlashCrowdNode {
     #[func(gd_self)]
     fn rank(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "rank");
         rank(&mut this.upcast())
     }
     #[func(gd_self)]

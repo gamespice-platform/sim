@@ -375,6 +375,7 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn driver_speed(mut client: Obj, me: Option<Obj>) -> f64 {
+        let _entered = crate::stock::entered(&client, "_speed_of");
         me.map_or(0., |me| speed(&mut client, &me))
     }
 }

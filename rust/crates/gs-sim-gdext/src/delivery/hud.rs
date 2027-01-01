@@ -346,14 +346,17 @@ impl GSSimDeliveryTick {
     }
     #[func]
     fn show_trip(mut hud: Obj, facts: VarDictionary) {
+        let _entered = crate::stock::entered(&hud, "show_trip");
         show(&mut hud, &facts);
     }
     #[func]
     fn show_off_road(mut hud: Obj, location: GString, speed: f64) {
+        let _entered = crate::stock::entered(&hud, "show_off_road");
         off_road(&mut hud, &location.to_string(), speed);
     }
     #[func]
     fn show_prompt(mut hud: Obj, value: GString) {
+        let _entered = crate::stock::entered(&hud, "show_prompt");
         prompt(&mut hud, &value.to_string());
     }
     #[func]

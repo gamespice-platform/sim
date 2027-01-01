@@ -439,6 +439,7 @@ impl GSSimWipeoutWatch {
     }
     #[func]
     fn game_lights(mut game: Obj) {
+        let _entered = crate::stock::entered(&game, "_advance_flashlights");
         light(&mut game);
     }
     #[func]

@@ -289,6 +289,7 @@ impl GSSimPartyNode {
     }
     #[func(gd_self)]
     fn _end(this: Gd<Self>, reason: GString) {
+        let _entered = crate::stock::entered(&this, "_end");
         expire(&mut this.upcast(), &reason.to_string());
     }
     /// How often the stock client polls now.

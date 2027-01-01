@@ -270,10 +270,12 @@ impl GSSimPhGame {
     }
     #[func(gd_self)]
     fn blast_cost(this: Gd<Self>, at: Vector3, radius: f64, damage: f64, shot: Option<Obj>) -> f64 {
+        let _entered = crate::stock::entered(&this, "blast_cost");
         cost(&this.upcast(), at, radius, damage, shot.as_ref())
     }
     #[func(gd_self)]
     fn _charge(this: Gd<Self>, player: Obj, amount: f64) {
+        let _entered = crate::stock::entered(&this, "_charge");
         charge(&this.upcast(), &player, amount);
     }
     #[func(gd_self)]

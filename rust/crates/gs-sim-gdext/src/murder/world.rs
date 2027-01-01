@@ -507,6 +507,7 @@ impl GSSimMmGame {
     }
     #[func(gd_self)]
     fn _advance_doors(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_advance_doors");
         crate::round_use::pose(&mut this.upcast(), false);
     }
     #[func(gd_self)]
@@ -601,6 +602,7 @@ impl GSSimMmGame {
     }
     #[func(gd_self)]
     fn toggle_flashlight(this: Gd<Self>, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "toggle_flashlight");
         crate::round_use::controls::light(&mut this.upcast(), &id)
     }
 }

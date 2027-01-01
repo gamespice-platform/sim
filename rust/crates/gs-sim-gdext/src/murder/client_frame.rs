@@ -437,6 +437,7 @@ impl GSSimMmClient {
     }
     #[func(gd_self)]
     fn _watched_through_eyes(this: Gd<Self>) -> Option<Gd<Object>> {
+        let _entered = crate::stock::entered(&this, "_watched_through_eyes");
         crate::gs_net::spectate::client::through(&mut this.upcast())
     }
 }
