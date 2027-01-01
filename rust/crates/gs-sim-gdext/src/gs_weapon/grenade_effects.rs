@@ -27,7 +27,12 @@ fn blind(ledger: &mut Obj, victim: i64, seconds: f64, strength: f64) -> (f64, f6
         let left = ledger
             .call("blind", vslice![victim, seconds, strength])
             .to();
-        return (left, ledger.call("strength", vslice![victim]).to());
+        if ledger.has_method("strength") {
+            return (left, ledger.call("strength", vslice![victim]).to());
+        }
+        let held = ledger.get("_strengths").to::<VarDictionary>();
+        let lasts = remaining(ledger, victim) > 0.0;
+        return (left, if lasts { number(held.get(victim)) } else { 0.0 });
     }
     let mut ends = ledger.get("_ends").to::<VarDictionary>();
     let mut strengths = ledger.get("_strengths").to::<VarDictionary>();

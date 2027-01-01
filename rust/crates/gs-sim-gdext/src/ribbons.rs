@@ -162,9 +162,9 @@ impl GSSimTracers {
 
     /// A bullet's tuning at the moment its tracer signal was delivered.
     #[cfg(feature = "weapon")]
-    #[func]
+    #[func(gd_self)]
     fn segment(
-        &mut self,
+        mut this: Gd<Self>,
         id: i64,
         from: Vector3,
         to: Vector3,
@@ -207,7 +207,9 @@ impl GSSimTracers {
         } else {
             (distance / speed).max(node.get("min_seconds").to())
         };
-        self.add_sized(from, to, life, node.get("max_segments").to(), width, streak);
+        let most = node.get("max_segments").to();
+        this.bind_mut()
+            .add_sized(from, to, life, most, width, streak);
         node.set("_flying", &true.to_variant());
     }
 
