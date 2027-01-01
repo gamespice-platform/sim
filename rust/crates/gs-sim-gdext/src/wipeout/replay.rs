@@ -126,12 +126,12 @@ fn apply(host: &mut Obj, sample: VarDictionary) {
         Callable::invalid(),
         2,
     );
-    let posed = seen.get("posed").unwrap_or_default().to::<VarArray>();
     #[cfg(feature = "figure")]
     if let Ok(batch) = host
         .get("_figures")
         .try_to::<Gd<crate::figure_batch::GSSimFigureBatch>>()
     {
+        let posed = seen.get("posed").unwrap_or_default().to::<VarArray>();
         crate::figure_batch::GSSimFigureBatch::animate(
             batch,
             posed.at(1).to(),
@@ -139,11 +139,7 @@ fn apply(host: &mut Obj, sample: VarDictionary) {
             posed.at(3).to(),
             -1,
         );
-    } else {
-        host.call("_animate", vslice![posed]);
     }
-    #[cfg(not(feature = "figure"))]
-    host.call("_animate", vslice![posed]);
     let Some(eye) = seen.get("eye").and_then(|v| v.try_to::<Transform3D>().ok()) else {
         return;
     };
