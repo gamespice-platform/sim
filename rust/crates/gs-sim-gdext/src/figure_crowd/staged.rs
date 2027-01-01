@@ -913,15 +913,22 @@ impl Kit {
 
 #[godot_api(secondary)]
 impl GSSimFigureSteps {
+    // These four are the stock hooks' bodies, so an override that calls `super` lands here.
     #[func]
     fn figure_space(figure: Gd<Object>) -> Transform3D {
+        let _entered = crate::stock::entered(&figure, "_to_figure");
         pose::space(&figure)
     }
     #[func]
     pub(crate) fn figure_carry(figure: Gd<Object>) {
         bind::replay(&Kit::hooks(), &figure);
     }
-    #[func]
+    #[func(rename = figure_support)]
+    fn stock_support(figure: Gd<Object>) {
+        let blend = field::<f64>(&figure, &"_regrip_blend".into()).filter(|blend| *blend != 1.0);
+        let _entered = crate::stock::entered(&figure, "_apply_support");
+        grip::support(&Kit::hooks(), &figure, blend);
+    }
     pub(crate) fn figure_support(figure: Gd<Object>) {
         grip::support(&Kit::hooks(), &figure, None);
     }
@@ -941,12 +948,17 @@ impl GSSimFigureSteps {
         out.set("reach", aim.as_ref().map_or(0.0, |aim| aim.reach));
         out
     }
-    #[func]
+    #[func(rename = figure_worn)]
+    fn stock_worn(figure: Gd<Object>) {
+        let _entered = crate::stock::entered(&figure, "_worn_step");
+        pose::worn(&Kit::hooks(), &figure);
+    }
     pub(crate) fn figure_worn(figure: Gd<Object>) {
         pose::worn(&Kit::hooks(), &figure);
     }
     #[func]
     fn figure_stop(figure: Gd<Object>) {
+        let _entered = crate::stock::entered(&figure, "stop_action");
         pose::stop(&Kit::hooks(), &figure);
     }
     /// Plays [param clip] on [param figure] outside its step: the clip it is built in.

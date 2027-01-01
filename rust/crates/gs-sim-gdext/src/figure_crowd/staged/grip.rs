@@ -7,10 +7,7 @@ use crate::stock::Stock;
 use crate::support_hand::{self as hand, GSSimSupportHand};
 use godot::classes::Skeleton3D;
 
-static SUPPORT: Stock = Stock::new(
-    "gs_humanoid_figure_support.gd",
-    &["_apply_support", "_support_target", "_handed"],
-);
+static SUPPORT: Stock = Stock::new("gs_humanoid_figure_support.gd", &["_apply_support"]);
 static WRAP: Stock = Stock::new("gs_humanoid_support_wrap.gd", &["tell"]);
 
 pub(super) fn wrap(k: &Kit, f: &Script, skeleton: &Gd<Skeleton3D>) {
@@ -259,7 +256,6 @@ pub(super) fn aim(k: &Kit, f: &Script, blend: f64, ask: bool) -> Option<Aim> {
     let mut weight = support_weight.max(free_weight) * blend;
     let ask = weight > 0.0 || ask;
     let mut point = rig::NONE;
-    let mut keep = false;
     if ask
         && two
         && reload <= 0.0
@@ -289,8 +285,8 @@ pub(super) fn aim(k: &Kit, f: &Script, blend: f64, ask: bool) -> Option<Aim> {
         } else {
             grip
         };
-        keep = point.is_finite() && swap < 0.3;
     }
+    let keep = ask && point.is_finite() && swap < 0.3;
     if !point.is_finite() && !handed && free_weight > 0.0 {
         weight = free_weight;
         point = free(&carry, &skeleton, space, size, swap);
