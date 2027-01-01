@@ -384,15 +384,16 @@ fn tail(fx: &mut Gd<Node3D>, class: &StringName, indoors: bool, at: Vector3) {
     };
     let Some(stream) = stream else { return };
     let id = fx.instance_id();
-    let sound = stream.instance_id();
-    let play = Callable::from_fn("zee_tail", move |_| {
+    // Bound, so a stream that only the picker made lives until it plays.
+    let play = Callable::from_fn("zee_tail", move |args: &[&Variant]| {
         if let Ok(mut fx) = Gd::<Node3D>::try_from_instance_id(id)
             && fx.is_inside_tree()
-            && let Ok(stream) = Gd::<AudioStream>::try_from_instance_id(sound)
+            && let Some(stream) = args.first().and_then(|v| v.try_to::<Stream>().ok())
         {
             say(&mut fx, Some(stream), at, -9.0);
         }
-    });
+    })
+    .bind(&[stream.to_variant()]);
     fx.get_tree().create_timer(0.06).connect("timeout", &play);
 }
 
