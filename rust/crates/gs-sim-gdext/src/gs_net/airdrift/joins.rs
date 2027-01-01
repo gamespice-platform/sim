@@ -305,16 +305,9 @@ pub(super) fn event(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader)
             bridge.emit_signal("maps_received", vslice![list]);
         }
         25 => {
-            if let Some(mut clip) = obj(bridge, "_clip_type") {
-                let decoded = clip.call("unpack", vslice![PackedByteArray::from(r.bytes)]);
-                if let Ok(view) = decoded.try_to::<VarDictionary>()
-                    && view.get("ok").is_some_and(|v| v.booleanize())
-                {
-                    bridge.emit_signal(
-                        "killview_received",
-                        vslice![view.at("clip"), view.at("info")],
-                    );
-                }
+            let body = PackedByteArray::from(r.bytes);
+            if let Some((clip, info)) = crate::killview_wire::unpack(&body) {
+                bridge.emit_signal("killview_received", vslice![clip, info]);
             }
         }
         29 => {

@@ -412,7 +412,7 @@ fn send_clips(
             continue;
         }
         let part = |name: &str| clip.get(name).unwrap_or_default();
-        let body = super::killview_clips::pack(part("clip"), part("info"), most);
+        let body = crate::killview_wire::pack(part("clip"), part("info"), most);
         crate::fatal_contact::send::event(bridge, peer, kind, body);
     }
 }

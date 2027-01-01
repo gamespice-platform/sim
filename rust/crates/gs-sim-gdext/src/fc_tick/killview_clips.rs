@@ -220,22 +220,3 @@ pub(crate) fn collect(server: &mut Obj, now: f64, tick: i64) -> VarArray {
         })
         .collect()
 }
-
-pub(super) fn pack(clip: Variant, info: Variant, limit: i64) -> PackedByteArray {
-    let mut thin = clip.to::<VarDictionary>().duplicate_shallow();
-    let mut flat = thin.at("f").to::<PackedFloat32Array>();
-    loop {
-        let bytes = godot::global::var_to_bytes(
-            &vdict! {"clip":&thin.clone(),"info":&info.clone()}.to_variant(),
-        );
-        if bytes.len() as i64 <= limit || flat.len() / 23 <= 4 {
-            return bytes;
-        }
-        let mut kept = PackedFloat32Array::new();
-        for row in flat.as_slice().chunks_exact(23).step_by(2) {
-            kept.extend(row.iter().copied());
-        }
-        flat = kept;
-        thin.set("f", &flat);
-    }
-}

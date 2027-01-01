@@ -50,6 +50,7 @@ mod harm;
 mod hud;
 #[cfg(all(feature = "hull_view", feature = "net_core"))]
 pub(crate) mod hulls;
+mod killer_screen;
 #[cfg(all(
     feature = "killview",
     feature = "motor",

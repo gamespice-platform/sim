@@ -455,6 +455,9 @@ mod killcam_rows;
 mod killcam_stage;
 #[cfg(feature = "killview")]
 mod killview;
+#[cfg(any(feature = "airdrift", feature = "motor", feature = "present"))]
+#[cfg_attr(not(all(feature = "present", feature = "motor")), allow(dead_code))]
+mod killview_wire;
 #[cfg(all(
     feature = "killview",
     feature = "world_hold",

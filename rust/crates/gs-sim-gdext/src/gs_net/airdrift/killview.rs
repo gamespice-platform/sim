@@ -136,7 +136,7 @@ pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
     let Some(game) = obj(&host, "_game") else {
         return out;
     };
-    let (Some(combat), Some(mut packer)) = (obj(&game, "combat"), obj(&host, "Clip")) else {
+    let Some(combat) = obj(&game, "combat") else {
         return out;
     };
     let mut kits = Kits::of(combat);
@@ -153,10 +153,7 @@ pub(super) fn turn(host: Obj, tick: i64) -> VarArray {
         row.set("player", &victim);
         row.set(
             "body",
-            &packer.call(
-                "pack",
-                &[field("clip"), field("info"), 15000i64.to_variant()],
-            ),
+            &crate::killview_wire::pack(field("clip"), field("info"), 15000),
         );
         out.push(&row.to_variant());
     }

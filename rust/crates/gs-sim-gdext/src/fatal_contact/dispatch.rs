@@ -157,15 +157,10 @@ fn event(mut bridge: Obj, message: Obj) {
             }
         }
         20 => {
-            if let Some(mut clip) = obj(&bridge, "_wire_clip")
-                && let Ok(view) = clip
-                    .call("unpack", &[message.get("body")])
-                    .try_to::<VarDictionary>()
-                && ok(&view)
-            {
+            if let Some((clip, info)) = crate::killview_wire::unpack(&body(&message)) {
                 bridge.emit_signal(
                     "killview_received",
-                    &[field(&view, "clip"), field(&view, "info")],
+                    &[clip.to_variant(), info.to_variant()],
                 );
             }
         }
