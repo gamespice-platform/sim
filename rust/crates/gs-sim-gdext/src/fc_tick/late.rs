@@ -230,20 +230,29 @@ impl GSSimFcLate {
         let Some(mut native) = object(&spacing, "_native") else {
             return Variant::nil();
         };
-        let hooks = self.class(&on, "GSNativeHooks");
-        let asked = spacing.get("spacing");
-        let overridden = call_static(
-            &hooks,
-            "overridden",
-            &[
-                asked.clone(),
-                spacing.get("_stock"),
-                spacing.get("HOOKS"),
-                "bot_spacing".to_variant(),
-            ],
-        )
-        .booleanize();
-        native.set("asked", &if overridden { asked } else { Variant::nil() });
+        static SPACING: crate::stock::Stock =
+            crate::stock::Stock::new("gs_bot_spacing.gd", &["pushes", "nudge", "_tie"]);
+        let mut asked = spacing.get("spacing");
+        let told = native.get("asked");
+        if as_object(&asked).is_none_or(|own| SPACING.own(&own) == 0) {
+            asked = Variant::nil();
+        } else if told != asked {
+            // Says once why this spacing is asked in script.
+            let hooks = self.class(&on, "GSNativeHooks");
+            call_static(
+                &hooks,
+                "overridden",
+                &[
+                    asked.clone(),
+                    spacing.get("_stock"),
+                    spacing.get("HOOKS"),
+                    "bot_spacing".to_variant(),
+                ],
+            );
+        }
+        if told != asked {
+            native.set("asked", &asked);
+        }
         native.to_variant()
     }
 
