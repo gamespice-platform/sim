@@ -229,6 +229,7 @@ pub(crate) fn joined(nav: &Nav, from: Vector3, to: Vector3) -> bool {
 
 fn server(nav: &Nav, from: Vector3, to: Vector3, flags: i64) -> Gd<NavigationPathQueryResult3D> {
     if custom(nav, 64)
+        && nav.has_method("_ask_server")
         && let Ok(result) = nav
             .clone()
             .call(

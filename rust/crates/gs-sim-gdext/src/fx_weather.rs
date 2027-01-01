@@ -1,7 +1,7 @@
 //! `GSSimFxWeather`: a frame of GameSpice FX's `GSFxWeather.advance`. The weather's state stays in the node's own
 //! variables; its roof mask is `GSSimRoofMask`.
 
-use godot::classes::{ClassDb, MultiMeshInstance3D, ShaderMaterial};
+use godot::classes::{MultiMeshInstance3D, ShaderMaterial};
 use godot::prelude::*;
 
 use crate::fx_sweep::GSSimFxSweep;
@@ -97,32 +97,26 @@ impl GSSimFxWeather {
         }
         let clock = (read::<f64>(&node, &k._clock) + delta) % 600.0;
         write(&mut node, &k._clock, clock);
+        #[cfg(feature = "weather")]
         if read(&node, &k.roof_mask) {
-            #[cfg(feature = "weather")]
-            {
-                static WEATHER: crate::stock::Stock =
-                    crate::stock::Stock::new("gs_fx_weather.gd", &["_start_roofs"]);
-                use crate::weather_roof::GSSimRoofMask;
-                let mut roofs = held::<GSSimRoofMask>(&node, &k._roofs);
-                if roofs.as_ref().is_none_or(|mask| mask.bind().stale(viewer)) {
-                    if WEATHER.own(&node) != 0 {
-                        node.call(&k._start_roofs, vslice![viewer]);
-                    } else {
-                        let mut mask = roofs.take().unwrap_or_else(|| {
-                            let mut mask = GSSimRoofMask::new_gd();
-                            mask.bind_mut()
-                                .setup(node.get("roof_cell").to(), node.get("roof_layers").to());
-                            node.set(&k._roofs, &mask.to_variant());
-                            mask
-                        });
-                        mask.bind_mut().start(viewer);
-                        node.set_physics_process(true);
-                    }
+            static WEATHER: crate::stock::Stock =
+                crate::stock::Stock::new("gs_fx_weather.gd", &["_start_roofs"]);
+            use crate::weather_roof::GSSimRoofMask;
+            let mut roofs = held::<GSSimRoofMask>(&node, &k._roofs);
+            if roofs.as_ref().is_none_or(|mask| mask.bind().stale(viewer)) {
+                if WEATHER.own(&node) != 0 {
+                    node.call(&k._start_roofs, vslice![viewer]);
+                } else {
+                    let mut mask = roofs.take().unwrap_or_else(|| {
+                        let mut mask = GSSimRoofMask::new_gd();
+                        mask.bind_mut()
+                            .setup(node.get("roof_cell").to(), node.get("roof_layers").to());
+                        node.set(&k._roofs, &mask.to_variant());
+                        mask
+                    });
+                    mask.bind_mut().start(viewer);
+                    node.set_physics_process(true);
                 }
-            }
-            #[cfg(not(feature = "weather"))]
-            if ClassDb::singleton().class_exists("GSSimRoofMask") {
-                node.call(&k._start_roofs, vslice![viewer]);
             }
         }
         let size: Vector3 = read(&node, &k._box);

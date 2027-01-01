@@ -598,7 +598,9 @@ fn bodies(game: &mut Obj, delta: f64) {
             feature = "survivors",
             feature = "volumes"
         )))]
-        game.call("_body_told", told);
+        if game.has_method("_body_told") {
+            game.call("_body_told", told);
+        }
     }
 }
 

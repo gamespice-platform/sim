@@ -406,10 +406,7 @@ pub(crate) fn can_wait(m: &Obj, s: &Obj, c: &Obj, t: &Obj) -> bool {
 
 fn head(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, batch: bool, wait: bool) -> bool {
     if MOTOR.own(m) & 64 != 0 {
-        set(m, "_custom_to_batch", batch);
-        let done = m.call("_simulate_head", vslice![*s, *c, delta]).booleanize();
-        set(m, "_custom_to_batch", false);
-        return done;
+        return m.call("_simulate_head", vslice![*s, *c, delta]).booleanize();
     }
     if profiled(m) {
         set(m, "_lap_at", Time::singleton().get_ticks_usec() as i64);
