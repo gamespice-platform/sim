@@ -21,6 +21,17 @@ mod crew;
 mod drops;
 mod keys;
 mod pass_through;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "zones",
+    feature = "arms"
+))]
 mod positions;
 pub(crate) mod kits;
 #[cfg(all(
