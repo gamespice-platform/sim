@@ -489,6 +489,7 @@ impl<T: PackedElement> Clone for PackedArray<T> {
 
 impl<T: PackedElement> Drop for PackedArray<T> {
     fn drop(&mut self) {
+        if crate::engine_gone() { return; } // gs-sim patch
         unsafe { T::ffi_destroy(self.sys_mut()) };
     }
 }

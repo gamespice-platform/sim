@@ -41,6 +41,7 @@ macro_rules! impl_builtin_traits_inner {
         impl Drop for $Type {
             #[inline]
             fn drop(&mut self) {
+                if crate::engine_gone() { return; } // gs-sim patch
                 unsafe {
                     ($lifecycle().$gd_method)(self.sys_mut());
                 }

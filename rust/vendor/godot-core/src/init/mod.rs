@@ -276,6 +276,9 @@ unsafe extern "C" fn ffi_deinitialize_layer<E: ExtensionLibrary>(
 
             E::on_stage_deinit(level.to_stage());
             gdext_on_level_deinit(level);
+            if level == InitLevel::Scene {
+                crate::ENGINE_GONE.store(true, Ordering::Relaxed); // gs-sim patch
+            }
         });
     }
 }
@@ -288,6 +291,10 @@ unsafe extern "C" fn ffi_deinitialize_layer<E: ExtensionLibrary>(
 /// - The interface must have been initialized.
 /// - Must only be called once per level.
 unsafe fn gdext_on_level_init(level: InitLevel, _userdata: &InitUserData) {
+    if level == InitLevel::Scene {
+        crate::ENGINE_GONE.store(false, Ordering::Relaxed); // gs-sim patch
+    }
+
     // TODO: in theory, a user could start a thread in one of the early levels, and run concurrent code that messes with the global state
     // (e.g. class registration). This would break the assumption that the load_class_method_table() calls are exclusive.
     // We could maybe protect globals with a mutex until initialization is complete, and then move it to a directly-accessible, read-only static.

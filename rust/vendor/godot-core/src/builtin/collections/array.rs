@@ -1321,6 +1321,7 @@ impl<T: Element> Default for Array<T> {
 impl<T: Element> Drop for Array<T> {
     #[inline]
     fn drop(&mut self) {
+        if crate::engine_gone() { return; } // gs-sim patch
         unsafe {
             let array_destroy = sys::builtin_fn!(array_destroy);
             array_destroy(self.sys_mut());

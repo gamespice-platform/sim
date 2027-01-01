@@ -579,6 +579,7 @@ impl Clone for Variant {
 
 impl Drop for Variant {
     fn drop(&mut self) {
+        if crate::engine_gone() { return; } // gs-sim patch
         unsafe {
             interface_fn!(variant_destroy)(self.var_sys_mut());
         }

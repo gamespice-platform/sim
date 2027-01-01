@@ -113,3 +113,12 @@ mod no_compile_tests {
     #[cfg(since_api = "4.6")] #[cfg_attr(published_docs, doc(cfg(since_api = "4.6")))]
     fn __required_param_must_not_take_option() {}
 }
+
+// gs-sim patch: set when the Scene level is deinitialized, i.e. the engine is shutting down. Thread-local and static caches are
+// destroyed by libc during exit(), after the engine is gone; releasing an engine value then segfaults, so it is leaked instead.
+pub(crate) static ENGINE_GONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[inline]
+pub(crate) fn engine_gone() -> bool {
+    ENGINE_GONE.load(std::sync::atomic::Ordering::Relaxed)
+}

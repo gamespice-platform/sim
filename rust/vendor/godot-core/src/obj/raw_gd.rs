@@ -789,6 +789,7 @@ impl<T: GodotClass> Drop for RawGd<T> {
         // No-op for manually managed objects
 
         out!("RawGd::drop:      {self:?}");
+        if crate::engine_gone() { return; } // gs-sim patch
 
         // SAFETY: This `Gd` won't be dropped again after this.
         // If destruction is triggered by Godot, Storage already knows about it, no need to notify it

@@ -773,6 +773,7 @@ impl<K: Element, V: Element> Default for Dictionary<K, V> {
 
 impl<K: Element, V: Element> Drop for Dictionary<K, V> {
     fn drop(&mut self) {
+        if crate::engine_gone() { return; } // gs-sim patch
         // SAFETY: destructor is valid for self.
         unsafe { sys::builtin_fn!(dictionary_destroy)(self.sys_mut()) }
     }
