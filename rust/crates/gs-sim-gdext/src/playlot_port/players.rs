@@ -46,12 +46,7 @@ static RIGS: Stock = Stock::new("zee_weapon_rig.gd", &["ads_move_scale"]);
 /// The slowest an aimed gun may make its holder walk.
 const SLOWEST: f64 = 0.05;
 
-#[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]
-use crate::roster_lanes::stock_rows::ready as rows_ready;
-#[cfg(not(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view")))]
-fn rows_ready(rows: &Gd<Object>) -> bool {
-    rows.clone().call("ready", &[]).booleanize()
-}
+use crate::game_frame::rows_ready;
 
 fn rows_tick(rows: &mut Gd<Object>, tick: i64, delta: f64) {
     #[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]

@@ -1,7 +1,7 @@
 //! The match's one authority turn, including input edges, movement, unlag,
 //! gun pickups and the rules that may end a round.
 use super::tick::GSSimMurderTick;
-use crate::game_frame::{num, obj};
+use crate::game_frame::{num, obj, rows_ready};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{INode3D, Node3D};
@@ -142,7 +142,7 @@ fn movement(game: &mut Obj, delta: f64) {
             walk.set("rules", &rules.to_variant());
             walk.set("view", &view.to_variant());
             walk.set("bodies", &roster.to_variant());
-            if walk.call("ready", &[]).booleanize() {
+            if rows_ready(&walk) {
                 walk_all(game, &mut rows, walk);
                 return;
             }

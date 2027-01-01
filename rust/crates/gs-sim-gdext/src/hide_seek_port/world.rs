@@ -2,7 +2,7 @@
 //! and the authoritative network turn.
 use super::{brain::GSSimHideBrain, rounds::GSSimHideRound};
 use crate::catching::GSSimCatching;
-use crate::game_frame::{num, obj};
+use crate::game_frame::{num, obj, rows_ready};
 use crate::gs_npc_ai::annotate::survey::Survey;
 use crate::port_gs_props::toys as toy_rules;
 use crate::sight::GSSimSightRay;
@@ -160,7 +160,7 @@ fn move_rows(game: &Obj, delta: f64) -> bool {
     walk.set("rules", &rules.to_variant());
     walk.set("view", &view.to_variant());
     walk.set("bodies", &roster.to_variant());
-    if !walk.call("ready", &[]).booleanize() {
+    if !rows_ready(&walk) {
         return false;
     }
     round.bind().step_rows(

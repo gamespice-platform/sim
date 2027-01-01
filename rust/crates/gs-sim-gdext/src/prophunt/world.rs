@@ -8,7 +8,7 @@ pub(crate) mod player;
 pub(crate) mod projectiles;
 pub(crate) mod requests;
 use super::tick::GSSimPropTick;
-use crate::game_frame::{num, obj};
+use crate::game_frame::{num, obj, rows_ready};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{INode3D, Node3D, RefCounted};
@@ -152,7 +152,7 @@ fn move_players(game: &Obj, delta: f64) {
     }
     #[cfg(feature = "motor")]
     if delta > 0.
-        && let Some(mut walk) = obj(&rows, "_rows")
+        && let Some(walk) = obj(&rows, "_rows")
         && let Ok(step) = rows
             .get("_step")
             .try_to::<Gd<crate::roster_step::GSSimRosterStep>>()
@@ -160,7 +160,7 @@ fn move_players(game: &Obj, delta: f64) {
         if flag(&rows, "_stale") {
             rows.call("_seat", &[game.get("players")]);
         }
-        if walk.call("ready", &[]).booleanize() {
+        if rows_ready(&walk) {
             step.bind()
                 .run_props(walk, rows.get("_seated").to::<AnyArray>(), tick, delta);
         }

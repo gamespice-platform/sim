@@ -16,6 +16,16 @@ use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
+/// Whether `rows` (`gs_fps_roster_rows.gd`) can take the tick: the stock check with no script run, a class's own asked.
+#[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]
+#[allow(unused_imports)]
+pub(crate) use crate::roster_lanes::stock_rows::ready as rows_ready;
+#[cfg(not(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view")))]
+#[allow(dead_code)]
+pub(crate) fn rows_ready(rows: &Gd<Object>) -> bool {
+    rows.clone().call("ready", &[]).booleanize()
+}
+
 static MODULE: Stock = Stock::new("gs_game_module.gd", &["_can_tick", "_game_tick"]);
 const CAN_TICK: u32 = 1;
 const GAME_TICK: u32 = 2;
