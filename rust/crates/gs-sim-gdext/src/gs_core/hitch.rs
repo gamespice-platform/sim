@@ -85,6 +85,10 @@ impl GSSimHitchLogCore {
     #[signal]
     fn frame_measured(rec: VarDictionary);
 
+    /// The same record, only for a frame of at least [member threshold_ms].
+    #[signal]
+    fn hitched(rec: VarDictionary);
+
     /// Starts watching `tree`'s frames.
     #[func]
     fn start(&mut self, tree: Option<Gd<SceneTree>>) {
@@ -237,6 +241,7 @@ impl GSSimHitchLogCore {
             if let Some((mut rec, hitch)) = told {
                 this.emit_signal("frame_measured", &[rec.to_variant()]);
                 if hitch {
+                    this.emit_signal("hitched", &[rec.to_variant()]);
                     // Kept hitches would otherwise hold every traced span; listeners read them during the emit.
                     rec.remove("events");
                 }
