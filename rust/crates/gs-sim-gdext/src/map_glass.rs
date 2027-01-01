@@ -45,7 +45,7 @@ pub(crate) fn effect(send: &Callable, name: &str, node: &Obj, on: bool) -> bool 
     {
         let target = node.get("targetname").stringify();
         let id = if target.is_empty() {
-            format!("amb_{}", whole(node, "index")).into()
+            GString::from(&format!("amb_{}", whole(node, "index")))
         } else {
             target
         };

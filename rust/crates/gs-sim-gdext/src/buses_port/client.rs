@@ -118,7 +118,7 @@ fn lights(client: &mut Obj, game: &Obj, player: &Obj, camera: &Gd<Camera3D>, mod
     let allowed = client
         .get("_eye_light")
         .try_to::<Gd<crate::eye_light::GSSimEyeLight>>()
-        .is_ok_and(|native| {
+        .is_ok_and(|mut native| {
             native.bind_mut().step(
                 flash,
                 crowd.clone(),

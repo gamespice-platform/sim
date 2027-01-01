@@ -291,10 +291,10 @@ fn bind(
 ) {
     release(row, k);
     let slot = table.bind_mut().add(id);
-    write(row, &k.table, &table);
-    write(row, &k.health, &health);
-    write(row, &k.arsenal, &arsenal);
-    write(row, &k.motor, &motor);
+    write(row, &k.table, table.clone());
+    write(row, &k.health, health.clone());
+    write(row, &k.arsenal, arsenal.clone());
+    write(row, &k.motor, motor.clone());
     write(row, &k.slot, slot);
     write(row, &k.owns_regen, health.has_signal("regen_changed"));
     write(

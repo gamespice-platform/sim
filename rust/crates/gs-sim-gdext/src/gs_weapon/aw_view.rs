@@ -390,7 +390,7 @@ pub(super) fn stock_fitting(rig: &mut Obj, arsenal: &Obj) {
         if super::zee::view(&view, 0) {
             super::zee::set_fit(&mut view, fit.clone(), false)
         } else {
-            super::aw_dress::set(&mut view, fit, false);
+            super::aw_dress::set(&mut view, fit.clone(), false);
         }
         #[cfg(not(feature = "world_hold"))]
         view.call("set_fitting", vslice![fit]);

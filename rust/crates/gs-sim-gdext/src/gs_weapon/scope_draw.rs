@@ -274,6 +274,7 @@ fn rim(p: &mut Overlay, centre: Vector2, r: f32, unit: f32, fade: f32) {
         return;
     }
     let metal = tint(p, "rim_colour", fade);
+    let shift = value(p, "fringe") * unit;
     let mut arc = |radius, color, width| {
         p.draw_arc_ex(centre, radius, 0., TAU, 128, color)
             .width(width)
@@ -286,7 +287,6 @@ fn rim(p: &mut Overlay, centre: Vector2, r: f32, unit: f32, fade: f32) {
         Color::from_rgba(0.55, 0.6, 0.65, 0.18 * fade),
         unit.max(1.),
     );
-    let shift = value(p, "fringe") * unit;
     if shift > 0. {
         let width = (unit * 1.5).max(1.);
         arc(

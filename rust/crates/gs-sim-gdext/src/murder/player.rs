@@ -4,7 +4,7 @@ use super::body;
 use super::net::roster::GSSimMmPlayer;
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
-use godot::classes::Engine;
+use godot::classes::{Engine, Script};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 

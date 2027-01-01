@@ -141,7 +141,10 @@ impl GSSimBotWorld {
             if !blockers.is_empty() && GSSimBotLists::hidden(blockers, from, to) {
                 return false;
             }
-            let ray: Callable = read(&this, &k.line_of_sight_fn);
+            let ray: Callable = this
+                .get(&k.line_of_sight_fn)
+                .try_to()
+                .unwrap_or_else(|_| Callable::invalid());
             !ray.is_valid() || ray.call(&[from.to_variant(), to.to_variant()]).booleanize()
         })
     }
@@ -181,7 +184,7 @@ fn prepare(world: &mut Obj, supplied: Option<AnyArray>) -> Option<Senses> {
     KEYS.with(|k| {
         let mut senses = world.get(&k.senses).try_to::<Senses>().unwrap_or_else(|_| {
             let made = GSSimBotSenses::new_gd();
-            write(world, &k.senses, &made);
+            write(world, &k.senses, made.clone());
             made
         });
         let version = read::<i64>(world, &k.contacts_version);
@@ -192,7 +195,7 @@ fn prepare(world: &mut Obj, supplied: Option<AnyArray>) -> Option<Senses> {
         let mut scan = senses.bind_mut();
         scan.set_grid_cell(read(world, &k.grid));
         if let Some(table) = current {
-            write(world, &k.sensed_table, &table);
+            write(world, &k.sensed_table, table.clone());
             write(world, &k.sensed, VarArray::new());
             scan.load_contacts(
                 read(&table, &k.ids),

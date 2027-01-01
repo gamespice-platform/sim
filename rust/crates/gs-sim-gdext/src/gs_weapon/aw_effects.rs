@@ -277,7 +277,7 @@ fn unlit(fx: &Fx, flash: &Gd<Node>) {
             };
             copy.set_shader(&shader);
             for row in source.get_shader_uniform_list().iter_shared() {
-                let Some(name) = row.get("name") else {
+                let Some(name) = crate::any_dict::element(&row).get("name") else {
                     continue;
                 };
                 let name = StringName::from(&name.stringify());

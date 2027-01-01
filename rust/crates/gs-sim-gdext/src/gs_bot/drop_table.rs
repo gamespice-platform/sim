@@ -93,7 +93,7 @@ fn load(world: &mut Obj, version: i64) -> Option<Obj> {
                 Variant::nil()
             }
         };
-        GSSimBotLists::drops(drops.try_to().unwrap_or_default()).upcast_any_array()
+        GSSimBotLists::drops(drops.try_to().unwrap_or_else(|_| crate::any_dict::no_array())).upcast_any_array()
     };
     let mut next = obj(world, "_drop_spare").or_else(|| {
         obj(world, "_drop_type")?

@@ -910,11 +910,11 @@ impl GSSimFcPlayersCall {
         let field = |name: &StringName| native_tick.as_ref().and_then(|n| held::<Object>(n, name));
         let classes = self.classes();
         let ids = read_array(&game, &k._head_ids);
-        let roster = || Roster {
+        let roster = |game: &Obj| Roster {
             tick: t.tick,
             ids: &ids,
             players: &t.players,
-            rows: read(&game, &k._batch_rows),
+            rows: read(game, &k._batch_rows),
             pairs: game.get(&k._batch_pairs),
             motor_rows: row_of(k, &t.batch),
         };
@@ -924,7 +924,7 @@ impl GSSimFcPlayersCall {
         {
             let (rows, pre) = (held(&game, &k._walk_rows), held(&game, &k._volume_pre));
             let state = field(&k.state);
-            self.passes.walk(&classes.walk, rows, state, pre, &roster());
+            self.passes.walk(&classes.walk, rows, state, pre, &roster(&game));
         }
         if let Some(mut stats) = held::<Object>(&game, &k.demo_stats) {
             let all = stat_int(&classes.demo, &k.whole_all);
@@ -943,7 +943,7 @@ impl GSSimFcPlayersCall {
         // After the first finish the motor batch's native run has answered every row: the post-head pass for all.
         write(&mut game, &k._head_due, false);
         let since = if t.fine { usec() } else { 0 };
-        passes::heads(held(&game, &k._reads), field(&k.native), &roster());
+        passes::heads(held(&game, &k._reads), field(&k.native), &roster(&game));
         if t.fine {
             lap(&classes, "pb_head_pass", since);
         }

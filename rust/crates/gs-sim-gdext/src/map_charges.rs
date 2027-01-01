@@ -132,7 +132,7 @@ fn touch_stock(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
             io,
             node.clone(),
             "__fuse".into(),
-            n.to_string().into(),
+            GString::from(&n.to_string()),
             FUSE,
         );
         output(io, node, "OnBombPlanted", actor.clone(), GString::new());
@@ -180,7 +180,7 @@ fn hold_stock(
         io,
         node.clone(),
         "__held".into(),
-        n.to_string().into(),
+        GString::from(&n.to_string()),
         seconds,
     );
 }

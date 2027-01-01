@@ -14,7 +14,7 @@ type Wav = Gd<AudioStreamWav>;
 fn class() -> Option<Gd<Script>> {
     godot::tools::try_load::<Script>(PCM).ok()
 }
-pub(super) fn threaded() -> bool {
+pub(crate) fn threaded() -> bool {
     let os = Os::singleton();
     os.get_processor_count() > 1 && (!os.has_feature("web") || os.has_feature("threads"))
 }

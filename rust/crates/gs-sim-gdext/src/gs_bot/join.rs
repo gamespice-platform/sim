@@ -26,7 +26,7 @@ fn past(until: i64) -> bool {
     until > 0 && Time::singleton().get_ticks_usec() as i64 >= until
 }
 fn map(nav: &Obj) -> Rid {
-    nav.get("_map").try_to().unwrap_or_default()
+    nav.get("_map").try_to().unwrap_or(Rid::Invalid)
 }
 fn point(row: &VarDictionary, field: &str) -> Vector3 {
     row.get_or_nil(field).try_to().unwrap_or_default()
@@ -97,8 +97,8 @@ fn prepare(nav: &mut Obj, prep: &mut Obj, until: i64) -> bool {
     let prep_rows = native.bind();
     let polys = prep_rows.polys();
     let offsets = prep_rows.offsets();
-    set(prep, "polys", &polys);
-    set(prep, "offsets", &offsets);
+    set(prep, "polys", polys.clone());
+    set(prep, "offsets", offsets.clone());
     set(prep, "uses", prep_rows.uses());
     set(prep, "roots", prep_rows.roots());
     set(nav, "_islands", prep_rows.islands());
@@ -149,7 +149,7 @@ fn build_routes(
     ) {
         return;
     }
-    set(nav, "_routes", &search);
+    set(nav, "_routes", search.clone());
     set(nav, "_links_changed", true);
     landed(nav);
     for (side, boxes) in crate::any_dict::element(&nav.get("_kept")).iter_shared() {
@@ -328,7 +328,7 @@ fn prep_for(nav: &mut Obj, mesh: &Gd<NavigationMesh>, until: i64) -> Option<Obj>
             .call("new", &[mesh.to_variant(), generation.to_variant()])
             .try_to::<Obj>()
             .ok()?;
-        set(nav, "_prep", &made);
+        set(nav, "_prep", made.clone());
         Some(made)
     })?;
     prepare(nav, &mut prep, until).then_some(prep)
@@ -703,7 +703,7 @@ fn platform(nav: &mut Obj, links: &Obj, index: usize) -> i64 {
     let stops = row
         .get_or_nil("stops")
         .try_to::<godot::builtin::AnyArray>()
-        .unwrap_or_default();
+        .unwrap_or_else(|_| crate::any_dict::no_array());
     let points: Vec<_> = stops
         .iter_shared()
         .map(|stop| {

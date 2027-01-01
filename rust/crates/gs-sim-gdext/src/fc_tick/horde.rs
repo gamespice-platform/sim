@@ -77,7 +77,7 @@ pub(super) fn advance(horde: &Gd<Object>, delta: f64) {
     if let Some(squads) = object(&horde, "squads") {
         crate::gs_npc_ai::squad::prune_squads(&squads);
     }
-    let Some(director) = object(&horde, "director") else {
+    let Some(mut director) = object(&horde, "director") else {
         return;
     };
     director.set("enabled", &horde.get("enabled"));

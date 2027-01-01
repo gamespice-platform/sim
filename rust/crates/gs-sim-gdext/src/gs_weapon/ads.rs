@@ -129,12 +129,12 @@ pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
             };
             let kind = spec.at("default").get_type();
             match kind {
-                VariantType::BOOL if value.get_type() == kind => clean.set(name, value),
+                VariantType::BOOL if value.get_type() == kind => clean.set(&name, &value),
                 VariantType::STRING
                     if value.get_type() == kind
                         && Color::from_html(&value.to::<GString>()).is_some() =>
                 {
-                    clean.set(name, value)
+                    clean.set(&name, &value)
                 }
                 _ if matches!(value.get_type(), VariantType::FLOAT | VariantType::INT)
                     && !matches!(kind, VariantType::BOOL | VariantType::STRING) =>
@@ -142,7 +142,7 @@ pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
                     let number = crate::game_frame::float(&value);
                     if number >= spec.at("min").to::<f64>() && number <= spec.at("max").to::<f64>()
                     {
-                        clean.set(name, number)
+                        clean.set(&name, number)
                     }
                 }
                 _ => {}
@@ -567,7 +567,7 @@ fn defaults(path: &str) -> VarDictionary {
     let mut row = VarDictionary::new();
     for key in WALL_KEYS {
         let value = specs
-            .get(GString::from(format!("wall_{key}").as_str()))
+            .get(&GString::from(format!("wall_{key}").as_str()))
             .and_then(|v| v.try_to::<VarDictionary>().ok())
             .and_then(|spec| spec.get("default"))
             .map_or(0., |v| crate::game_frame::float(&v));

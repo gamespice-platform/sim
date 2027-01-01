@@ -190,7 +190,7 @@ fn icon_set(style: &mut Obj) -> Option<Obj> {
             let mut set = stock.call("stock", &[]).try_to::<Obj>().ok()?;
             let mut aliases = set.get("_by_id").to::<VarDictionary>();
             for (name, tag) in style.get("tags").to::<VarDictionary>().iter_shared() {
-                aliases.set(name, tag);
+                aliases.set(&name, &tag);
             }
             let path = style.get("overrides_path").stringify();
             if godot::classes::FileAccess::file_exists(&path) {
@@ -233,7 +233,7 @@ impl GSSimIconSet {
     fn texture_for(
         this: Gd<Self>,
         id: StringName,
-        #[opt(default=StringName::default())] tag: StringName,
+        #[opt(default=&StringName::default())] tag: StringName,
     ) -> Option<Gd<Texture2D>> {
         let _entered = crate::stock::entered(&this, "texture_for");
         picture(&mut this.upcast(), &id, &tag)

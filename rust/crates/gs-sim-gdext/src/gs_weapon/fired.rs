@@ -234,7 +234,7 @@ fn penetration(round: &Gd<Object>) -> Option<Gd<Object>> {
     let defaults = crate::stock::constant(round, "DEFAULT_MATERIALS")?
         .to::<VarDictionary>();
     for (name, value) in defaults.iter_shared() {
-        if !materials.contains_key(&name) && !materials.contains_key(name.stringify()) {
+        if !materials.contains_key(&name) && !materials.contains_key(&name.stringify()) {
             materials.set(&name, &value)
         }
     }

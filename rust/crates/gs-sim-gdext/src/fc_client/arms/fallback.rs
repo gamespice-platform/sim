@@ -31,7 +31,7 @@ fn copy(mat: &Material) -> Option<Material> {
     let mut copy = ShaderMaterial::new_gd();
     copy.set_shader(&plain_shader(shader.clone()));
     for row in shader.get_shader_uniform_list().iter_shared() {
-        let Some(name) = row.get("name") else {
+        let Some(name) = crate::any_dict::element(&row).get("name") else {
             continue;
         };
         let key = StringName::from(&name.stringify());

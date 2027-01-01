@@ -359,7 +359,7 @@ fn stock_set(model: &mut Obj, fit: Option<Obj>, world: bool) {
     } else if let Ok(native) = model
         .get("_view")
         .try_to::<Gd<crate::zee_weapons::view::GSSimZeeView>>()
-        && let Ok(view) = model.clone().try_cast::<Model>()
+        && let Ok(view) = model.clone().try_cast::<Node3D>()
     {
         native.bind().apply(view, eased)
     }

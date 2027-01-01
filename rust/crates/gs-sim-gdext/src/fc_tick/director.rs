@@ -314,7 +314,7 @@ fn scatter(
     let mut weights = PackedFloat64Array::new();
     let mut used = PackedInt64Array::new();
     for p in &clear {
-        positions.push(p.get("position").to());
+        positions.push(p.get("position").to::<Vector3>());
         weights.push(num(p, "weight"));
         used.push(whole(p, "last_used_tick"));
     }

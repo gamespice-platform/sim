@@ -206,7 +206,7 @@ fn tune(player: &mut Obj) {
             .and_then(|v| v.try_to::<VarDictionary>().ok())
     {
         for (k, v) in legacy.iter_shared() {
-            t.set(&k.stringify(), &v)
+            t.set(&StringName::from(&k.stringify()), &v)
         }
     }
     t.set("movement_profile", &GString::from("legacy").to_variant());

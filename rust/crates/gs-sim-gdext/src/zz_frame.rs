@@ -381,7 +381,7 @@ impl GSSimZzFrame {
         client.set("_flash_ticks", &3i64.to_variant());
         client.set(
             "_flash_msec",
-            &Time::singleton().get_ticks_msec().to_variant(),
+            &(Time::singleton().get_ticks_msec() as i64).to_variant(),
         );
     }
 
@@ -1017,7 +1017,7 @@ impl GSSimZzFrame {
         let range = obj(&game, "config").map_or_else(Variant::nil, |k| k.get("defib_hear_range"));
         let feet = if let Ok(mut native) = onlookers
             .clone()
-            .try_cast::<Gd<crate::zz_onlookers::GSSimZzOnlookers>>()
+            .try_cast::<crate::zz_onlookers::GSSimZzOnlookers>()
         {
             native
                 .bind_mut()

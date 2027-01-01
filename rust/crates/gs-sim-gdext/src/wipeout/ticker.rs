@@ -185,7 +185,7 @@ impl GSSimWipeoutWatch {
 impl GSSimWipeoutView {
     #[func]
     fn attach_client(&self, client: Gd<Node>) {
-        let own = CLIENT.own(&client.clone().upcast());
+        let own = CLIENT.own(&client.clone().upcast::<Object>());
         attach(client, Work::Client, own & 1 == 0, own & 2 == 0);
     }
     #[func]

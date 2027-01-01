@@ -317,7 +317,7 @@ fn run_script(io: &mut Obj, node: &Obj) {
         let op = data.get("op").map_or_else(String::new, |v| v.to_string());
         let allowed = operation(&data, &op);
         log.push(
-            &vdict! {"tick"=>&io.get("now"),"entity"=>&node.get("index"),"op"=>op,"allowed"=>allowed}
+            &vdict! {"tick"=>&io.get("now"),"entity"=>&node.get("index"),"op"=>op.as_str(),"allowed"=>allowed}
                 .to_variant(),
         );
         if allowed {

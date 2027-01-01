@@ -720,7 +720,7 @@ impl GSSimHsGame {
     fn taunt(
         this: Gd<Self>,
         id: StringName,
-        #[opt(default=StringName::default())] taunt_id: StringName,
+        #[opt(default=&StringName::default())] taunt_id: StringName,
     ) -> bool {
         let _entered = crate::stock::entered(&this, "taunt");
         let mut game = this.upcast();

@@ -33,7 +33,7 @@ fn as_id(info: &VarDictionary, key: &str) -> i64 {
 fn medals(info: &VarDictionary) -> AnyArray {
     info.get("medals")
         .and_then(|v| v.try_to().ok())
-        .unwrap_or_default()
+        .unwrap_or_else(crate::any_dict::no_array)
 }
 
 #[godot_api(secondary)]

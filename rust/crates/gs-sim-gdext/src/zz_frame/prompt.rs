@@ -20,8 +20,10 @@ fn line(c: &mut Obj, key: Vector2i, template: &str, a: &str, b: &str, n: i64) ->
         .get(key)
         .and_then(|v| v.try_to::<PackedStringArray>().ok())
     {
-        if words.at(1) == GString::from(a) && words.at(2) == GString::from(b) {
-            return words.at(0);
+        if words.get(1).is_some_and(|w| w == GString::from(a))
+            && words.get(2).is_some_and(|w| w == GString::from(b))
+        {
+            return words.get(0).unwrap_or_default();
         }
     }
     let text = GString::from(
@@ -185,7 +187,7 @@ fn target(c: &mut Obj) -> Option<GString> {
     let listed = doc
         .get("barricades")
         .and_then(|v| v.try_to::<AnyArray>().ok())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_array);
     let held = game::dict(&game, "barricades");
     let mend = crate::zz_onlookers::GSSimZzOnlookers::to_mend(
         listed.clone(),

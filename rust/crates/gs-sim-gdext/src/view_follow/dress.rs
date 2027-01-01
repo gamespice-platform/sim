@@ -138,7 +138,7 @@ pub(crate) fn dress(script: &Obj, rig: &mut Obj, id: &StringName) {
         .and_then(|v| v.try_to::<PackedColorArray>().ok())
         .unwrap_or_else(|| {
             let mut palette = PackedColorArray::new();
-            palette.push(script.get("SLEEVE_DRAB").to());
+            palette.push(script.get("SLEEVE_DRAB").to::<Color>());
             for color in script.get("CAMO_DRAB").to::<Array<Color>>().iter_shared() {
                 palette.push(color);
             }

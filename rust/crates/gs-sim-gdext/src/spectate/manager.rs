@@ -539,7 +539,7 @@ impl GSSimSpectatorManager {
         this: Gd<Self>,
         key: GString,
         location: Vector3,
-        #[opt(default=GString::new())] by: GString,
+        #[opt(default=&GString::new())] by: GString,
         #[opt(default=-1)] tick: i64,
     ) {
         died(&mut this.upcast(), &key, location, by, tick);

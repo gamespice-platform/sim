@@ -156,13 +156,13 @@ pub(super) fn countdown(host: &mut Obj) {
         host.call("_present_hide", &[]);
         return;
     }
-    let hiding = obj(host, "game").filter(|g| g.get("phase").try_to::<i64>() == Ok(HIDE));
+    let hiding = obj(host, "game").filter(|g| g.get("phase").try_to::<i64>().is_ok_and(|v| v == HIDE));
     let Some(mut game) = hiding else {
         host.set("_beeped", &(-1_i64).to_variant());
         return;
     };
     let second = seconds_left(&mut game).ceil() as i64;
-    if !BEEPS.contains(&second) || host.get("_beeped").try_to::<i64>() == Ok(second) {
+    if !BEEPS.contains(&second) || host.get("_beeped").try_to::<i64>().is_ok_and(|v| v == second) {
         return;
     }
     host.set("_beeped", &second.to_variant());

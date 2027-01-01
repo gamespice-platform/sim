@@ -394,7 +394,8 @@ impl GSSimLookAtMeTick {
             ) else {
                 continue;
             };
-            body.set("exclude", &array![own.get_rid()].to_variant());
+            let skipped: Array<Rid> = array![own.get_rid()];
+            body.set("exclude", &skipped.to_variant());
         }
         if here.players.is_empty() {
             return;

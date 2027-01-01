@@ -60,7 +60,7 @@ fn wanted(quota: &Obj, humans: i64, slots: i64, team: i64) -> i64 {
 
 fn name(world: &Obj, players: &AnyDictionary) -> GString {
     let pools = ["_bot_names", "_bot_fallback"]
-        .map(|name| world.get(name).try_to::<AnyArray>().unwrap_or_default());
+        .map(|name| world.get(name).try_to::<AnyArray>().unwrap_or_else(|_| crate::any_dict::no_array()));
     let used = players
         .values_array()
         .iter_shared()

@@ -711,7 +711,7 @@ pub(crate) fn errand(brain: &mut Obj, me: &Obj, world: &Obj, table: &Variant) ->
             let mut ids = PackedInt64Array::new();
             let mut until = PackedFloat64Array::new();
             for (id, time) in pickup.get("_skip").to::<VarDictionary>().iter_shared() {
-                ids.push(id.to());
+                ids.push(id.to::<i64>());
                 until.push(crate::game_frame::float(&time));
             }
             if !mind

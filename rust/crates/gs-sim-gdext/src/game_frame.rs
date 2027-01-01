@@ -7,6 +7,10 @@ use godot::global::Key;
 pub(crate) mod pointer;
 #[cfg(feature="audio")]
 mod slides;
+use godot::meta::conv::ByValue;
+use godot::meta::error::ConvertError;
+use godot::meta::shape::GodotShape;
+use godot::meta::{FromGodot, GodotConvert, GodotImmutable, ToGodot};
 use godot::prelude::*;
 
 use crate::game_fit::GSSimScreenFit;
@@ -15,6 +19,43 @@ use crate::npc_lod_dials::GSSimNpcLodDials;
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
+
+/// An argument a script may leave out: `#[opt(default=..)]` refuses a bare `Variant` or `Dictionary`, which could be one
+/// shared value. The default is made anew for every call here, as GDScript's is.
+macro_rules! left_out {
+    ($(#[$doc:meta])* $name:ident, $via:ty) => {
+        $(#[$doc])*
+        #[derive(Clone, Default)]
+        pub(crate) struct $name(pub(crate) $via);
+        impl GodotConvert for $name {
+            type Via = $via;
+            fn godot_shape() -> GodotShape {
+                <$via as GodotConvert>::godot_shape()
+            }
+        }
+        impl ToGodot for $name {
+            type Pass = ByValue;
+            fn to_godot(&self) -> $via {
+                self.0.clone()
+            }
+        }
+        impl FromGodot for $name {
+            fn try_from_godot(via: $via) -> Result<Self, ConvertError> {
+                Ok(Self(via))
+            }
+        }
+        // SAFETY: `#[opt]` evaluates the default on every call, so no two calls share the value.
+        unsafe impl GodotImmutable for $name {}
+    };
+}
+left_out!(
+    /// Null when left out.
+    OptValue, Variant
+);
+left_out!(
+    /// Empty when left out.
+    OptDict, VarDictionary
+);
 
 /// Whether `rows` (`gs_fps_roster_rows.gd`) can take the tick: the stock check with no script run, a class's own asked.
 #[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]
@@ -968,7 +1009,7 @@ impl GSSimGameClientNode {
         GSSimGameFrame::connected(&this.upcast())
     }
     #[func(gd_self)]
-    fn _refresh_blocked(this: Gd<Self>, #[opt(default=Variant::nil())] _unused: Variant) {
+    fn _refresh_blocked(this: Gd<Self>, #[opt(default=OptValue::default())] _unused: OptValue) {
         GSSimGameFrame::refresh_blocked(&mut this.upcast());
     }
 }

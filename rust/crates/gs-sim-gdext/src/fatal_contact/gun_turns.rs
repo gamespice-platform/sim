@@ -516,7 +516,7 @@ fn say_used(
     fired: &[f64],
     strike: bool,
 ) {
-    let (Some(mut rig), Some(arsenal)) = (
+    let (Some(mut rig), Some(mut arsenal)) = (
         held::<Object>(player, &k.weapons),
         held::<Object>(player, &k.arsenal),
     ) else {

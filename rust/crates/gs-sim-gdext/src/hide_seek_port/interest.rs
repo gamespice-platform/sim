@@ -53,7 +53,7 @@ fn told(out: &Variant, observer: Option<Obj>, all: &Variant, game: Option<Obj>) 
     let (Some(observer), Some(mut game)) = (observer, game) else {
         return everything();
     };
-    if game.get("phase").try_to::<i64>() != Ok(HIDE) {
+    if !game.get("phase").try_to::<i64>().is_ok_and(|v| v == HIDE) {
         return everything();
     }
     let Some(watcher) = parent(&observer).filter(|body| PLAYER.extends(body)) else {

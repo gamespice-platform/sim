@@ -142,7 +142,7 @@ impl GSSimWipeoutView {
         if let Some(mut controller) = own.as_ref().and_then(|own| child(own, "controller")) {
             controller.set("render_clock", &render_clock.to_variant());
         }
-        let (Some(game), Some(frame)) = (game.as_mut(), frame) else {
+        let (Some(game), Some(mut frame)) = (game.as_mut(), frame) else {
             return 0;
         };
         let players = game.get("players").to::<VarDictionary>();
@@ -247,7 +247,7 @@ fn lights(client: &mut Obj, game: &Obj, player: Obj, camera: Gd<Camera3D>, own_e
     let allowed = client
         .get("_eye_light")
         .try_to::<Gd<crate::eye_light::GSSimEyeLight>>()
-        .is_ok_and(|eye| {
+        .is_ok_and(|mut eye| {
             eye.bind_mut().step(
                 flash,
                 crowd.clone(),

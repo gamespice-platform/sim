@@ -237,25 +237,28 @@ fn surface(native: &Obj) -> Callable {
     }
     let id = native.instance_id();
     Callable::from_fn("GSSimFcShots.surface", move |args: &[&Variant]| {
-        let native = Obj::try_from_instance_id(id).ok()?;
-        let manager = obj(&native, "manager")?;
-        let trace = obj(&manager, "trace")?;
-        let collider = args.first()?.try_to::<Obj>().ok()?;
-        let name = trace
-            .get("material_fn")
-            .try_to::<Callable>()
-            .ok()
-            .filter(Callable::is_valid)
-            .and_then(|call| {
-                crate::port_gs_physics::told(&call, &collider.to_variant())
-                    .try_to_relaxed::<StringName>()
-                    .ok()
-            })
-            .unwrap_or_default();
-        let pane = collider.is_class("Node")
-            && collider.has_method("hurt")
-            && collider.has_method("is_broken");
-        Some(PackedFloat64Array::from(&material(&native, &manager, &name, pane)[..]).to_variant())
+        let answer = || -> Option<Variant> {
+            let native = Obj::try_from_instance_id(id).ok()?;
+            let manager = obj(&native, "manager")?;
+            let trace = obj(&manager, "trace")?;
+            let collider = args.first()?.try_to::<Obj>().ok()?;
+            let name = trace
+                .get("material_fn")
+                .try_to::<Callable>()
+                .ok()
+                .filter(Callable::is_valid)
+                .and_then(|call| {
+                    crate::port_gs_physics::told(&call, &collider.to_variant())
+                        .try_to_relaxed::<StringName>()
+                        .ok()
+                })
+                .unwrap_or_default();
+            let pane = collider.is_class("Node")
+                && collider.has_method("hurt")
+                && collider.has_method("is_broken");
+            Some(PackedFloat64Array::from(&material(&native, &manager, &name, pane)[..]).to_variant())
+        };
+        answer().unwrap_or_default()
     })
 }
 

@@ -287,7 +287,7 @@ fn steady(ids: &VarArray) -> f64 {
     }
     ATTACHMENTS.with(|pack| {
         ids.iter_shared()
-            .filter_map(|id| pack.get(id)?.try_to::<VarDictionary>().ok()?.get("sway"))
+            .filter_map(|id| pack.get(&id)?.try_to::<VarDictionary>().ok()?.get("sway"))
             .map(|v| crate::game_frame::float(&v))
             .product()
     })

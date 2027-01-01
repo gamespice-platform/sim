@@ -290,7 +290,7 @@ pub(super) fn try_spawn(spawner: &mut Obj, site: &Variant, slot: &VarDictionary)
         .and_then(|v| v.try_to::<VarDictionary>().ok())
     {
         for (key, value) in fields.iter_shared() {
-            data.set(key, value)
+            data.set(&key, &value)
         }
     }
     let kind = site.get("kind").to::<StringName>();

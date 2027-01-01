@@ -228,7 +228,7 @@ fn rebuild(table: &mut Obj) {
             let key = column
                 .get("key")
                 .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
-            let value = entry.get(key);
+            let value = entry.get(&key);
             let widget = if column
                 .get("kind")
                 .is_some_and(|k| k.stringify().to_string() == "icon")

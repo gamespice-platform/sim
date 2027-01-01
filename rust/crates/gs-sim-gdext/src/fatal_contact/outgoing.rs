@@ -72,7 +72,7 @@ impl GSSimFcTransportNode {
     fn send_request(
         this: Gd<Self>,
         kind: i64,
-        #[opt(default=PackedByteArray::new())] body: PackedByteArray,
+        #[opt(default=&PackedByteArray::new())] body: PackedByteArray,
     ) {
         let bridge = this.upcast::<Object>();
         if let Ok(sender) = bridge

@@ -24,7 +24,7 @@ pub(crate) fn rolling_hits(
         return rule
             .call("scan", vslice![*box_, *victims, delta])
             .try_to::<AnyArray>()
-            .map_or_else(Vec::new, |hits| {
+            .map_or_else(|_| Vec::new(), |hits| {
                 hits.iter_shared()
                     .filter_map(|hit| hit.try_to().ok())
                     .collect()
@@ -97,7 +97,7 @@ pub(crate) fn rolling_hits(
                 ((speed - speed_floor + 1.0) * damage_per_speed * mass.max(1.0) / 10.0)
                     .min(max_damage)
             };
-            out.push(vdict!{"victim"=>id,"toy"=>toy,"direction"=>velocity.normalized_or_zero(),"damage"=>damage});
+            out.push(vdict!{"victim"=>&id,"toy"=>&toy,"direction"=>velocity.normalized_or_zero(),"damage"=>damage});
         }
     }
     out

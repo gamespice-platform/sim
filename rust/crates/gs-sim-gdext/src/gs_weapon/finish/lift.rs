@@ -93,9 +93,10 @@ pub(in crate::gs_weapon) fn lift(node: &Gd<Node>) -> i64 {
             continue;
         }
         let value = albedo(&mat).max(0.0005);
+        let metallic = mat.get("metallic").to::<f64>().min(0.3);
         mat.set(
             "metallic",
-            &mat.get("metallic").to::<f64>().min(0.3).to_variant(),
+            &metallic.to_variant(),
         );
         if value < 0.03 {
             let tint = mat.get("albedo_color").to::<Color>();

@@ -86,7 +86,7 @@ impl GSSimFcWorldBits {
                 for edge in surf
                     .get("edges")
                     .try_to::<AnyArray>()
-                    .unwrap_or_default()
+                    .unwrap_or_else(|_| crate::any_dict::no_array())
                     .iter_shared()
                     .filter_map(|v| as_object(&v))
                 {
@@ -231,7 +231,7 @@ impl GSSimFcWorldBits {
         let leads = world
             .get("_leads")
             .try_to::<AnyDictionary>()
-            .unwrap_or_default();
+            .unwrap_or_else(|_| crate::any_dict::no_dict());
         for (def, lead) in leads.iter_shared() {
             if let Some(tuning) = as_object(&def).and_then(|def| object(&def, "tuning"))
                 && let Some(mut lead) = as_object(&lead)
@@ -301,7 +301,7 @@ impl GSSimFcWorldBits {
         let brains = world
             .get("brains")
             .try_to::<AnyDictionary>()
-            .unwrap_or_default();
+            .unwrap_or_else(|_| crate::any_dict::no_dict());
         let Some(mut brain) = brains.get(victim).and_then(|v| as_object(&v)) else {
             return;
         };

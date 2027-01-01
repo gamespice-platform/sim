@@ -304,7 +304,7 @@ fn make_flash(client: &mut Obj, crowd: bool) {
                 if let Ok(client) = Gd::<Object>::try_from_instance_id(id) {
                     GSSimZzFrame::flash_switch(false, client);
                 }
-                Ok(Variant::nil())
+                Variant::nil()
             }),
         );
     }

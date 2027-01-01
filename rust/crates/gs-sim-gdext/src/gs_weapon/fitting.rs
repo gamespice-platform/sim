@@ -533,9 +533,9 @@ impl GSSimArsenalTurn {
         let bind = vslice![arsenal, saved];
         arsenal.connect(
             "carried_changed",
-            &this.callable("apply_fittings").bind(&bind),
+            &this.callable("apply_fittings").bind(bind),
         );
-        arsenal.connect("switched", &this.callable("switched_fittings").bind(&bind));
+        arsenal.connect("switched", &this.callable("switched_fittings").bind(bind));
     }
 
     #[func]

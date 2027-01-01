@@ -175,7 +175,7 @@ fn duck(audio: &mut Obj, holder: &StringName, seconds: f64) {
             if let Ok(mut manager) = Gd::<Object>::try_from_instance_id(id) {
                 music::duck(&mut manager, &key, false);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         }),
     );
 }

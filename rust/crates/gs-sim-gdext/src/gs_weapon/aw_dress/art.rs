@@ -109,7 +109,7 @@ pub(in crate::gs_weapon) fn zee(id: &StringName) -> VarDictionary {
     else {
         return row;
     };
-    row.set("path", path);
+    row.set("path", &path);
     row.set("hides", &VarArray::new());
     if key == "SCOPE_SMALL" {
         row.set("aim", &StringName::from("glass"));

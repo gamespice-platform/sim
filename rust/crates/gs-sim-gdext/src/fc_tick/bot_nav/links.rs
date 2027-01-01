@@ -178,7 +178,7 @@ fn ladders(world: &mut Obj, nav: &mut Obj, start: i64) -> bool {
             rows.push(&vdict! {"box":bounds});
         }
         set(&mut links, "ladders", rows);
-        set(world, "_ladder_join", &links);
+        set(world, "_ladder_join", links.clone());
         set(world, "_link_busy", true);
         links
     };
@@ -192,7 +192,7 @@ fn ladders(world: &mut Obj, nav: &mut Obj, start: i64) -> bool {
         .unwrap_or_default()
         > 0
     {
-        set(world, "_ladders", &links);
+        set(world, "_ladders", links.clone());
         set(
             world,
             "ladder_fn",

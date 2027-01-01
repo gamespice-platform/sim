@@ -31,7 +31,7 @@ fn free(game: &mut Obj, bus: Obj, event: i64) {
             let players: AnyDictionary = game.get("players").to();
             let riders = obj(game, "ride")
                 .map(|ride| ride.get("_rider_vehicle").to::<AnyDictionary>())
-                .unwrap_or_default();
+                .unwrap_or_else(crate::any_dict::no_dict);
             players
                 .keys_shared()
                 .find(|key| riders.get(key).is_some_and(|v| v == id))

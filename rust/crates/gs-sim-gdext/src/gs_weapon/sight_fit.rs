@@ -201,9 +201,11 @@ fn grow_window(weapon: &Model, holder: &Model, rear: Vector3, aim: Transform3D) 
             continue;
         };
         if !node.has_meta("aw_fitted_size") {
-            node.set_meta("aw_fitted_size", &node.get_transform().to_variant());
+            let stock = node.get_transform();
+            node.set_meta("aw_fitted_size", &stock.to_variant());
         }
-        node.set_transform(node.get_meta("aw_fitted_size").to());
+        let fitted = node.get_meta("aw_fitted_size").to::<Transform3D>();
+        node.set_transform(fitted);
         let seen = aim
             * super::aw_dress::relative(&parent, holder)
             * (glass.get_transform() * mesh.get_aabb());
@@ -217,7 +219,8 @@ fn grow_window(weapon: &Model, holder: &Model, rear: Vector3, aim: Transform3D) 
         );
         let up = super::aw_dress::relative(&node.clone().upcast(), holder)
             * node.get_transform().affine_inverse();
-        node.set_transform(up.affine_inverse() * about * up * node.get_transform());
+        let grown = up.affine_inverse() * about * up * node.get_transform();
+        node.set_transform(grown);
         return;
     }
 }

@@ -120,7 +120,7 @@ pub(crate) fn fit_state(slot: &Obj) -> Option<VarDictionary> {
     pairs.sort_by(|(a, _), (b, _)| a.to_string().cmp(&b.to_string()));
     let mut mounted = VarDictionary::new();
     for (key, value) in pairs {
-        mounted.set(key, value)
+        mounted.set(&key, &value)
     }
     let mut data = VarDictionary::new();
     data.set("weapon", &fit.get("weapon_id").stringify());

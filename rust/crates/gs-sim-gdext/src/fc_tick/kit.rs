@@ -243,10 +243,10 @@ fn candidates(kits: &mut Obj, difficulty: &GString) -> Vec<(Obj, f64)> {
         None
     };
     let overrides = kits.get("_override").to::<VarDictionary>();
-    let list = asked.map_or_else(
-        || kits.get("kits"),
-        |name| kits.call(name, vslice![*difficulty]),
-    );
+    let list = match asked {
+        None => kits.get("kits"),
+        Some(name) => kits.call(name, vslice![*difficulty]),
+    };
     let mut all = Vec::new();
     let mut fitting = Vec::new();
     for raw in list.to::<AnyArray>().iter_shared() {

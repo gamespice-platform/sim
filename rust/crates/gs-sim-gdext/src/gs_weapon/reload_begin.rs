@@ -188,7 +188,7 @@ pub(super) fn cues(seq: &Obj) -> VarArray {
                 .to_string()
                 .starts_with(prefix.stringify().to_string().as_str())
             {
-                rows = varray![row];
+                rows = varray![&row];
             }
         }
         let t0 = number(&phase, "t0", 0.);

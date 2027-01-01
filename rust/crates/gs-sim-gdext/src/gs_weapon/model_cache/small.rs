@@ -8,7 +8,7 @@ fn surface(mut material: Gd<Material>, small: &mut VarDictionary) {
         if row.at("type").to::<i64>() != VariantType::OBJECT.ord() as i64 {
             continue;
         }
-        let name = row.at("name").stringify();
+        let name = StringName::from(&row.at("name").stringify());
         let Ok(texture) = material.get(&name).try_to::<Gd<Texture2D>>() else {
             continue;
         };

@@ -153,7 +153,7 @@ impl GSSimFcVehicles {
     }
     #[func(gd_self)]
     fn _on_removed(this: Gd<Self>, vehicle: Obj, _reason: StringName) {
-        let owner = this.upcast::<Obj>();
+        let owner = this.upcast::<Object>();
         let id = whole(&vehicle, "instance_id");
         for field in ["mounts", "_last_hit"] {
             owner.get(field).to::<VarDictionary>().remove(id);

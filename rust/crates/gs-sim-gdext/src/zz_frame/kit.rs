@@ -107,7 +107,7 @@ fn replace(view: &mut Gd<Node3D>, mut gun: Gd<Node3D>, id: &StringName) {
             if let Ok(mut view) = Gd::<Node3D>::try_from_instance_id(id) {
                 follow(&mut view);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         });
         gun.set_meta("zz_supply_follow", &callback.to_variant());
         gun.connect("visibility_changed", &callback);
@@ -142,7 +142,7 @@ pub(super) fn supplies(client: &mut Obj, gun: Gd<Node3D>) {
                 {
                     item(&mut view, &value.to());
                 }
-                Ok(Variant::nil())
+                Variant::nil()
             }),
         );
         view

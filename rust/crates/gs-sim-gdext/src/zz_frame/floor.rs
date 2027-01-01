@@ -55,7 +55,7 @@ fn remove(view: &mut Obj, id: i64) {
             view.set_meta("gone_at", &node.get_global_position().to_variant());
             view.set_meta(
                 "gone_msec",
-                &Time::singleton().get_ticks_msec().to_variant(),
+                &(Time::singleton().get_ticks_msec() as i64).to_variant(),
             );
         }
         node.queue_free();

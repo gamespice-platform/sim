@@ -75,7 +75,7 @@ fn fade(manager: &mut Obj, handle: i64, seconds: f64, incoming: bool) {
             if let Ok(mut manager) = Gd::<Object>::try_from_instance_id(id) {
                 finish(&mut manager, handle);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         }),
     );
 }
@@ -154,7 +154,7 @@ fn tween(manager: &mut Obj, index: i32, target: f64, seconds: f64) {
         if let Some(v) = args.first() {
             AudioServer::singleton().set_bus_volume_db(index, v.to());
         }
-        Ok(Variant::nil())
+        Variant::nil()
     });
     tween.tween_method(&change, &start.to_variant(), &target.to_variant(), seconds);
 }

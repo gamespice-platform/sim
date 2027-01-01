@@ -30,7 +30,7 @@ fn sample(tex: &Gd<Texture2D>) -> Color {
             sum += image.get_pixel(x, y);
         }
     }
-    sum / 16.
+    sum * (1. / 16.)
 }
 fn mean(tex: &Gd<Texture2D>, cache: bool) -> Color {
     if !cache {
@@ -84,7 +84,8 @@ fn average(colours: &Array<Color>) -> Color {
     for colour in colours.iter_shared() {
         total += colour;
     }
-    let mut mean = total / colours.len().max(1) as f32;
+    let n = colours.len().max(1) as f32;
+    let mut mean = total / Color::from_rgba(n, n, n, n);
     mean.a = 1.;
     mean
 }

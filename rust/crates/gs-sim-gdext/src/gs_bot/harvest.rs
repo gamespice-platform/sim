@@ -207,11 +207,11 @@ fn pilot(
     set(&mut pilot, "entries", rows);
     set(&mut pilot, "_ride_end", ends);
     set(&mut pilot, "_index", index);
-    set(&mut pilot, "sim", sim);
+    set(&mut pilot, "sim", sim.clone());
     set(&mut pilot, "tracking", flag(cfg, "pilot_tracking"));
     set(&mut pilot, "horizon", int(cfg, "pilot_horizon"));
-    set(harvest, "_pilot_ep", ep);
-    set(harvest, "_pilot", &pilot);
+    set(harvest, "_pilot_ep", ep.clone());
+    set(harvest, "_pilot", pilot.clone());
     Some(pilot)
 }
 
@@ -240,8 +240,8 @@ fn begin(harvest: &mut Obj, ep: &Obj, state: &Obj) -> Option<Obj> {
     }
     bump(harvest, "piloted_replays");
     let mut pilot = pilot(harvest, ep, &host, &sim, &cfg, hold as usize)?;
-    set(&mut run, "harvest", &*harvest);
-    set(&mut run, "ep", ep);
+    set(&mut run, "harvest", harvest.clone());
+    set(&mut run, "ep", ep.clone());
     if pilot
         .get("entries")
         .try_to::<PackedFloat32Array>()
@@ -555,7 +555,7 @@ fn one(
             after(job, ep, host, cfg, -1);
             return 0;
         };
-        set(job, "_run", &run);
+        set(job, "_run", run.clone());
         run
     };
     let before = int(&run, "steps");
@@ -586,7 +586,7 @@ fn slice(job: &mut Obj) -> bool {
     let episodes = job
         .get("_episodes")
         .try_to::<godot::builtin::AnyArray>()
-        .unwrap_or_default();
+        .unwrap_or_else(|_| crate::any_dict::no_array());
     while let Some(ep) = episodes
         .get(int(job, "_index") as usize)
         .and_then(|v| v.try_to::<Obj>().ok())
@@ -635,7 +635,7 @@ pub(crate) fn step(job: &mut Obj) {
         set(&mut result, "ok", true);
         result.set("_value", &job.get("verdicts"));
         set(job, "state", 2i64);
-        set(job, "result", &result);
+        set(job, "result", result.clone());
         set(job, "_unsent", result);
     }
     let depth = int(job, "_held") - 1;

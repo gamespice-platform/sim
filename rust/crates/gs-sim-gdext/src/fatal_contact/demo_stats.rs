@@ -97,7 +97,7 @@ pub struct GSSimFcDemoStats {
 /// The statistics' native half while their script is the game's own: one that extends it is asked for everything.
 pub(crate) fn stock(stats: &Obj) -> Option<Gd<GSSimFcDemoStats>> {
     KEYS.with(|k| {
-        let own = stats.get(&k._extended).try_to::<bool>() == Ok(false);
+        let own = stats.get(&k._extended).try_to::<bool>().is_ok_and(|v| !v);
         own.then(|| held(stats, &k._plays)).flatten()
     })
 }

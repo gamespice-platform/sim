@@ -117,15 +117,15 @@ fn play(style: &Obj) -> PackedFloat64Array {
         if let Ok(span) = value.try_to::<AnyArray>()
             && span.len() == 2
         {
-            values.push(span.at(0).try_to_relaxed().unwrap_or_default());
-            values.push(span.at(1).try_to_relaxed().unwrap_or_default());
+            values.push(span.at(0).try_to_relaxed::<f64>().unwrap_or_default());
+            values.push(span.at(1).try_to_relaxed::<f64>().unwrap_or_default());
         } else {
-            values.push(value.try_to_relaxed().unwrap_or_default());
+            values.push(value.try_to_relaxed::<f64>().unwrap_or_default());
             values.push(f64::NAN);
         }
     }
     for key in ["reposition", "sneak", "flank", "cover_reload", "crouch"] {
-        values.push(row.at(key).try_to_relaxed().unwrap_or_default());
+        values.push(row.at(key).try_to_relaxed::<f64>().unwrap_or_default());
     }
     values
 }

@@ -390,8 +390,8 @@ impl GSSimGrenade {
                     fire.set("position", at);
                     fire.set("radius", radius);
                     fire.set("left", seconds);
-                    fire.set("dps", ev.get("dps").unwrap_or_default());
-                    fire.set("owner", ev.get("owner").unwrap_or_default());
+                    fire.set("dps", &ev.get("dps").unwrap_or_default());
+                    fire.set("owner", &ev.get("owner").unwrap_or_default());
                     fire.set("pulse", 0.0);
                     zones.get("_fires").to::<Array<VarDictionary>>().push(&fire);
                     effect(&mut zones, 1, at, radius, seconds, 0, 1.0)

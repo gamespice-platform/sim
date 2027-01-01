@@ -90,7 +90,7 @@ pub(crate) fn write_last(this: &Gd<GSSimAudioSteps>, owner: &Obj) {
     let last = this.bind().slide_last();
     let states = owner.get("_bodies").to::<VarDictionary>();
     for (key, pos) in keys.iter_shared().zip(last.as_slice()) {
-        if let Some(row) = states.get(key) {
+        if let Some(row) = states.get(&key) {
             row.call("set", vslice!["last", *pos]);
         }
     }

@@ -354,7 +354,7 @@ pub(crate) fn enforce(arsenal: &mut Obj) -> Array<StringName> {
         } else {
             slot.get("def")
                 .try_to::<Obj>()
-                .map_or_else(StringName::default, |d| d.get("id").to())
+                .map_or_else(|_| StringName::default(), |d| d.get("id").to())
         };
         let front = arsenal.get("_slots").to::<VarDictionary>().get(number);
         if front.as_ref() == Some(&slot.to_variant()) {

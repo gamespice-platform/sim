@@ -245,7 +245,7 @@ impl GSSimNodeReference {
     fn resolve_or_null(
         this: Gd<Self>,
         context: Option<Target>,
-        #[opt(default=GString::from("noderef"))] channel: GString,
+        #[opt(default=&GString::from("noderef"))] channel: GString,
     ) -> Option<Target> {
         let _entered = crate::stock::entered(&this, "resolve_or_null");
         let Some(node) = context else {

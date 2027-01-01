@@ -200,13 +200,13 @@ pub(crate) fn collect(server: &mut Obj, now: f64, tick: i64) -> VarArray {
         let span = f64::from(flat[flat.len() - 23]) - f64::from(flat[0]);
         let hold = num(&rules, "seconds").min(span + num(server, "slowmo_margin"));
         clips.push((victim, tick+(hold*num(server,"tick_rate")).ceil() as i64,
-            vdict!{"v":3i64,"killer":killer,"cursor":flag(&rules,"include_cursor"),"f":&flat,"info":info.clone()},info));
+            vdict!{"v":3i64,"killer":&killer,"cursor":flag(&rules,"include_cursor"),"f":&flat,"info":&info},info));
     }
     ring.set("_pending", &keep.to_variant());
     let mut ready = VarArray::new();
     for (victim, until, clip, info) in clips {
         hold(server, &victim, until);
-        ready.push(&vdict! {"victim":victim,"clip":&clip,"info":info}.to_variant());
+        ready.push(&vdict! {"victim":&victim,"clip":&clip,"info":&info}.to_variant());
     }
     let Some(mut game) = obj(server, "game") else {
         return ready;

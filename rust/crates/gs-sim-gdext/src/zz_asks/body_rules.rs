@@ -189,7 +189,7 @@ fn exceptions(game: &Obj) {
     if !BODY.extends(&rules) || BODY.own(&rules) != 0 {
         let mut entries = VarDictionary::new();
         for (id, player, controller) in players {
-            entries.set(&id, &vdict! {"body"=>player,"controller"=>controller});
+            entries.set(&id, &vdict! {"body"=>&player,"controller"=>&controller});
         }
         rules.call("apply_exceptions", vslice![entries]);
         return;
@@ -394,7 +394,7 @@ impl GSSimZzTick {
         for mut player in dict(&game, "players")
             .values_array()
             .iter_shared()
-            .filter_map(as_obj)
+            .filter_map(|v| as_obj(&v))
         {
             if hooks & 1 != 0 {
                 game.call("_apply_body_mask", vslice![player]);
@@ -413,7 +413,7 @@ impl GSSimZzTick {
         for mut player in dict(&game, "players")
             .values_array()
             .iter_shared()
-            .filter_map(as_obj)
+            .filter_map(|v| as_obj(&v))
         {
             if PLAYER.own(&player) & 1 != 0 {
                 player.call("retune_slide", &[]);
@@ -435,7 +435,7 @@ impl GSSimZzTick {
         for player in dict(&game, "players")
             .values_array()
             .iter_shared()
-            .filter_map(as_obj)
+            .filter_map(|v| as_obj(&v))
         {
             if let Some(mut control) = obj(&player, "controller") {
                 modifier(&mut control, num(&rules, "speed"), false)
@@ -452,13 +452,13 @@ impl GSSimZzTick {
         };
         reload(&mut lane, boxes.clone());
         let players = dict(&game, "players");
-        for mut player in players.values_array().iter_shared().filter_map(as_obj) {
+        for mut player in players.values_array().iter_shared().filter_map(|v| as_obj(&v)) {
             set_water(&mut player, &boxes, &rules)
         }
         if LANE.own(&lane) & 8 != 0 {
             lane.call("share_water", vslice![players]);
         } else {
-            for mut player in players.values_array().iter_shared().filter_map(as_obj) {
+            for mut player in players.values_array().iter_shared().filter_map(|v| as_obj(&v)) {
                 give(&mut lane, &mut player, &boxes)
             }
         }

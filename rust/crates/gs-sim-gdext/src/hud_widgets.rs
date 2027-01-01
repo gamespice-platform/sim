@@ -164,7 +164,7 @@ fn draw_bar(widget: &mut Gd<Control>) {
     let font_size = widget.get_theme_default_font_size();
     let text = widget
         .get("format")
-        .evaluate(&target.to_variant(), VariantOperator::MODULE)
+        .evaluate(&target.to_variant(), VariantOperator::MODULO)
         .unwrap_or_default()
         .stringify();
     let text = GString::from(&format!("{}{}", text, widget.get("suffix").stringify()));

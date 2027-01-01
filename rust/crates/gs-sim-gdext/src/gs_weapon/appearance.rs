@@ -60,7 +60,7 @@ fn named(name: &str, zee: bool) -> Option<Variant> {
     let key = format!("RELOAD_KEYS_{}", name.to_uppercase());
     let mut script = godot::tools::try_load::<Script>(path).ok();
     while let Some(base) = script {
-        if let Some(value) = base.get_script_constant_map().get(&key)
+        if let Some(value) = base.get_script_constant_map().get(key.as_str())
             && !value.is_nil()
         {
             return Some(value);

@@ -708,7 +708,11 @@ fn stock_hide(k: &Names, brain: &Obj, t: &Think) -> Option<PackedFloat64Array> {
     let mut style: Obj = held(brain, &k.style)?;
     let mut world = t.world.clone()?;
     let mut foe = t.seen?.clone();
-    let walkable = if read::<Callable>(&world, &k.walkable_fn).is_valid() {
+    let walkable = if world
+        .get(&k.walkable_fn)
+        .try_to::<Callable>()
+        .is_ok_and(|c| c.is_valid())
+    {
         Callable::from_object_method(&world, &k.walkable_near)
     } else {
         Callable::invalid()

@@ -192,7 +192,7 @@ pub(crate) fn end(screen: &mut Script) {
         return;
     }
     let mut parent = screen.clone().cast::<Node>();
-    if let Some(mut hands) = obj(screen, "hands").and_then(|model| model.try_cast::<Model>().ok()) {
+    if let Some(mut hands) = obj(screen, "hands").and_then(|model| model.try_cast::<Node3D>().ok()) {
         let callback = screen.get("_replay_hands").to::<Callable>();
         if callback.is_valid()
             && hands.has_signal("hands_reached")
@@ -204,7 +204,7 @@ pub(crate) fn end(screen: &mut Script) {
     }
     screen.set("hands", &Variant::nil());
     #[cfg(feature = "arms")]
-    if let Some(mut arms) = obj(screen, "arms").and_then(|arms| arms.try_cast::<Model>().ok()) {
+    if let Some(mut arms) = obj(screen, "arms").and_then(|arms| arms.try_cast::<Node3D>().ok()) {
         detach(&arms.clone().upcast());
         arms.set_visible(false);
         crate::arms_tick::set_held(&mut arms, Variant::nil());

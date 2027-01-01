@@ -142,7 +142,7 @@ fn apply(bridge: &mut Obj, game: &Obj, data: VarDictionary) {
         let mut set = VarDictionary::new();
         if let Some(values) = data.get(name).and_then(|v| v.try_to::<AnyArray>().ok()) {
             for id in values.iter_shared() {
-                set.set(id.stringify(), true);
+                set.set(&id.stringify(), true);
             }
         }
         player.set(name, &set.to_variant());

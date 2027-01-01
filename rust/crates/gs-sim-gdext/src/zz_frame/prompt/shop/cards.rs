@@ -121,7 +121,7 @@ fn card(menu: &Obj, look: &Obj, item: &VarDictionary, id: &GString) -> Gd<Button
             if owner.is_instance_valid() {
                 clicked(&mut owner.clone(), &chosen);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         }),
     );
     let mut inside = VBoxContainer::new_alloc();
@@ -293,7 +293,7 @@ fn tabs(menu: &Obj, look: &Obj, categories: &[GString], category: &GString) {
                     }
                     rebuild(&mut menu);
                 }
-                Ok(Variant::nil())
+                Variant::nil()
             }),
         );
         tabs.add_child(&button);
