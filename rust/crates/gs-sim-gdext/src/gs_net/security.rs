@@ -1,6 +1,7 @@
 //! The guard's hot path is a lookup, one window per rule and subject, and an
 //! offence ladder with its own cooldown. Only a trip allocates a ledger record.
 mod actions;
+mod detectors;
 mod manager;
 mod rule;
 mod subject;
