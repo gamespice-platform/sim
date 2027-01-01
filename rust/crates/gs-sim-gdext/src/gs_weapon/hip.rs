@@ -19,6 +19,10 @@ struct Fit {
     depth: f32,
     tangent: f32,
     muzzle: Vector3,
+    /// The end of the bore the zero is aimed from: never the model's muzzle socket.
+    bore: Vector3,
+    /// How the model is turned while its zero is worked out: the arena guns leave it out.
+    zeroing: Basis,
     box_: Aabb,
     zero: f32,
     roll: f32,
@@ -53,7 +57,10 @@ impl Fit {
         self.rotation = Vector3::new(0.0, 0.0, self.roll);
         let target = Vector3::new(0.0, 0.0, -self.zero - self.depth);
         for _ in 0..10 {
-            let to = self.orientation.inverse() * (target - self.muzzle()).normalized_or_zero();
+            let held = self.zeroing
+                * crate::weapon_fx::aim::degrees(self.rotation).scaled(Vector3::ONE * self.scale);
+            let end = self.offset + held * self.bore;
+            let to = self.zeroing.inverse() * (target - end).normalized_or_zero();
             let sign = if self.back { -1.0 } else { 1.0 };
             self.rotation.x = sign * to.y.clamp(-1.0, 1.0).asin().to_degrees();
             self.rotation.y = (-sign * to.x).atan2(-sign * to.z).to_degrees();
@@ -332,7 +339,8 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
     }
     let scale = art.get("view_scale").to::<f64>() as f32;
     let mut offset = art.get("view_offset").to::<Vector3>();
-    let mut aim = art.get("aim_offset").to::<Vector3>();
+    // The raised hold keeps the authored offset; a longer eye relief does not move it.
+    let aim = art.get("aim_offset").to::<Vector3>();
     let mut size = scale;
     if rules.is_some() {
         size *= num("view_scale");
@@ -346,7 +354,6 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
             let relief = num("aim_relief");
             if relief > old {
                 out.set("aim_eye_relief", &relief.to_variant());
-                aim.z -= relief - old;
             }
         }
     }
@@ -355,24 +362,28 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
     if reach <= 0.0 && !path.is_empty() {
         reach = super::model_cache::distance(&path.to_variant(), forward, zee) as f32;
     }
-    let mut muzzle = forward * reach + art.get("muzzle_offset").to::<Vector3>();
+    let bore = forward * reach + art.get("muzzle_offset").to::<Vector3>();
+    let mut muzzle = bore;
     let socket = art.get("muzzle_socket").to::<Vector3>();
     if socket.is_finite() && !zee {
         muzzle = socket;
     }
+    let orientation = crate::weapon_fx::aim::orientation(forward);
     let mut frame = Fit {
         offset,
         rotation,
         scale: size,
-        orientation: crate::weapon_fx::aim::orientation(forward),
+        orientation,
         depth,
         tangent: (fov.to_radians() * 0.5).tan(),
         box_,
         muzzle,
+        bore,
         zero: num("hip_zero"),
         roll: rotation.z * num("hip_cant"),
         lean: num("hip_lean"),
-        back: forward.z > 0.0,
+        zeroing: if zee { orientation } else { Basis::IDENTITY },
+        back: zee && forward.z > 0.0,
     };
     frame.turn();
     if fit {
