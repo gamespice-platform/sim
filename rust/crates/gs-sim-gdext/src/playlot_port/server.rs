@@ -353,6 +353,7 @@ pub struct GSSimPlaylotShopNode {
 impl GSSimPlaylotShopNode {
     #[func(gd_self)]
     fn tick(this: Gd<Self>, delta: f64) {
+        let _entered = crate::stock::entered(&this, "tick");
         let host = this.upcast::<Object>();
         if let Some(game) = child(&host, "game") {
             shop_turn(host, &game, delta);
@@ -370,6 +371,7 @@ pub struct GSSimPlaylotDownsNode {
 impl GSSimPlaylotDownsNode {
     #[func(gd_self)]
     fn tick(this: Gd<Self>, delta: f64) {
+        let _entered = crate::stock::entered(&this, "tick");
         let host = this.upcast::<Object>();
         if let Some(game) = child(&host, "game") {
             down_turn(host, &game, delta);
@@ -401,6 +403,7 @@ pub struct GSSimPlaylotWavesNode {
 impl GSSimPlaylotWavesNode {
     #[func(gd_self)]
     fn tick(this: Gd<Self>, current_tick: i64, delta: f64) {
+        let _entered = crate::stock::entered(&this, "tick");
         let host = this.upcast::<Object>();
         if let Some(game) = child(&host, "game") {
             wave_turn(host, &game, current_tick, delta);
