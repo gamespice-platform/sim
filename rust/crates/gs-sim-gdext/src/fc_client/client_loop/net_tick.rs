@@ -256,7 +256,7 @@ impl Inner {
             && ask::<i64>(&bullets, &k.count, &[]).unwrap_or(0) > 0
         {
             // A new map has a new combat.
-            if let Some(mut world) = alive::<Object>(game, &k._mirror_world) {
+            if let Some(mut world) = alive::<Object>(&bullets, &k._world) {
                 world.set(&k.combat, &game.get(&k.combat));
             }
             tell(&bullets, &k.step, &[now]);
