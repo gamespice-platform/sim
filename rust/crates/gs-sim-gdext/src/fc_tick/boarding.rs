@@ -317,6 +317,7 @@ pub struct GSSimFcVehicles {
 impl GSSimFcVehicles {
     #[func(gd_self)]
     fn toggle(this: Gd<Self>, mut player: Obj) {
+        let _entered = crate::stock::entered(&this, "toggle");
         toggle(&mut this.upcast(), &mut player);
     }
     #[func(gd_self)]
@@ -329,10 +330,12 @@ impl GSSimFcVehicles {
     }
     #[func(gd_self)]
     fn board(this: Gd<Self>, player: Obj, mut vehicle: Obj, seat_id: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "board");
         board(&mut this.upcast(), &player, &mut vehicle, &seat_id)
     }
     #[func(gd_self)]
     fn _unseat(this: Gd<Self>, id: i64, #[opt(default=Variant::nil())] at: Variant) {
+        let _entered = crate::stock::entered(&this, "_unseat");
         unseat(&mut this.upcast(), id, at);
     }
 }

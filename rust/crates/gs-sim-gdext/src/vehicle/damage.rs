@@ -360,6 +360,7 @@ impl GSSimVehicleDamage {
     }
     #[func(gd_self)]
     fn apply_dict(this: Gd<Self>, data: VarDictionary) -> Events {
+        let _entered = crate::stock::entered(&this, "apply_dict");
         apply(&mut this.upcast(), data)
     }
 }

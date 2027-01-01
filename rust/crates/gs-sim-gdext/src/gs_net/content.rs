@@ -335,6 +335,7 @@ impl GSSimProfileSet {
     }
     #[func(gd_self)]
     fn is_removed(this: Gd<Self>, id: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "is_removed");
         removed(&mut this.upcast(), &id)
     }
     #[func(gd_self)]

@@ -192,10 +192,12 @@ pub struct GSSimFcWeaponRender {
 impl GSSimFcWeaponRender {
     #[func(gd_self)]
     fn _model_for(this: Gd<Self>, id: StringName) -> GString {
+        let _entered = crate::stock::entered(&this, "_model_for");
         path(&mut this.upcast(), &id).to()
     }
     #[func(gd_self)]
     fn _request_model(this: Gd<Self>, id: StringName) {
+        let _entered = crate::stock::entered(&this, "_request_model");
         request(&mut this.upcast(), &id);
     }
 }

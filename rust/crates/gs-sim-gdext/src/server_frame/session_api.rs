@@ -116,6 +116,7 @@ impl GSSimServerSession {
     }
     #[func(gd_self)]
     fn is_silenced(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_silenced");
         super::chat::silenced(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -208,6 +209,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn playing_sessions(this: Gd<Self>) -> godot::builtin::AnyArray {
+        let _entered = crate::stock::entered(&this, "playing_sessions");
         let mut server = this.upcast::<Object>();
         let items = sessions::sessions(&mut server, true);
         rows(&server, items)

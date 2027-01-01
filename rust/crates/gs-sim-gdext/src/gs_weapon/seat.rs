@@ -376,14 +376,17 @@ pub struct GSSimWeaponSeat {
 impl GSSimWeaponSeat {
     #[func]
     fn seat(mut host: Gd<Object>, id: i64, arsenal: Gd<Object>) -> bool {
+        let _entered = crate::stock::entered(&host, "seat");
         seat(&mut host, id, &arsenal)
     }
     #[func]
     fn unseat(mut host: Gd<Object>, id: i64) {
+        let _entered = crate::stock::entered(&host, "unseat");
         unseat(&mut host, id)
     }
     #[func]
     fn lane_stale(mut host: Gd<Object>, id: i64) {
+        let _entered = crate::stock::entered(&host, "lane_stale");
         lane_stale(&mut host, id)
     }
 

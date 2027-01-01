@@ -429,6 +429,7 @@ impl GSSimSpectatorManager {
     }
     #[func(gd_self)]
     fn may_spectate(this: Gd<Self>, key: GString) -> Variant {
+        let _entered = crate::stock::entered(&this, "may_spectate");
         allowed(&mut this.upcast(), &key)
     }
     #[func(gd_self)]
@@ -450,6 +451,7 @@ impl GSSimSpectatorManager {
     }
     #[func(gd_self)]
     fn _permitted_mode(this: Gd<Self>, mode: i64) -> i64 {
+        let _entered = crate::stock::entered(&this, "_permitted_mode");
         permitted(&mut this.upcast(), mode)
     }
     #[func(gd_self)]
@@ -497,10 +499,12 @@ impl GSSimSpectatorManager {
     }
     #[func(gd_self)]
     fn _after_death_cam(this: Gd<Self>, v: Obj, at: i64) {
+        let _entered = crate::stock::entered(&this, "_after_death_cam");
         hand_over(&mut this.upcast(), &v, Some(at), None);
     }
     #[func(gd_self)]
     fn _hand_over(this: Gd<Self>, v: Obj) {
+        let _entered = crate::stock::entered(&this, "_hand_over");
         hand_over(&mut this.upcast(), &v, None, None);
     }
     #[func(gd_self)]
@@ -513,10 +517,12 @@ impl GSSimSpectatorManager {
     }
     #[func(gd_self)]
     fn _retarget(this: Gd<Self>, v: Obj, reason: StringName) {
+        let _entered = crate::stock::entered(&this, "_retarget");
         hand_over(&mut this.upcast(), &v, None, Some(reason));
     }
     #[func(gd_self)]
     fn camera_of(this: Gd<Self>, key: GString) -> Transform3D {
+        let _entered = crate::stock::entered(&this, "camera_of");
         camera(&this.upcast(), &key)
     }
     #[func(gd_self)]

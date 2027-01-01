@@ -478,6 +478,7 @@ pub struct GSSimChatRouter {
 impl GSSimChatRouter {
     #[func(gd_self)]
     fn channel(this: Gd<Self>, id: StringName) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "channel");
         channel(&mut this.upcast(), &id)
     }
     #[func(gd_self)]
@@ -486,6 +487,7 @@ impl GSSimChatRouter {
     }
     #[func(gd_self)]
     fn default_channel(this: Gd<Self>) -> StringName {
+        let _entered = crate::stock::entered(&this, "default_channel");
         default_channel(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -502,6 +504,7 @@ impl GSSimChatRouter {
         text: GString,
         #[opt(default = 0)] kind: i64,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "submit");
         submit(&mut this.upcast(), peer, channel_id, text, kind)
     }
     #[func(gd_self)]
@@ -546,6 +549,7 @@ impl GSSimChatRouter {
     }
     #[func(gd_self)]
     fn _bounded(this: Gd<Self>, text: GString) -> GString {
+        let _entered = crate::stock::entered(&this, "_bounded");
         bounded(&mut this.upcast(), &text)
     }
     #[func(gd_self)]
@@ -557,6 +561,7 @@ impl GSSimChatRouter {
         kind: i64,
         #[opt(default = 0)] target_peer: i64,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_deliver_player_line");
         player(&mut this.upcast(), peer, &chan, &raw, kind, target_peer)
     }
     #[func(gd_self)]
@@ -567,6 +572,7 @@ impl GSSimChatRouter {
         raw: GString,
         prefix: GString,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_handle_command");
         command(&mut this.upcast(), peer, &channel_id, &raw, &prefix)
     }
     #[func(gd_self)]
@@ -576,6 +582,7 @@ impl GSSimChatRouter {
         chan: Obj,
         recipients: PackedInt32Array,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_dispatch");
         dispatch(&mut this.upcast(), message, &chan, recipients)
     }
     #[func(gd_self)]
@@ -585,6 +592,7 @@ impl GSSimChatRouter {
         recipients: PackedInt32Array,
         announce_it: bool,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_send");
         send(&mut this.upcast(), &message, recipients, announce_it)
     }
     #[func(gd_self)]
@@ -595,6 +603,7 @@ impl GSSimChatRouter {
         reason: GString,
         #[opt(default=GString::new())] detail: GString,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_refuse");
         refuse(
             &mut this.upcast(),
             peer,
@@ -613,22 +622,27 @@ impl GSSimChatRouter {
     }
     #[func(gd_self)]
     fn is_gagged(this: Gd<Self>, peer: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "is_gagged");
         gag(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _is_duplicate(this: Gd<Self>, peer: i64, text: GString, now: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_is_duplicate");
         duplicate(&mut this.upcast(), peer, &text, now)
     }
     #[func(gd_self)]
     fn _remember(this: Gd<Self>, peer: i64, text: GString, now: i64) {
+        let _entered = crate::stock::entered(&this, "_remember");
         remember(&mut this.upcast(), peer, &text, now)
     }
     #[func(gd_self)]
     fn forget(this: Gd<Self>, peer: i64) {
+        let _entered = crate::stock::entered(&this, "forget");
         forget(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _next_seq(this: Gd<Self>) -> i64 {
+        let _entered = crate::stock::entered(&this, "_next_seq");
         seq(&mut this.upcast())
     }
 }

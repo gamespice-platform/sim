@@ -216,6 +216,7 @@ impl INode for GSSimTmcVote {
 impl GSSimTmcVote {
     #[func(gd_self)]
     fn _rescan(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_rescan");
         scan(&mut this.upcast());
     }
     #[func(gd_self)]
@@ -224,12 +225,14 @@ impl GSSimTmcVote {
     }
     #[func(gd_self)]
     fn change_under_way(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "change_under_way");
         let mut host = this.upcast::<Object>();
         let director = obj(&host, "director");
         changing(&mut host, director.as_ref())
     }
     #[func(gd_self)]
     fn _advance_director(this: Gd<Self>, delta: f64) {
+        let _entered = crate::stock::entered(&this, "_advance_director");
         advance(&mut this.upcast(), delta);
     }
 }

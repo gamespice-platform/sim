@@ -146,6 +146,7 @@ impl GSSimA2sServer {
         address: GString,
         port: i64,
     ) -> Packets {
+        let _entered = crate::stock::entered(&this, "handle_datagram");
         a2s::handle(&mut this.upcast(), data, address, port)
     }
 }

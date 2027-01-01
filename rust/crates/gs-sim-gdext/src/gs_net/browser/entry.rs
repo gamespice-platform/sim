@@ -262,18 +262,22 @@ pub struct GSSimBrowserEntry {}
 impl GSSimBrowserEntry {
     #[func(gd_self)]
     fn key(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "key");
         key(&this.upcast())
     }
     #[func(gd_self)]
     fn join_address(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "join_address");
         address(&this.upcast())
     }
     #[func(gd_self)]
     fn slots_free(this: Gd<Self>) -> i64 {
+        let _entered = crate::stock::entered(&this, "slots_free");
         seats(&this.upcast())
     }
     #[func(gd_self)]
     fn is_full(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_full");
         full(&this.upcast())
     }
     #[func(gd_self)]
@@ -282,34 +286,42 @@ impl GSSimBrowserEntry {
     }
     #[func(gd_self)]
     fn needs_password(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "needs_password");
         password(&this.upcast())
     }
     #[func(gd_self)]
     fn is_online(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_online");
         online(&this.upcast())
     }
     #[func(gd_self)]
     fn _apply_info(this: Gd<Self>, data: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_apply_info");
         info(&mut this.upcast(), &data)
     }
     #[func(gd_self)]
     fn _apply_players(this: Gd<Self>, rows: AnyArray) {
+        let _entered = crate::stock::entered(&this, "_apply_players");
         roster(&mut this.upcast(), rows)
     }
     #[func(gd_self)]
     fn apply_dqp(this: Gd<Self>, body: VarDictionary) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "apply_dqp");
         dqp(&mut this.upcast(), body)
     }
     #[func(gd_self)]
     fn apply_a2s(this: Gd<Self>, data: VarDictionary) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "apply_a2s");
         a2s(&mut this.upcast(), data)
     }
     #[func(gd_self)]
     fn apply_a2s_players(this: Gd<Self>, rows: AnyArray) {
+        let _entered = crate::stock::entered(&this, "apply_a2s_players");
         players(&mut this.upcast(), rows)
     }
     #[func(gd_self)]
     fn mark_offline(this: Gd<Self>, error: Obj) {
+        let _entered = crate::stock::entered(&this, "mark_offline");
         offline(&mut this.upcast(), error)
     }
 }

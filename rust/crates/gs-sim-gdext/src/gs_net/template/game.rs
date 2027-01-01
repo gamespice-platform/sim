@@ -104,14 +104,17 @@ impl GSSimTplGame {
     }
     #[func(gd_self)]
     fn collect(this: Gd<Self>, mut who: Obj) -> i64 {
+        let _entered = crate::stock::entered(&this, "collect");
         collect(&mut this.upcast(), &mut who)
     }
     #[func(gd_self)]
     fn _free_spot(this: Gd<Self>) -> Vector2 {
+        let _entered = crate::stock::entered(&this, "_free_spot");
         spot(&this.upcast())
     }
     #[func(gd_self)]
     fn tick(this: Gd<Self>, delta: f64) {
+        let _entered = crate::stock::entered(&this, "tick");
         tick(this.upcast(), delta);
     }
     #[func]

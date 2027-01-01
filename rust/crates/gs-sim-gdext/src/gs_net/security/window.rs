@@ -119,6 +119,7 @@ pub struct GSSimSecurityWindow {
 impl GSSimSecurityWindow {
     #[func(gd_self)]
     fn add(this: Gd<Self>, subject: GString, #[opt(default = 1.0)] weight: f64) -> f64 {
+        let _entered = crate::stock::entered(&this, "add");
         add(&mut this.upcast(), &subject, weight)
     }
     #[func(gd_self)]
@@ -131,6 +132,7 @@ impl GSSimSecurityWindow {
     }
     #[func(gd_self)]
     fn clear_subject(this: Gd<Self>, subject: GString) {
+        let _entered = crate::stock::entered(&this, "clear_subject");
         clear(&mut this.upcast(), &subject)
     }
     #[func(gd_self)]

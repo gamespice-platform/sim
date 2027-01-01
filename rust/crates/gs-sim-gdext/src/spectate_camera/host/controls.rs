@@ -439,10 +439,12 @@ impl GSSimSpectatorHost {
     }
     #[func(gd_self)]
     fn advance_live(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "advance_live");
         live(&mut this.upcast());
     }
     #[func(gd_self)]
     fn advance_client(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "advance_client");
         client(&mut this.upcast(), tick);
     }
     #[func(gd_self)]
@@ -460,6 +462,7 @@ impl GSSimSpectatorHost {
     }
     #[func(gd_self)]
     fn step(this: Gd<Self>, key: GString, direction: i64) -> Variant {
+        let _entered = crate::stock::entered(&this, "step");
         step(&mut this.upcast(), &key, direction)
     }
     #[func(gd_self)]
@@ -503,6 +506,7 @@ impl GSSimSpectatorHost {
         killer: GString,
         death_at: Vector3,
     ) {
+        let _entered = crate::stock::entered(&this, "apply_view");
         let mut host = this.upcast::<Object>();
         apply(&mut host, &key, mode, &target, &killer, death_at);
     }
@@ -514,14 +518,17 @@ impl GSSimSpectatorHost {
         #[opt(default=GString::new())] by: GString,
         #[opt(default=-1)] tick: i64,
     ) {
+        let _entered = crate::stock::entered(&this, "death");
         ended(&mut this.upcast(), &key, at, &by, tick);
     }
     #[func(gd_self)]
     fn spawned(this: Gd<Self>, key: GString) {
+        let _entered = crate::stock::entered(&this, "spawned");
         spawned(&mut this.upcast(), &key);
     }
     #[func(gd_self)]
     fn left(this: Gd<Self>, key: GString) {
+        let _entered = crate::stock::entered(&this, "left");
         left(&mut this.upcast(), &key);
     }
     #[func(gd_self)]

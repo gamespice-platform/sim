@@ -505,10 +505,12 @@ impl GSSimGameMapProps {
     }
     #[func(gd_self)]
     fn _shapes_of(this: Gd<Self>, prop: GString, size: Vector3) -> Array<Gd<Shape3D>> {
+        let _entered = crate::stock::entered(&this, "_shapes_of");
         shapes(&mut this.upcast(), &prop, size)
     }
     #[func(gd_self)]
     fn _meshes_of(this: Gd<Self>, prop: GString) -> Array<PackedVector3Array> {
+        let _entered = crate::stock::entered(&this, "_meshes_of");
         meshes(&mut this.upcast(), &prop)
     }
     #[func(gd_self)]

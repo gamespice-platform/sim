@@ -222,6 +222,7 @@ impl GSSimViewArms {
     }
     #[func]
     fn held_present(mut host: Rig, wanted: bool, speed: f64, delta: f64) {
+        let _entered = crate::stock::entered(&host, "present");
         present(&mut host, wanted, speed, delta);
     }
     #[func]

@@ -535,10 +535,12 @@ pub struct GSSimRconOutbox {
 impl GSSimRconOutbox {
     #[func(gd_self)]
     fn add(this: Gd<Self>, packet: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "add");
         add(&mut this.upcast(), packet)
     }
     #[func(gd_self)]
     fn flush(this: Gd<Self>, mut tcp: Gd<StreamPeerTcp>, limit: i64, address: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "flush");
         write(&mut this.upcast(), &mut tcp, limit, &address)
     }
 }
@@ -556,6 +558,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _poll_client(this: Gd<Self>, client: VarDictionary) -> bool {
+        let _entered = crate::stock::entered(&this, "_poll_client");
         poll(&mut this.upcast(), client, ms())
     }
     #[func]
@@ -564,6 +567,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _flush(this: Gd<Self>, client: VarDictionary) -> bool {
+        let _entered = crate::stock::entered(&this, "_flush");
         let Ok(mut tcp) = client.at("tcp").try_to::<Gd<StreamPeerTcp>>() else {
             return false;
         };
@@ -575,6 +579,7 @@ impl GSSimServerFrameNode {
         client: VarDictionary,
         buffer: PackedByteArray,
     ) -> PackedByteArray {
+        let _entered = crate::stock::entered(&this, "_consume_packets");
         consume(&mut this.upcast(), &client, buffer)
     }
     #[func(gd_self)]
@@ -585,10 +590,12 @@ impl GSSimServerFrameNode {
         packet_type: i64,
         body: GString,
     ) {
+        let _entered = crate::stock::entered(&this, "_handle_packet");
         packet(&mut this.upcast(), &client, packet_id, packet_type, &body)
     }
     #[func(gd_self)]
     fn _handle_text_command(this: Gd<Self>, client: VarDictionary, body: GString) {
+        let _entered = crate::stock::entered(&this, "_handle_text_command");
         text(&mut this.upcast(), &client, &body)
     }
     #[func(gd_self)]
@@ -599,6 +606,7 @@ impl GSSimServerFrameNode {
         packet_type: i64,
         body: GString,
     ) {
+        let _entered = crate::stock::entered(&this, "_send_packet");
         send(&mut this.upcast(), &client, packet_id, packet_type, &body)
     }
     #[func(gd_self)]

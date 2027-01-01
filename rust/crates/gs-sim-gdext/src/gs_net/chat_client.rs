@@ -301,6 +301,7 @@ impl GSSimChatClient {
     }
     #[func(gd_self)]
     fn _self_muted(this: Gd<Self>, message: Obj) -> bool {
+        let _entered = crate::stock::entered(&this, "_self_muted");
         muted(&mut this.upcast(), &message)
     }
     #[func(gd_self)]

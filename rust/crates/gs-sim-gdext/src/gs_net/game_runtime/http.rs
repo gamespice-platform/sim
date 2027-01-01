@@ -453,22 +453,27 @@ impl GSSimHttpServer {
     }
     #[func(gd_self)]
     fn _parse(this: Gd<Self>, mut c: Obj) {
+        let _entered = crate::stock::entered(&this, "_parse");
         parse(&mut this.upcast(), &mut c);
     }
     #[func(gd_self)]
     fn _dispatch(this: Gd<Self>, mut c: Obj, body: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "_dispatch");
         dispatch(&mut this.upcast(), &mut c, body);
     }
     #[func(gd_self)]
     fn _reject(this: Gd<Self>, mut c: Obj, status: i64, detail: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "_reject");
         reject(&mut this.upcast(), &mut c, status, &detail.to_string())
     }
     #[func(gd_self)]
     fn _respond(this: Gd<Self>, mut c: Obj, res: Obj) {
+        let _entered = crate::stock::entered(&this, "_respond");
         respond(&mut this.upcast(), &mut c, res);
     }
     #[func(gd_self)]
     fn _write(this: Gd<Self>, mut c: Obj, now: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_write");
         send(&mut this.upcast(), &mut c, now)
     }
     #[func(gd_self)]

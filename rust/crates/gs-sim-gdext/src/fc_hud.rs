@@ -301,12 +301,14 @@ impl GSSimHudNode {
     }
     #[func(gd_self)]
     fn present_throw_meter(this: Gd<Self>, delta: f64, live: bool) -> f64 {
+        let _entered = crate::stock::entered(&this, "present_throw_meter");
         let mut frame = Frame::read(&this.upcast());
         frame.alive &= live;
         gear::throw_meter(&mut frame, delta)
     }
     #[func(gd_self)]
     fn present_abilities(this: Gd<Self>, state: Option<Obj>, tunables: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "present_abilities");
         let mut frame = Frame::read(&this.upcast());
         if let Some(mut bar) = child(&frame.hud, "abilities") {
             gear::buttons(&mut frame, &mut bar, state.zip(tunables));

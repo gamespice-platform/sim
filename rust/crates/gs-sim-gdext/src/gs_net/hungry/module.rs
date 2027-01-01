@@ -369,6 +369,7 @@ pub(super) fn hunt(mut hunters: Obj, delta: f64) {
 impl GSSimHungryNet {
     #[func]
     fn drive_bots(mut module: Obj) {
+        let _entered = crate::stock::entered(&module, "_drive_bots");
         if let (Some(world), Some(bridge)) = (obj(&module, "game"), obj(&module, "bridge")) {
             bots(&mut module, &world, &bridge);
         }

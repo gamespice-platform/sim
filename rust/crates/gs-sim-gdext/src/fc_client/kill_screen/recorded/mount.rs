@@ -254,6 +254,7 @@ impl GSSimFcKillViewNode {
     }
     #[func]
     fn _end(&mut self) {
+        let _entered = crate::stock::entered(&self.to_gd(), "_end");
         let mut view = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         end(&mut view);

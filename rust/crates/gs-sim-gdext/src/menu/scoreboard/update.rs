@@ -468,10 +468,12 @@ impl GSSimScoreboardUpdate {
         all: VarArray,
         team_list: VarArray,
     ) -> bool {
+        let _entered = crate::stock::entered(&this, "apply");
         apply(&mut this.upcast(), &mut board, &snap, &all, &team_list)
     }
     #[func(gd_self)]
     fn refill(this: Gd<Self>, mut board: Obj, mut panel: Gd<Control>, row: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "refill");
         let cols = columns(&mut board);
         refill(&mut this.upcast(), &mut board, &mut panel, &row, &cols);
     }

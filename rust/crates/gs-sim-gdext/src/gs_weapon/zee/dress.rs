@@ -367,6 +367,7 @@ fn stock_set(model: &mut Obj, fit: Option<Obj>, world: bool) {
 impl GSSimRigHooks {
     #[func]
     fn zee_shadows(mut model: Obj) {
+        let _entered = crate::stock::entered(&model, "_apply_shadows");
         shadows(&mut model)
     }
     #[func]

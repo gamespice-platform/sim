@@ -404,6 +404,7 @@ impl INode for GSSimPhClient {
 impl GSSimPhClient {
     #[func(gd_self)]
     fn _drive_spectator_camera(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "_drive_spectator_camera");
         super::camera::drive(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -412,6 +413,7 @@ impl GSSimPhClient {
     }
     #[func(gd_self)]
     fn _drive_free_camera(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_drive_free_camera");
         super::camera::fly(&mut this.upcast());
     }
     #[func(gd_self)]
@@ -420,12 +422,14 @@ impl GSSimPhClient {
     }
     #[func(gd_self)]
     fn _stamp(this: Gd<Self>, command: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "_stamp");
         if let Some(command) = command {
             stamp(&mut this.upcast(), command);
         }
     }
     #[func(gd_self)]
     fn _drive_view_model(this: Gd<Self>, command: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "_drive_view_model");
         drawn(&mut this.upcast(), command);
     }
 }
@@ -477,6 +481,7 @@ impl GSSimPhClient {
     }
     #[func(gd_self)]
     fn _watched_through_eyes(this: Gd<Self>) -> Option<Gd<Object>> {
+        let _entered = crate::stock::entered(&this, "_watched_through_eyes");
         crate::gs_net::spectate::client::through(&mut this.upcast())
     }
 }

@@ -474,6 +474,7 @@ fn loaded(server: &mut Obj, peer: i64, payload: &VarDictionary) {
 impl GSSimServerFrameNode {
     #[func(gd_self)]
     fn _handshake_challenge(this: Gd<Self>, mut session: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "_handshake_challenge");
         payload(&mut this.upcast(), &mut session)
     }
     #[func(gd_self)]
@@ -494,10 +495,12 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _resend_challenge(this: Gd<Self>, mut session: Obj) {
+        let _entered = crate::stock::entered(&this, "_resend_challenge");
         resend(&mut this.upcast(), &mut session)
     }
     #[func(gd_self)]
     fn _join_timeout(this: Gd<Self>, mut session: Obj) {
+        let _entered = crate::stock::entered(&this, "_join_timeout");
         timeout(&mut this.upcast(), &mut session)
     }
     #[func(gd_self)]
@@ -521,10 +524,12 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _send_load_game(this: Gd<Self>, mut session: Obj) {
+        let _entered = crate::stock::entered(&this, "_send_load_game");
         load(&mut this.upcast(), &mut session)
     }
     #[func(gd_self)]
     fn _awaits_swap(this: Gd<Self>, session: Obj) -> bool {
+        let _entered = crate::stock::entered(&this, "_awaits_swap");
         sessions::swapping(&mut this.upcast(), &session)
     }
     #[func(gd_self)]
@@ -534,6 +539,7 @@ impl GSSimServerFrameNode {
         #[opt(default=GString::from("Kicked"))] reason: GString,
         #[opt(default=None)] why: Option<Obj>,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "kick");
         let Some(mut session) = session else {
             return fail("invalid", "No such player.", "");
         };
@@ -546,10 +552,12 @@ impl GSSimServerFrameNode {
         reason: GString,
         #[opt(default=None)] why: Option<Obj>,
     ) {
+        let _entered = crate::stock::entered(&this, "_reject_session");
         reject(&mut this.upcast(), &mut session, &reason, why.as_ref())
     }
     #[func(gd_self)]
     fn _reject_peer(this: Gd<Self>, peer_id: i64, reason: GString) {
+        let _entered = crate::stock::entered(&this, "_reject_peer");
         reject_peer(&mut this.upcast(), peer_id, &reason)
     }
     #[func(gd_self)]
@@ -568,10 +576,12 @@ impl GSSimServerFrameNode {
         reason: GString,
         #[opt(default=None)] why: Option<Obj>,
     ) {
+        let _entered = crate::stock::entered(&this, "_notify_peer_disconnect");
         notify(&mut this.upcast(), peer_id, &reason, why.as_ref())
     }
     #[func(gd_self)]
     fn _disconnect_peer(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_disconnect_peer");
         close(&mut this.upcast(), peer_id)
     }
 }

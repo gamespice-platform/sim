@@ -438,6 +438,7 @@ impl GSSimBotNavigation {
     }
     #[func]
     fn waits(nav: Nav) -> bool {
+        let _entered = crate::stock::entered(&nav, "route_waits");
         waits(&nav)
     }
     #[func]
@@ -446,22 +447,32 @@ impl GSSimBotNavigation {
     }
     #[func]
     fn ready(nav: Nav) -> bool {
+        let _entered = crate::stock::entered(&nav, "is_ready");
         ready(&nav)
     }
     #[func]
     fn closest(nav: Nav, at: Vector3) -> Vector3 {
+        let _entered = crate::stock::entered(&nav, "closest");
         closest(&nav, at)
     }
     #[func]
     fn joined(nav: Nav, from: Vector3, to: Vector3) -> bool {
+        let _entered = crate::stock::entered(&nav, "joined");
         joined(&nav, from, to)
     }
     #[func]
     fn path(nav: Nav, from: Vector3, to: Vector3) -> PackedVector3Array {
+        let _entered = crate::stock::entered(&nav, "path");
         path(&nav, from, to)
     }
     #[func]
     fn route(nav: Nav, from: Vector3, to: Vector3, side: Variant) -> VarDictionary {
+        let hook = if side.is_nil() {
+            "route"
+        } else {
+            "route_as"
+        };
+        let _entered = crate::stock::entered(&nav, hook);
         route(&nav, from, to, side.try_to().ok())
     }
 }

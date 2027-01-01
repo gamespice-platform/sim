@@ -199,6 +199,7 @@ impl IControl for GSSimMenuLayoutNode {
 impl GSSimMenuLayoutNode {
     #[func(gd_self)]
     fn piece_at(this: Gd<Self>, point: Vector2) -> StringName {
+        let _entered = crate::stock::entered(&this, "piece_at");
         let mut editor = this.upcast::<Object>();
         let Some(mut target) = obj(&editor, "target") else {
             return StringName::default();

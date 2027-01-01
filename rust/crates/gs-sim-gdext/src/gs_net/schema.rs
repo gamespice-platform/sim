@@ -330,6 +330,7 @@ impl GSSimNetMessageRegistry {
     }
     #[func(gd_self)]
     fn seal(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "seal");
         ensure_sealed(&mut this.upcast());
     }
     #[func(gd_self)]
@@ -350,6 +351,7 @@ impl GSSimNetMessageRegistry {
     }
     #[func(gd_self)]
     fn _compute_schema_hash(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "_compute_schema_hash");
         hash(&mut this.upcast())
     }
     #[func]

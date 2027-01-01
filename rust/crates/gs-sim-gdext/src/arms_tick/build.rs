@@ -245,6 +245,7 @@ pub(crate) fn build(rig: &mut Rig, look: Option<Obj>, height: f64) {
 impl GSSimViewArms {
     #[func]
     fn build_rig(mut rig: Rig, look: Option<Obj>, height: f64) {
+        let _entered = crate::stock::entered(&rig, "build");
         build(&mut rig, look, height);
     }
     #[func]

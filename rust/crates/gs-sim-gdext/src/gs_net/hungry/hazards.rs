@@ -109,6 +109,7 @@ impl GSSimHungryHazards {
     }
     #[func(gd_self)]
     fn resolve(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "resolve");
         let owner = this.upcast();
         if let Some(world) = obj(&owner, "world") {
             super::module::hazards(owner, &world);

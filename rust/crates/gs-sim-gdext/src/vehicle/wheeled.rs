@@ -241,12 +241,14 @@ pub(crate) fn drive(chassis: &mut Obj, command_value: Variant, delta: f64) {
 impl GSSimVehicleRig {
     #[func]
     fn rear_grip(mut chassis: Obj, hand: bool) {
+        let _entered = crate::stock::entered(&chassis, "_set_rear_grip");
         if let Some(tunables) = obj(&chassis, "tunables") {
             rear(&mut chassis, &tunables, hand);
         }
     }
     #[func]
     fn apply_wheels(mut chassis: Obj) {
+        let _entered = crate::stock::entered(&chassis, "_apply_wheel_tunables");
         apply(&mut chassis);
     }
 }

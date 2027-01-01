@@ -192,6 +192,7 @@ impl IColorRect for GSSimFcThermal {
 impl GSSimFcThermal {
     #[func(gd_self)]
     fn _light(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_light");
         light(&mut this.upcast());
     }
 }

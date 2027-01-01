@@ -494,6 +494,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn zee_voice(mut fx: Gd<Node3D>, stream: Option<Stream>, at: Vector3, db: f64) {
+        let _entered = crate::stock::entered(&fx, "_play");
         say(&mut fx, stream, at, db)
     }
     #[func]

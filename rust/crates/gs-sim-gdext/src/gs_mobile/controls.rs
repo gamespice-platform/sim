@@ -318,6 +318,7 @@ impl GSSimMobileControls {
     }
     #[func]
     fn sync(mut controls: Obj, id: StringName) {
+        let _entered = crate::stock::entered(&controls, "_sync_hold");
         sync(&mut controls, &id)
     }
     #[func]

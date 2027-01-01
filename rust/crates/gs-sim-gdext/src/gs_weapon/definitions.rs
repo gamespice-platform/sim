@@ -299,26 +299,32 @@ pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary 
 impl GSSimWeaponSeat {
     #[func]
     fn definition_row(mut defs: Obj, def: Obj, arsenal: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&defs, "row_of");
         row_of(&mut defs, &def, &arsenal)
     }
     #[func]
     fn type_rows(mut defs: Obj) -> Array<VarDictionary> {
+        let _entered = crate::stock::entered(&defs, "type_rows");
         type_rows(&mut defs)
     }
     #[func]
     fn number(mut defs: Obj, def: Obj) -> i64 {
+        let _entered = crate::stock::entered(&defs, "number");
         number(&mut defs, &def.to_variant())
     }
     #[func]
     fn pool_of(mut defs: Obj, pool: StringName) -> i64 {
+        let _entered = crate::stock::entered(&defs, "pool_of");
         pool_of(&mut defs, &pool)
     }
     #[func]
     fn type_of(mut defs: Obj, kind: Option<Obj>) -> i64 {
+        let _entered = crate::stock::entered(&defs, "type_of");
         type_of(&mut defs, &kind.to_variant())
     }
     #[func]
     fn projectile_of(mut defs: Obj, id: StringName) -> i64 {
+        let _entered = crate::stock::entered(&defs, "projectile_of");
         projectile(&mut defs, &id)
     }
 }

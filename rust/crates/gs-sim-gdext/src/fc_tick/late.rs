@@ -571,6 +571,7 @@ impl GSSimFcLate {
 
     #[func]
     fn gear_of(&self, mut presentation: Gd<Object>, player: Variant) -> Variant {
+        let _entered = crate::stock::entered(&presentation, "gear_of");
         as_object(&player).map_or_else(Variant::nil, |player| {
             super::view::gear::kind(&mut presentation, &player).to_variant()
         })

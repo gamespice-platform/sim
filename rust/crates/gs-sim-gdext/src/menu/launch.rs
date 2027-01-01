@@ -180,6 +180,7 @@ impl IColorRect for GSSimStartOverlayNode {
 impl GSSimStartOverlayNode {
     #[func(gd_self)]
     fn close(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "close");
         close(this.upcast());
     }
 }

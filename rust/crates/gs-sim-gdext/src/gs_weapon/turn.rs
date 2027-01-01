@@ -204,6 +204,12 @@ static SELECTOR: Stock = Stock::new(
     &["fire_mode", "fire_modes_available"],
 );
 
+/// Switches the fire mode for a Rust caller: a script's own `set_fire_mode` is asked.
+#[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+pub(crate) fn switch_fire_mode(arsenal: &Gd<Object>, mode: i64) -> bool {
+    with(arsenal.clone(), |turn| turn.set_mode(mode))
+}
+
 pub(crate) fn fire_mode(arsenal: &Gd<Object>) -> i64 {
     if !SELECTOR.extends(arsenal) || SELECTOR.own(arsenal) & 1 != 0 {
         return arsenal.clone().call("fire_mode", &[]).to();
@@ -1141,7 +1147,8 @@ impl GSSimArsenalTurn {
         })
     }
     #[func]
-    pub(crate) fn set_fire_mode(arsenal: Gd<Object>, mode: i64) -> bool {
+    fn set_fire_mode(arsenal: Gd<Object>, mode: i64) -> bool {
+        let _entered = crate::stock::entered(&arsenal, "set_fire_mode");
         with(arsenal, |t| t.set_mode(mode))
     }
 }

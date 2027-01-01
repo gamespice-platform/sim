@@ -368,6 +368,7 @@ impl ICanvasLayer for GSSimMenuNode {
 impl GSSimMenuNode {
     #[func(gd_self)]
     fn any_open(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "any_open");
         any(&this.clone().upcast())
     }
     /// One turn of the pointer watch the menu runs every frame.
@@ -377,10 +378,12 @@ impl GSSimMenuNode {
     }
     #[func(gd_self)]
     fn _capture_pointer_now(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_capture_pointer_now");
         capture(&mut this.upcast());
     }
     #[func(gd_self)]
     fn handle_event(this: Gd<Self>, event: Gd<InputEvent>) -> bool {
+        let _entered = crate::stock::entered(&this, "handle_event");
         handle(&mut this.upcast(), event)
     }
 }

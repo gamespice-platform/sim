@@ -398,30 +398,37 @@ impl GSSimPhNet {
     }
     #[func(gd_self)]
     fn _build_entity(this: Gd<Self>, player: Obj, peer_id: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_build_entity");
         roster::attach(&mut this.upcast(), &player, peer_id)
     }
     #[func(gd_self)]
     fn _unregister(this: Gd<Self>, net_id: i64) {
+        let _entered = crate::stock::entered(&this, "_unregister");
         roster::unregister(&mut this.upcast(), net_id)
     }
     #[func(gd_self)]
     fn _release_entity(this: Gd<Self>, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "_release_entity");
         roster::release(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]
     fn _admit(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_admit");
         admit(&mut this.upcast(), peer_id)
     }
     #[func(gd_self)]
     fn _join_body(this: Gd<Self>, session_id: i64) -> PackedByteArray {
+        let _entered = crate::stock::entered(&this, "_join_body");
         join_body(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]
     fn _mirror_owner(this: Gd<Self>, session_id: i64) -> i64 {
+        let _entered = crate::stock::entered(&this, "_mirror_owner");
         roster::owner(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]
     fn _claim_local_player(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_claim_local_player");
         roster::claim(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -607,14 +614,17 @@ impl GSSimPhNet {
     }
     #[func(gd_self)]
     fn _is_hunter_peer(this: Gd<Self>, peer_id: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_is_hunter_peer");
         hunter(&mut this.upcast(), peer_id)
     }
     #[func(gd_self)]
     fn _disguise_body(this: Gd<Self>, id: StringName) -> PackedByteArray {
+        let _entered = crate::stock::entered(&this, "_disguise_body");
         disguise(&mut this.upcast(), session(&id))
     }
     #[func(gd_self)]
     fn _tell_every_disguise(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_tell_every_disguise");
         disguises(&mut this.upcast(), peer_id)
     }
     #[func(gd_self)]

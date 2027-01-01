@@ -188,6 +188,7 @@ impl GSSimLaserSight {
     }
     #[func]
     fn build_node(mut node: Gd<Node3D>) {
+        let _entered = crate::stock::entered(&node, "build");
         mount(&mut node, true)
     }
     #[func]

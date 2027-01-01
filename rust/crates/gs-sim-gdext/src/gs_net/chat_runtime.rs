@@ -96,10 +96,12 @@ pub struct GSSimChatMessage {
 impl GSSimChatMessage {
     #[func(gd_self)]
     fn to_dictionary(this: Gd<Self>) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "to_dictionary");
         wire(&this.upcast())
     }
     #[func(gd_self)]
     fn duplicate_message(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "duplicate_message");
         duplicate(&this.upcast())
     }
 }
@@ -211,10 +213,12 @@ impl GSSimChatHistory {
     }
     #[func(gd_self)]
     fn limit_for(this: Gd<Self>, channel: StringName) -> i64 {
+        let _entered = crate::stock::entered(&this, "limit_for");
         limit(&this.upcast(), &channel)
     }
     #[func(gd_self)]
     fn append(this: Gd<Self>, message: Obj) {
+        let _entered = crate::stock::entered(&this, "append");
         append(&this.upcast(), message);
     }
     #[func(gd_self)]
@@ -225,10 +229,12 @@ impl GSSimChatHistory {
     }
     #[func(gd_self)]
     fn _trim_channel(this: Gd<Self>, channel: StringName) {
+        let _entered = crate::stock::entered(&this, "_trim_channel");
         trim(&this.upcast(), &channel);
     }
     #[func(gd_self)]
     fn _trim_total(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_trim_total");
         trim_total(&this.upcast());
     }
 }
@@ -556,22 +562,27 @@ impl GSSimChatSelfMute {
     }
     #[func(gd_self)]
     fn _row_for(this: Gd<Self>, sender: GString, name: GString) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "_row_for");
         row_for(&this.upcast(), &sender, &name)
     }
     #[func(gd_self)]
     fn _row_muted(this: Gd<Self>, row: VarDictionary) -> bool {
+        let _entered = crate::stock::entered(&this, "_row_muted");
         muted(&this.upcast(), &row)
     }
     #[func(gd_self)]
     fn _name_muted(this: Gd<Self>, name: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "_name_muted");
         name_muted(&this.upcast(), &name)
     }
     #[func(gd_self)]
     fn _apply_voices(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_apply_voices");
         apply_voices(&this.upcast());
     }
     #[func(gd_self)]
     fn _apply_voice(this: Gd<Self>, manager: Obj) {
+        let _entered = crate::stock::entered(&this, "_apply_voice");
         let host = this.upcast::<Object>();
         apply(&host, manager, &current(&host));
     }

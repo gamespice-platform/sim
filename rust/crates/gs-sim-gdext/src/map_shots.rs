@@ -433,6 +433,7 @@ impl GSSimMapIo {
     }
     #[func]
     fn physbox_view(&self, io: Obj, mut node: Obj) {
+        let _entered = crate::stock::entered(&node, "tick_view");
         crate::map_movers::show_body(&mut node, &crate::map_movers::Now::read(io))
     }
 }

@@ -142,10 +142,12 @@ pub struct GSSimVehicleMounts {}
 impl GSSimVehicleMounts {
     #[func(gd_self)]
     fn set_aim(this: Gd<Self>, seat_id: StringName, yaw: f64, pitch: f64) {
+        let _entered = crate::stock::entered(&this, "set_aim");
         aim(&mut this.upcast(), &seat_id, yaw, pitch);
     }
     #[func(gd_self)]
     fn try_fire(this: Gd<Self>, mount_id: StringName) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "try_fire");
         fire(&mut this.upcast(), &mount_id)
     }
     #[func(gd_self)]
@@ -154,6 +156,7 @@ impl GSSimVehicleMounts {
     }
     #[func(gd_self)]
     fn muzzle_transform(this: Gd<Self>, mount_id: StringName) -> Transform3D {
+        let _entered = crate::stock::entered(&this, "muzzle_transform");
         let mut guns = this.upcast::<Object>();
         let Some(i) = index(&guns, &mount_id) else {
             return Transform3D::IDENTITY;

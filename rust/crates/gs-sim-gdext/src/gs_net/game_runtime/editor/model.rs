@@ -322,6 +322,7 @@ impl GSSimMapEditProvider {
     }
     #[func(gd_self)]
     fn _box(this: Gd<Self>, prop: GString) -> Aabb {
+        let _entered = crate::stock::entered(&this, "_box");
         box_of(&this.upcast(), &prop)
     }
 }
@@ -359,14 +360,17 @@ impl GSSimMapEditModel {
     }
     #[func(gd_self)]
     fn snapped_on_ground(this: Gd<Self>, at: Vector3) -> Vector3 {
+        let _entered = crate::stock::entered(&this, "snapped_on_ground");
         ground(&mut this.upcast(), at)
     }
     #[func(gd_self)]
     fn area_box(this: Gd<Self>, a: Vector3, b: Vector3) -> Aabb {
+        let _entered = crate::stock::entered(&this, "area_box");
         area(&mut this.upcast(), a, b)
     }
     #[func(gd_self)]
     fn box_label(this: Gd<Self>, box_: Aabb) -> GString {
+        let _entered = crate::stock::entered(&this, "box_label");
         area_label(&mut this.upcast(), box_)
     }
 }

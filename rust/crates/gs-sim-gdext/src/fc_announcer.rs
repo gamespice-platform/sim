@@ -221,6 +221,7 @@ impl GSSimFcAnnouncer {
     }
     #[func(gd_self)]
     fn request(this: Gd<Self>, line: StringName, now: f64) {
+        let _entered = crate::stock::entered(&this, "request");
         request(&mut this.upcast(), &line.to_string(), now);
     }
     #[func(gd_self)]
@@ -237,6 +238,7 @@ impl GSSimFcAnnouncer {
     }
     #[func(gd_self)]
     fn next_line(this: Gd<Self>, now: f64) -> StringName {
+        let _entered = crate::stock::entered(&this, "next_line");
         next(&mut this.upcast(), now)
     }
     #[func(gd_self)]

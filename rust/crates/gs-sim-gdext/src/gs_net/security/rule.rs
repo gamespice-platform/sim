@@ -100,14 +100,17 @@ pub struct GSSimSecurityRule {
 impl GSSimSecurityRule {
     #[func(gd_self)]
     fn step_for(this: Gd<Self>, offence: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "step_for");
         step(&mut this.upcast(), offence)
     }
     #[func(gd_self)]
     fn exemption_for(this: Gd<Self>, session: Option<Obj>) -> GString {
+        let _entered = crate::stock::entered(&this, "exemption_for");
         exemption(&mut this.upcast(), session.as_ref())
     }
     #[func(gd_self)]
     fn render_reason(this: Gd<Self>, count: f64, offence: i64) -> GString {
+        let _entered = crate::stock::entered(&this, "render_reason");
         reason(&mut this.upcast(), count, offence)
     }
 }
@@ -120,6 +123,7 @@ pub struct GSSimSecurityPolicy {
 impl GSSimSecurityPolicy {
     #[func(gd_self)]
     fn find(this: Gd<Self>, id: StringName) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "find");
         find(&mut this.upcast(), &id)
     }
 }

@@ -306,6 +306,7 @@ impl GSSimServerFrameNode {
         line: GString,
         #[opt(default=None)] ctx_template: Option<Obj>,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "execute");
         execute(&mut this.upcast(), &line, ctx_template.as_ref())
     }
     #[func(gd_self)]
@@ -318,6 +319,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _execute_one(this: Gd<Self>, line: GString, ctx_template: Option<Obj>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_execute_one");
         statement(&mut this.upcast(), &line, ctx_template.as_ref())
     }
     #[func(gd_self)]
@@ -327,14 +329,17 @@ impl GSSimServerFrameNode {
         args: PackedStringArray,
         template: Option<Obj>,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_build_context");
         context(&mut this.upcast(), &name, &args, template.as_ref())
     }
     #[func(gd_self)]
     fn _read_tap(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_read_tap");
         tap(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _collect(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_collect");
         collect(&mut this.upcast());
     }
 }

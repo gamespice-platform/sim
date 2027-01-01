@@ -380,10 +380,12 @@ impl GSSimMuzzleFlashNode {
     }
     #[func(gd_self)]
     fn _prepare(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "_prepare");
         prepare(&mut this.upcast())
     }
     #[func(gd_self)]
     fn is_ready(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_ready");
         ready(&mut this.upcast())
     }
 }

@@ -34,10 +34,12 @@ impl GSSimFcRecoil {
     }
     #[func]
     fn whole_body(mut player: Obj) {
+        let _entered = crate::stock::entered(&player, "_show_whole_body");
         whole(&mut player);
     }
     #[func]
     fn went_down(mut player: Obj) {
+        let _entered = crate::stock::entered(&player, "_went_down");
         down(&mut player);
     }
     #[func]

@@ -469,6 +469,7 @@ impl GSSimMapIo {
     }
     #[func]
     fn mover_touch(&self, mut io: Obj, mut node: Obj, actor: Variant) -> bool {
+        let _entered = crate::stock::entered(&node, "touched");
         mover_touch(&mut io, &mut node, actor)
     }
     #[func]
@@ -477,6 +478,7 @@ impl GSSimMapIo {
     }
     #[func]
     fn use_entity(&self, mut io: Obj, index: i64, actor: Variant) -> bool {
+        let _entered = crate::stock::entered(&io, "use");
         lookup(&io, index).is_some_and(|mut node| operate(&mut io, &mut node, actor))
     }
 }

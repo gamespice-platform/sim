@@ -865,6 +865,7 @@ impl GSSimNetBehaviourNode {
     }
     #[func(gd_self)]
     fn _net_state_applied(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "_net_state_applied");
         let mut object = this.upcast::<Object>();
         static STOCK: crate::stock::Stock =
             crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_state_applied"]);
@@ -874,6 +875,7 @@ impl GSSimNetBehaviourNode {
     }
     #[func(gd_self)]
     fn _net_interpolated(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "_net_interpolated");
         let mut object = this.upcast::<Object>();
         static STOCK: crate::stock::Stock =
             crate::stock::Stock::new("gs_net_behaviour.gd", &["_net_interpolated"]);
@@ -883,6 +885,7 @@ impl GSSimNetBehaviourNode {
     }
     #[func(gd_self)]
     fn pull(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "pull");
         let mut behaviour = this.upcast::<Object>();
         #[cfg(all(feature = "hunger", feature = "motor2d", feature = "net_bits"))]
         if crate::gs_net::hungry::pull_piece(&behaviour) {

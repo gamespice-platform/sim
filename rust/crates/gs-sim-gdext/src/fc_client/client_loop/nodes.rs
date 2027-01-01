@@ -23,10 +23,12 @@ impl GSSimFcClientNode {
     }
     #[func(gd_self)]
     fn _ask_respawn(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_ask_respawn");
         super::input::ask_respawn(&mut this.upcast());
     }
     #[func(gd_self)]
     fn toggle_roam(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "toggle_roam");
         crate::fc_client::spectator::toggle(&mut this.upcast());
     }
     #[func(gd_self)]
@@ -39,6 +41,7 @@ impl GSSimFcClientNode {
     }
     #[func(gd_self)]
     fn _new_free_cam(this: Gd<Self>, current: Transform3D) {
+        let _entered = crate::stock::entered(&this, "_new_free_cam");
         crate::fc_client::spectator::new_camera(&mut this.upcast(), current);
     }
     #[func]
@@ -60,6 +63,7 @@ impl GSSimFcClientNode {
 
     #[func]
     fn _ask_prop(&mut self, action: i64) {
+        let _entered = crate::stock::entered(&self.to_gd(), "_ask_prop");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         super::input::ask_prop(&mut client, action);
@@ -67,6 +71,7 @@ impl GSSimFcClientNode {
 
     #[func]
     fn _cycled_slot(&mut self, step: i64) -> i64 {
+        let _entered = crate::stock::entered(&self.to_gd(), "_cycled_slot");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         super::input::cycled_slot(&mut client, step)
@@ -74,6 +79,7 @@ impl GSSimFcClientNode {
 
     #[func]
     fn cycle_scope_zoom(&mut self) -> i64 {
+        let _entered = crate::stock::entered(&self.to_gd(), "cycle_scope_zoom");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         super::input::cycle_scope_zoom(&mut client)
@@ -81,6 +87,7 @@ impl GSSimFcClientNode {
 
     #[func]
     fn _scoped(&mut self) -> bool {
+        let _entered = crate::stock::entered(&self.to_gd(), "_scoped");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         super::input::scoped(&mut client)

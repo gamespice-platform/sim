@@ -184,6 +184,7 @@ impl GSSimServerNotice {
     }
     #[func(gd_self)]
     fn to_wire(this: Gd<Self>) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "to_wire");
         wire(&mut this.upcast())
     }
 }

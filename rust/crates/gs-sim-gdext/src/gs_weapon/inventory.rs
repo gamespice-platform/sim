@@ -288,18 +288,22 @@ pub(crate) fn apply_dropped(arsenal: &mut Obj, state: &VarDictionary) {
 impl GSSimArsenalTurn {
     #[func]
     fn drop_slot(mut arsenal: Obj, number: i64, keep: AnyArray) -> VarDictionary {
+        let _entered = crate::stock::entered(&arsenal, "drop_from_slot");
         drop_slot(&mut arsenal, number, &keep)
     }
     #[func]
     fn drop_current(mut arsenal: Obj, keep: AnyArray) -> VarDictionary {
+        let _entered = crate::stock::entered(&arsenal, "drop_current");
         drop_current(&mut arsenal, &keep)
     }
     #[func]
     fn apply_dropped(mut arsenal: Obj, state: VarDictionary) {
+        let _entered = crate::stock::entered(&arsenal, "apply_dropped");
         apply_dropped(&mut arsenal, &state)
     }
     #[func]
     fn bring_to_hand(mut arsenal: Obj, number: i64) {
+        let _entered = crate::stock::entered(&arsenal, "bring_to_hand");
         bring_to_hand(&mut arsenal, number)
     }
 }
@@ -734,6 +738,7 @@ pub(crate) fn give(arsenal: &mut Obj, id: &StringName, full: bool) -> Obj {
 impl GSSimArsenalTurn {
     #[func]
     fn give(mut arsenal: Obj, id: StringName, full: bool) -> Obj {
+        let _entered = crate::stock::entered(&arsenal, "give");
         give(&mut arsenal, &id, full)
     }
 }

@@ -265,6 +265,7 @@ pub(crate) fn mood(layer: &mut Obj, holder: &StringName, scale: Option<f64>) {
 impl GSSimAudioDesk {
     #[func]
     fn music(mut manager: Obj, id: StringName, seconds: f64) -> i64 {
+        let _entered = crate::stock::entered(&manager, "play_music");
         play(&mut manager, &id, seconds)
     }
     #[func]
@@ -273,10 +274,12 @@ impl GSSimAudioDesk {
     }
     #[func]
     fn apply_duck(mut manager: Obj) {
+        let _entered = crate::stock::entered(&manager, "_apply_duck");
         apply(&mut manager)
     }
     #[func]
     fn tween_duck(mut manager: Obj, index: i32, target: f64, seconds: f64) {
+        let _entered = crate::stock::entered(&manager, "_tween_duck");
         tween(&mut manager, index, target, seconds)
     }
     #[func]
@@ -285,6 +288,7 @@ impl GSSimAudioDesk {
     }
     #[func]
     fn finish_fade(mut manager: Obj, handle: i64) {
+        let _entered = crate::stock::entered(&manager, "_finish_fade");
         finish(&mut manager, handle)
     }
 }

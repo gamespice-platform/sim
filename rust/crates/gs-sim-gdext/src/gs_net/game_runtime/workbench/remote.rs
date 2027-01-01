@@ -642,50 +642,62 @@ pub(super) fn reply(host: &mut Obj, peer: i64, seq: i64, res: Obj) {
 impl GSSimWorkbenchRemote {
     #[func(gd_self)]
     fn is_owner(this: Gd<Self>, peer: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "is_owner");
         owner(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _session(this: Gd<Self>, peer: i64) -> i64 {
+        let _entered = crate::stock::entered(&this, "_session");
         session(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _claim(this: Gd<Self>, peer: i64, given: GString) {
+        let _entered = crate::stock::entered(&this, "_claim");
         claim(&mut this.upcast(), peer, &given)
     }
     #[func(gd_self)]
     fn _on(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "_on");
         enabled(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _uid(this: Gd<Self>, peer: i64) -> GString {
+        let _entered = crate::stock::entered(&this, "_uid");
         uid(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _has_owner(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "_has_owner");
         has_owner(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _held(this: Gd<Self>, uid: GString, flag: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "_held");
         held(&mut this.upcast(), &uid, &flag)
     }
     #[func(gd_self)]
     fn _flag_for(this: Gd<Self>, op: GString) -> GString {
+        let _entered = crate::stock::entered(&this, "_flag_for");
         permission(&mut this.upcast(), &op.to_string())
     }
     #[func(gd_self)]
     fn _flag_names(this: Gd<Self>) -> PackedStringArray {
+        let _entered = crate::stock::entered(&this, "_flag_names");
         flag_names(&mut this.upcast())
     }
     #[func(gd_self)]
     fn flags_of(this: Gd<Self>, uid: GString) -> GString {
+        let _entered = crate::stock::entered(&this, "flags_of");
         flags_of(&mut this.upcast(), &uid)
     }
     #[func(gd_self)]
     fn flags_text(this: Gd<Self>, peer: i64) -> GString {
+        let _entered = crate::stock::entered(&this, "flags_text");
         flags(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn permits_peer(this: Gd<Self>, peer: i64, op: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "permits_peer");
         permits(&mut this.upcast(), peer, &op.to_string())
     }
     #[func(gd_self)]
@@ -719,18 +731,22 @@ impl GSSimWorkbenchRemote {
     }
     #[func(gd_self)]
     fn _serve_request(this: Gd<Self>, peer: i64, text: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_serve_request");
         serve(&mut this.upcast(), peer, &text)
     }
     #[func(gd_self)]
     fn _serve_action(this: Gd<Self>, peer: i64, uid: GString, req: VarDictionary) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_serve_action");
         action(&mut this.upcast(), peer, &uid, &req)
     }
     #[func(gd_self)]
     fn _serve_feed(this: Gd<Self>, peer: i64, uid: GString, req: VarDictionary) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_serve_feed");
         feed(&mut this.upcast(), peer, &uid, &req)
     }
     #[func(gd_self)]
     fn _serve_nav(this: Gd<Self>, peer: i64, uid: GString, req: VarDictionary) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_serve_nav");
         nav(&mut this.upcast(), peer, &uid, &req)
     }
     #[func(gd_self)]
@@ -742,6 +758,7 @@ impl GSSimWorkbenchRemote {
         tag: GString,
         #[opt(default=VarDictionary::new())] extra: VarDictionary,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_refuse");
         refuse(
             &mut this.upcast(),
             peer,
@@ -753,10 +770,12 @@ impl GSSimWorkbenchRemote {
     }
     #[func(gd_self)]
     fn _peek(this: Gd<Self>, uid: GString, req: VarDictionary) -> Variant {
+        let _entered = crate::stock::entered(&this, "_peek");
         peek(&mut this.upcast(), &uid, &req)
     }
     #[func(gd_self)]
     fn _reply(this: Gd<Self>, peer: i64, seq: i64, res: Obj) {
+        let _entered = crate::stock::entered(&this, "_reply");
         reply(&mut this.upcast(), peer, seq, res)
     }
     #[func]

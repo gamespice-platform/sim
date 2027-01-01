@@ -448,6 +448,7 @@ fn build(mesh: &mut Obj, map: &Obj, root: Option<Obj>) {
 impl GSSimFcRadarNode {
     #[func(gd_self)]
     fn restyle(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "restyle");
         restyle(&mut this.upcast());
     }
     /// Builds `mesh`'s floor and lines from `map` and its imported `root`.
@@ -460,6 +461,7 @@ impl GSSimFcRadarNode {
 impl GSSimHudNode {
     #[func(gd_self)]
     fn arrange_around_radar(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "arrange_around_radar");
         let mut hud = this.upcast::<Object>();
         if let Some(mut radar) = child(&hud, "radar") {
             arrange(&mut hud, &mut radar);

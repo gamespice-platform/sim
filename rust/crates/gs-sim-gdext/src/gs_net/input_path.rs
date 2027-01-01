@@ -458,6 +458,7 @@ impl GSSimNetInput {
 
     #[func(gd_self)]
     fn round_trip(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "round_trip");
         round_trip(&mut this.upcast());
     }
 
@@ -488,6 +489,7 @@ impl GSSimNetInput {
 
     #[func(gd_self)]
     fn sanitise(this: Gd<Self>, tick_rate: i64) {
+        let _entered = crate::stock::entered(&this, "sanitise");
         sanitise(&mut this.upcast(), tick_rate);
     }
 }

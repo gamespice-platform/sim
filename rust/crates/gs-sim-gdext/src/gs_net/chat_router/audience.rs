@@ -159,38 +159,47 @@ use super::GSSimChatRouter;
 impl GSSimChatRouter {
     #[func(gd_self)]
     fn _peers(this: Gd<Self>) -> PackedInt32Array {
+        let _entered = crate::stock::entered(&this, "_peers");
         peers(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _name_of(this: Gd<Self>, peer: i64) -> GString {
+        let _entered = crate::stock::entered(&this, "_name_of");
         name(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _key_of(this: Gd<Self>, peer: i64) -> GString {
+        let _entered = crate::stock::entered(&this, "_key_of");
         key(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _team_of(this: Gd<Self>, peer: i64) -> StringName {
+        let _entered = crate::stock::entered(&this, "_team_of");
         team(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _is_admin(this: Gd<Self>, peer: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_is_admin");
         admin(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
     fn _receives(this: Gd<Self>, peer: i64, message: Obj, chan: Obj) -> bool {
+        let _entered = crate::stock::entered(&this, "_receives");
         receives(&mut this.upcast(), peer, &message, &chan)
     }
     #[func(gd_self)]
     fn _same_group(this: Gd<Self>, peer: i64, message: Obj, chan: Obj) -> bool {
+        let _entered = crate::stock::entered(&this, "_same_group");
         same_group(&mut this.upcast(), peer, &message, &chan)
     }
     #[func(gd_self)]
     fn _group_of(this: Gd<Self>, peer: i64, channel_id: StringName) -> StringName {
+        let _entered = crate::stock::entered(&this, "_group_of");
         group(&mut this.upcast(), peer, &channel_id)
     }
     #[func(gd_self)]
     fn _recipients_for(this: Gd<Self>, message: Obj, chan: Obj) -> PackedInt32Array {
+        let _entered = crate::stock::entered(&this, "_recipients_for");
         recipients(&mut this.upcast(), &message, &chan)
     }
 }

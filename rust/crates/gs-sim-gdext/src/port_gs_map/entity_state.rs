@@ -302,6 +302,7 @@ impl GSSimMapIo {
 
     #[func]
     fn reparent_entity(&self, mut io: Obj, mut node: Obj) {
+        let _entered = crate::stock::entered(&node, "_reparent_node");
         reparent(&mut io, &mut node);
     }
 

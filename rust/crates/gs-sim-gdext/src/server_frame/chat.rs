@@ -332,6 +332,7 @@ impl GSSimServerChat {
     }
     #[func(gd_self)]
     fn _can_reach(this: Gd<Self>, session: Option<Obj>) -> bool {
+        let _entered = crate::stock::entered(&this, "_can_reach");
         session.is_some_and(|session| reachable(&mut this.upcast(), &session))
     }
     #[func]
@@ -344,12 +345,14 @@ impl GSSimServerChat {
     }
     #[func(gd_self)]
     fn send_system_to(this: Gd<Self>, session: Option<Obj>, text: GString) {
+        let _entered = crate::stock::entered(&this, "send_system_to");
         if let Some(session) = session {
             send_one(&mut this.upcast(), &session, &text)
         }
     }
     #[func(gd_self)]
     fn broadcast_system(this: Gd<Self>, text: GString) {
+        let _entered = crate::stock::entered(&this, "broadcast_system");
         all(&mut this.upcast(), &text)
     }
     #[func(gd_self)]

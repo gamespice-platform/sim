@@ -351,26 +351,32 @@ impl IControl for GSSimMenuScoreboard {
 impl GSSimMenuScoreboard {
     #[func(gd_self)]
     fn redraw(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "redraw");
         redraw(&mut this.upcast());
     }
     #[func(gd_self)]
     fn open(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "open");
         open(&mut this.upcast());
     }
     #[func(gd_self)]
     fn close(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "close");
         close(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _pull(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_pull");
         pull(&mut this.upcast());
     }
     #[func(gd_self)]
     fn drawn_snapshot(this: Gd<Self>) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "drawn_snapshot");
         snapshot(&mut this.upcast())
     }
     #[func(gd_self)]
     fn visible_columns(this: Gd<Self>) -> Array<VarDictionary> {
+        let _entered = crate::stock::entered(&this, "visible_columns");
         columns(&mut this.upcast())
     }
 }

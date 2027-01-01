@@ -97,6 +97,7 @@ impl GSSimNetInterestHost {
     }
     #[func(gd_self)]
     fn native_config(this: Gd<Self>, config: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "native_config");
         let mut set = this.upcast::<Object>();
         if super::exact(&set) || super::is_all(&set) {
             super::config(&mut set, &config)
@@ -115,6 +116,7 @@ impl GSSimNetInterestHost {
     }
     #[func(gd_self)]
     fn _prepare(this: Gd<Self>, all: Variant, context: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_prepare");
         let mut set = this.upcast::<Object>();
         let ranks = super::ranks(&mut set);
         super::prepare(&mut set, ranks, &all, &context.to_variant())
@@ -215,6 +217,7 @@ impl GSSimNetInterestHost {
         peer_id: i64,
         context: VarDictionary,
     ) {
+        let _entered = crate::stock::entered(&this, "thin_into");
         append(
             &out,
             &rule::thin(
@@ -293,6 +296,7 @@ impl GSSimNetInterestHost {
         all: Variant,
         context: VarDictionary,
     ) -> Variant {
+        let _entered = crate::stock::entered(&this, "_evaluate");
         rule::evaluate(
             &mut this.upcast(),
             &observer.to_variant(),
@@ -308,6 +312,7 @@ impl GSSimNetInterestHost {
         all: Variant,
         context: VarDictionary,
     ) {
+        let _entered = crate::stock::entered(&this, "_evaluate_into");
         append(
             &out,
             &rule::evaluate(
@@ -328,6 +333,7 @@ impl GSSimNetInterestHost {
         #[opt(default = 0)] peer_id: i64,
         #[opt(default=VarDictionary::new())] scores: VarDictionary,
     ) -> Variant {
+        let _entered = crate::stock::entered(&this, "prioritise");
         rule::prioritise(
             &mut this.upcast(),
             &observer.to_variant(),
@@ -369,6 +375,7 @@ impl GSSimNetInterestHost {
         context: VarDictionary,
         #[opt(default=VarDictionary::new())] scores: VarDictionary,
     ) {
+        let _entered = crate::stock::entered(&this, "_rank_into");
         append(
             &out,
             &rule::rank(
@@ -388,6 +395,7 @@ impl GSSimNetInterestHost {
         entities: Variant,
         context: VarDictionary,
     ) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "scores_for");
         rule::scores(
             &mut this.upcast(),
             &observer.to_variant(),
@@ -405,6 +413,7 @@ impl GSSimNetInterestHost {
     }
     #[func(gd_self)]
     fn index_snapshot(this: Gd<Self>, all: Variant) {
+        let _entered = crate::stock::entered(&this, "index_snapshot");
         rule::index(&mut this.upcast(), &all)
     }
     #[func]

@@ -299,14 +299,17 @@ pub struct GSSimModerationManager {
 impl GSSimModerationManager {
     #[func(gd_self)]
     fn _index(this: Gd<Self>, punishment: Obj) {
+        let _entered = crate::stock::entered(&this, "_index");
         index(&mut this.upcast(), &punishment, false)
     }
     #[func(gd_self)]
     fn _index_change(this: Gd<Self>, punishment: Obj) {
+        let _entered = crate::stock::entered(&this, "_index_change");
         index(&mut this.upcast(), &punishment, true)
     }
     #[func(gd_self)]
     fn active_for(this: Gd<Self>, subject: GString) -> godot::builtin::AnyArray {
+        let _entered = crate::stock::entered(&this, "active_for");
         let mut manager = this.upcast::<Object>();
         let rows = active(&mut manager, &subject);
         let mut output = manager.get("_empty_records").call("duplicate", &[]);
@@ -321,6 +324,7 @@ impl GSSimModerationManager {
     }
     #[func(gd_self)]
     fn active_of_kind(this: Gd<Self>, subject: GString, kind: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "active_of_kind");
         of_kind(&mut this.upcast(), &subject, kind)
     }
     #[func(gd_self)]
@@ -353,6 +357,7 @@ impl GSSimModerationManager {
     }
     #[func(gd_self)]
     fn _subject_for(this: Gd<Self>, peer: i64) -> GString {
+        let _entered = crate::stock::entered(&this, "_subject_for");
         mapped(&mut this.upcast(), peer)
     }
     #[func(gd_self)]
@@ -361,10 +366,12 @@ impl GSSimModerationManager {
     }
     #[func(gd_self)]
     fn _immunity_blocking(this: Gd<Self>, subject: GString, actor_immunity: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_immunity_blocking");
         protection(&mut this.upcast(), &subject, actor_immunity)
     }
     #[func(gd_self)]
     fn _refusal(this: Gd<Self>, subject: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_refusal");
         refusal(&mut this.upcast(), &subject)
     }
     #[func]

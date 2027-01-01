@@ -122,6 +122,7 @@ pub(super) fn transition(session: &mut Obj, to: i64) -> bool {
 impl GSSimServerSession {
     #[func(gd_self)]
     fn transition_to(this: Gd<Self>, new_state: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "transition_to");
         transition(&mut this.upcast(), new_state)
     }
     #[func]
@@ -569,18 +570,22 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _check(this: Gd<Self>, key: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_check");
         check(&mut this.upcast(), &key.to_string())
     }
     #[func(gd_self)]
     fn check_uid(this: Gd<Self>, uid: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "check_uid");
         check_uid(&mut this.upcast(), &uid)
     }
     #[func(gd_self)]
     fn check_address(this: Gd<Self>, address: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "check_address");
         check_address(&mut this.upcast(), &address)
     }
     #[func(gd_self)]
     fn check_session(this: Gd<Self>, session: Obj) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "check_session");
         check_session(&mut this.upcast(), &session)
     }
     #[func(gd_self)]

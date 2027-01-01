@@ -382,6 +382,7 @@ impl GSSimHungryWorldNode {
     }
     #[func(gd_self)]
     fn client_tick(this: Gd<Self>, tick_value: i64) {
+        let _entered = crate::stock::entered(&this, "client_tick");
         super::client_world(&mut this.upcast(), tick_value);
     }
     #[func(gd_self)]

@@ -57,6 +57,7 @@ impl GSSimHealths {
     /// One health's tick, asked by the stock `tick` itself.
     #[func]
     fn tick_one(&self, health: Gd<Object>, tick: i64, delta: f64) {
+        let _entered = crate::stock::entered(&health, "tick");
         crate::calls::hit("GSSimHealths.tick_one");
         let mut health = health;
         KEYS.with(|k| step(k, &mut health, tick, delta, true));

@@ -455,10 +455,12 @@ type Model = Gd<Node3D>;
 impl GSSimRigHooks {
     #[func]
     fn reveal_material(mut view: Obj, mut base: Gd<BaseMaterial3D>) {
+        let _entered = crate::stock::entered(&view, "_add_reveal_pass");
         add_reveal(&mut view, &mut base)
     }
     #[func]
     fn reveal_caps(mut view: Obj, root: Gd<Node>) {
+        let _entered = crate::stock::entered(&view, "_reveal_caps");
         reveal_caps(&mut view, root)
     }
     #[func]

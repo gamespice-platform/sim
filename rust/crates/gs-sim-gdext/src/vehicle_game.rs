@@ -627,6 +627,7 @@ fn seat(net: &mut Gd<Object>, vehicle: &Gd<Object>, vehicles: &Gd<Object>, prese
 impl GSSimVehicleWire {
     #[func]
     fn vehicle_for(pads: Gd<Object>, pad_id: GString) -> Option<Gd<Object>> {
+        let _entered = crate::stock::entered(&pads, "vehicle_of");
         pad_vehicle(pads, pad_id.to_variant(), false)
     }
 

@@ -166,6 +166,7 @@ impl GSSimVehicleSpawnerNode {
         amount: f64,
         #[opt(default=StringName::default())] by: StringName,
     ) -> f64 {
+        let _entered = crate::stock::entered(&this, "damage");
         damage(&mut this.upcast(), instance_id, amount, &by)
     }
     #[func(gd_self)]
@@ -186,18 +187,22 @@ impl GSSimVehicleSpawnerNode {
     }
     #[func(gd_self)]
     fn _run_deferred(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_run_deferred");
         deferred(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _destroy_now(this: Gd<Self>, mut vehicle: Obj, instance_id: i64, by: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "_destroy_now");
         destroy_now(&mut this.upcast(), &mut vehicle, instance_id, &by)
     }
     #[func(gd_self)]
     fn _remove_now(this: Gd<Self>, mut vehicle: Obj, instance_id: i64, reason: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "_remove_now");
         remove_now(&mut this.upcast(), &mut vehicle, instance_id, &reason)
     }
     #[func(gd_self)]
     fn _evacuate(this: Gd<Self>, mut vehicle: Obj) {
+        let _entered = crate::stock::entered(&this, "_evacuate");
         evacuate(&mut this.upcast(), &mut vehicle);
     }
 }

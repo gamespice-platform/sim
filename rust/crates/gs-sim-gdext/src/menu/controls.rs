@@ -529,6 +529,7 @@ impl IControl for GSSimLoadoutScreenNode {
 impl GSSimTeamScreenNode {
     #[func(gd_self)]
     fn handle_key(this: Gd<Self>, event: Event) -> bool {
+        let _entered = crate::stock::entered(&this, "handle_key");
         handle(&mut this.upcast(), &event, true)
     }
 }
@@ -536,6 +537,7 @@ impl GSSimTeamScreenNode {
 impl GSSimLoadoutScreenNode {
     #[func(gd_self)]
     fn handle_key(this: Gd<Self>, event: Event) -> bool {
+        let _entered = crate::stock::entered(&this, "handle_key");
         handle(&mut this.upcast(), &event, false)
     }
 }

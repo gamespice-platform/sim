@@ -166,6 +166,7 @@ impl GSSimHudPiece {
     }
     #[func(gd_self)]
     fn refresh_cover(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "refresh_cover");
         refresh(&mut this.upcast())
     }
 }

@@ -86,6 +86,7 @@ impl GSSimSpectatorHost {
     }
     #[func(gd_self)]
     fn on_kill_event(this: Gd<Self>, info: AnyDictionary) {
+        let _entered = crate::stock::entered(&this, "on_kill_event");
         kill(&mut this.upcast(), &info.to_variant());
     }
     #[func(gd_self)]

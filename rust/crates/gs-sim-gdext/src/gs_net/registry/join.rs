@@ -240,6 +240,7 @@ pub(crate) fn change_owner(reg: &mut Obj, id: i64, peer: i64) -> Variant {
 impl GSSimNetRegistry {
     #[func(gd_self)]
     fn allocate_id(this: Gd<Self>) -> Variant {
+        let _entered = crate::stock::entered(&this, "allocate_id");
         let mut reg = this.upcast::<Object>();
         let Some(mut result) = obj(&reg, "_registry_result") else {
             return Variant::nil();
@@ -254,10 +255,12 @@ impl GSSimNetRegistry {
         tick: i64,
         config: Variant,
     ) -> Variant {
+        let _entered = crate::stock::entered(&this, "register");
         register(&mut this.upcast(), identity, net_id, tick, &config)
     }
     #[func(gd_self)]
     fn change_owner(this: Gd<Self>, net_id: i64, new_peer_id: i64) -> Variant {
+        let _entered = crate::stock::entered(&this, "change_owner");
         change_owner(&mut this.upcast(), net_id, new_peer_id)
     }
 }
@@ -275,6 +278,7 @@ impl GSSimNetIdentityNode {
         authoritative: bool,
         local_peer: i64,
     ) {
+        let _entered = crate::stock::entered(&this, "_on_registered");
         joined(
             &mut this.upcast(),
             assigned_id,
@@ -285,6 +289,7 @@ impl GSSimNetIdentityNode {
     }
     #[func(gd_self)]
     fn set_owner_peer(this: Gd<Self>, new_peer_id: i64, local_peer: i64) {
+        let _entered = crate::stock::entered(&this, "set_owner_peer");
         set_owner(&mut this.upcast(), new_peer_id, local_peer);
     }
 }

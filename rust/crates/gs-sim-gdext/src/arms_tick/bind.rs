@@ -245,18 +245,22 @@ pub(super) fn trunk(arms: &mut Rig, sk: &Skel, figure: &Rig) {
 impl GSSimViewArms {
     #[func]
     fn fit_head(mut arms: Rig) {
+        let _entered = crate::stock::entered(&arms, "_fit");
         fit(&mut arms);
     }
     #[func]
     fn bind_reach(mut arms: Rig, sk: Skel, figure: Rig) {
+        let _entered = crate::stock::entered(&arms, "_bind_reach");
         reach(&mut arms, &sk, &figure);
     }
     #[func]
     fn bind_trunk(mut arms: Rig, sk: Skel, figure: Rig) {
+        let _entered = crate::stock::entered(&arms, "_trunk_bind");
         trunk(&mut arms, &sk, &figure);
     }
     #[func]
     fn grip_bounds(grip: Obj) -> Aabb {
+        let _entered = crate::stock::entered(&grip, "bounds_local");
         bounds(&grip, grip.get("bounds").to())
     }
 }

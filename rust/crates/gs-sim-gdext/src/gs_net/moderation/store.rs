@@ -254,6 +254,7 @@ impl GSSimPunishmentStore {
     }
     #[func(gd_self)]
     fn _cache_file(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "_cache_file");
         cache(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -266,6 +267,7 @@ impl GSSimPunishmentStore {
     }
     #[func(gd_self)]
     fn _cache_text(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "_cache_text");
         cache_text(&mut this.upcast())
     }
     #[func(gd_self)]

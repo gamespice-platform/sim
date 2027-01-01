@@ -693,10 +693,12 @@ pub struct GSSimBrowserQuery {}
 impl GSSimBrowserQuery {
     #[func(gd_self)]
     fn begin(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "begin");
         begin(&mut this.upcast())
     }
     #[func(gd_self)]
     fn poll(this: Gd<Self>, now_ms: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "poll");
         let mut client = this.upcast();
         if stock(&client).is_none() {
             return true;
@@ -705,14 +707,17 @@ impl GSSimBrowserQuery {
     }
     #[func(gd_self)]
     fn close(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "close");
         close(&mut this.upcast())
     }
     #[func(gd_self)]
     fn lookup_begin(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "lookup_begin");
         lookup_begin(&mut this.upcast())
     }
     #[func(gd_self)]
     fn lookup_poll(this: Gd<Self>, now_ms: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "lookup_poll");
         lookup_poll(&mut this.upcast(), now_ms)
     }
     #[func(gd_self)]
@@ -721,24 +726,29 @@ impl GSSimBrowserQuery {
     }
     #[func(gd_self)]
     fn lookup_cancel(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "lookup_cancel");
         lookup_cancel(&mut this.upcast())
     }
     #[func(gd_self)]
     fn finish(this: Gd<Self>, res: Obj) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "finish");
         finish(&mut this.upcast(), Some(res))
     }
     #[func(gd_self)]
     fn _finish(this: Gd<Self>, res: Obj) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_finish");
         done(&mut this.upcast(), Some(res))
     }
     #[func(gd_self)]
     fn _open(this: Gd<Self>, ip: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_open");
         let mut client = this.upcast();
         let kind = stock(&client)?.0;
         open(&mut client, kind, ip)
     }
     #[func(gd_self)]
     fn _handle(this: Gd<Self>, data: PackedByteArray, now_ms: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_handle");
         let mut client = this.upcast();
         let Some((kind, _)) = stock(&client) else {
             return false;
@@ -747,14 +757,17 @@ impl GSSimBrowserQuery {
     }
     #[func(gd_self)]
     fn _handle_result(this: Gd<Self>, packet: VarDictionary, data: PackedByteArray) -> bool {
+        let _entered = crate::stock::entered(&this, "_handle_result");
         dqp_result(&mut this.upcast(), &packet, &data)
     }
     #[func(gd_self)]
     fn _handle_single(this: Gd<Self>, data: PackedByteArray, now_ms: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_handle_single");
         a2s_single(&mut this.upcast(), &data, now_ms)
     }
     #[func(gd_self)]
     fn _handle_split(this: Gd<Self>, data: PackedByteArray, now_ms: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_handle_split");
         a2s_split(&mut this.upcast(), &data, now_ms)
     }
     #[func(gd_self)]
@@ -775,6 +788,7 @@ impl GSSimBrowserQuery {
     }
     #[func(gd_self)]
     fn _send(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_send");
         let mut client = this.upcast();
         if let Some(mut ws) = obj(&client, "_peer").and_then(|p| p.try_cast::<WebSocketPeer>().ok())
         {
@@ -783,6 +797,7 @@ impl GSSimBrowserQuery {
     }
     #[func(gd_self)]
     fn url(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "url");
         url(&this.upcast())
     }
     #[func]

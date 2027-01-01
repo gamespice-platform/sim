@@ -76,6 +76,7 @@ pub struct GSSimGameDescriptor {
 impl GSSimGameDescriptor {
     #[func(gd_self)]
     fn needs_delivered_content(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "needs_delivered_content");
         needs(&this.upcast())
     }
     #[func(gd_self)]
@@ -84,10 +85,12 @@ impl GSSimGameDescriptor {
     }
     #[func(gd_self)]
     fn content_key(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "content_key");
         key(&this.upcast())
     }
     #[func(gd_self)]
     fn display_name_or_id(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "display_name_or_id");
         display(&this.upcast())
     }
 }
@@ -103,6 +106,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn pending_content_key(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "pending_content_key");
         pending(&mut this.upcast())
     }
     #[func(gd_self)]

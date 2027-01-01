@@ -122,6 +122,7 @@ impl GSSimNpcSteps {
     /// Turns the body along the horizontal part of [param direction].
     #[func]
     fn face(&self, brain: Gd<Object>, direction: Vector3) {
+        let _entered = crate::stock::entered(&brain, "face");
         crate::calls::hit("GSSimNpcSteps.face");
         if let Some(body) = KEYS.with(|k| settled_body(k, &brain)) {
             npc_steer::face_any(body, direction);

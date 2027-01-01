@@ -312,6 +312,7 @@ pub(super) fn change(
 impl GSSimBodyAudioNode {
     #[func(gd_self)]
     fn reach_squared(this: Gd<Self>) -> f64 {
+        let _entered = crate::stock::entered(&this, "reach_squared");
         let mut owner = this.upcast::<Node>();
         let manager = object(&owner, "manager");
         reach(&mut owner, manager.as_ref())

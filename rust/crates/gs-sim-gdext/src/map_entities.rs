@@ -720,6 +720,7 @@ impl GSSimMapIo {
     }
     #[func]
     fn origin(&self, io: Obj, mut node: Obj) -> Vector3 {
+        let _entered = crate::stock::entered(&node, "origin");
         origin_stock(&mut node, &io)
     }
     #[func]
@@ -728,6 +729,7 @@ impl GSSimMapIo {
     }
     #[func]
     fn kill_hierarchy(&self, mut io: Obj, mut node: Obj) {
+        let _entered = crate::stock::entered(&io, "kill_hierarchy");
         hierarchy_stock(&mut io, &mut node);
     }
     #[func]
@@ -740,10 +742,12 @@ impl GSSimMapIo {
     }
     #[func]
     fn move_body(&self, mut io: Obj, body: Variant, motion: Variant) {
+        let _entered = crate::stock::entered(&io, "move_body");
         move_stock(&mut io, body, motion);
     }
     #[func]
     fn damage(&self, mut io: Obj, body: Variant, amount: f64, kind: GString, attacker: Variant) {
+        let _entered = crate::stock::entered(&io, "damage");
         damage_stock(&mut io, body, amount, &kind.to_variant(), &attacker);
     }
 }

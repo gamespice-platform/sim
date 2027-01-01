@@ -344,6 +344,7 @@ impl GSSimHudPiece {
     }
     #[func(gd_self)]
     fn _show_rows(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_show_rows");
         paint_points(&mut this.upcast());
     }
     #[func(gd_self)]

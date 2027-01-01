@@ -235,10 +235,12 @@ impl GSSimMenuNode {
     }
     #[func(gd_self)]
     fn _on_opened(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_on_opened");
         on_opened(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _notify(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_notify");
         notify(&mut this.upcast());
     }
     #[func(gd_self)]

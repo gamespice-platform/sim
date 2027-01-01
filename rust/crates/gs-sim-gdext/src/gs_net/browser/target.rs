@@ -184,22 +184,27 @@ pub struct GSSimBrowserTarget {}
 impl GSSimBrowserTarget {
     #[func(gd_self)]
     fn key(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "key");
         key(&this.upcast())
     }
     #[func(gd_self)]
     fn query_host(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "query_host");
         host(&this.upcast())
     }
     #[func(gd_self)]
     fn effective_query_port(this: Gd<Self>) -> i64 {
+        let _entered = crate::stock::entered(&this, "effective_query_port");
         port(&this.upcast())
     }
     #[func(gd_self)]
     fn may_speak_dqp(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "may_speak_dqp");
         may_speak(&this.upcast())
     }
     #[func(gd_self)]
     fn join_address(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "join_address");
         address(&this.upcast())
     }
     #[func]

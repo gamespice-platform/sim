@@ -289,6 +289,7 @@ impl GSSimPhClient {
     }
     #[func]
     fn correct_drawn(&mut self) -> bool {
+        let _entered = crate::stock::entered(&self.to_gd(), "correct_drawn");
         let mut host = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         correct(&mut host)
@@ -442,12 +443,14 @@ impl GSSimPhClient {
     }
     #[func]
     fn _give_locally(&mut self, weapon_id: StringName) {
+        let _entered = crate::stock::entered(&self.to_gd(), "_give_locally");
         let mut host = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         give(&mut host, &weapon_id);
     }
     #[func]
     fn _select_locally(&mut self, weapon_id: StringName) {
+        let _entered = crate::stock::entered(&self.to_gd(), "_select_locally");
         let mut host = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         select(&mut host, &weapon_id);

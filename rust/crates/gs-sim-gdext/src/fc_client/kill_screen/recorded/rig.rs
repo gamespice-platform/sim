@@ -387,6 +387,7 @@ impl GSSimFcKillScreen {
     }
     #[func]
     fn replay_swap(&self, mut screen: Script, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&screen, "_swap_rig");
         let art = obj(&screen, "_replay_art")
             .and_then(|table| table.get("_table").to::<AnyDictionary>().get(&id))
             .and_then(|v| v.try_to::<Script>().ok());

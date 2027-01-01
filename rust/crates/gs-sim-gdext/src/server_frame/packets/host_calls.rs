@@ -309,6 +309,7 @@ impl GSSimGameFrameNode {
     }
     #[func(gd_self)]
     fn _map_rows(this: Gd<Self>) -> AnyArray {
+        let _entered = crate::stock::entered(&this, "_map_rows");
         maps(&mut this.upcast())
     }
 }

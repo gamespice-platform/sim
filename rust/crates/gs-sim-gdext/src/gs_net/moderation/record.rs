@@ -206,10 +206,12 @@ pub struct GSSimPunishment {
 impl GSSimPunishment {
     #[func(gd_self)]
     fn is_active(this: Gd<Self>, #[opt(default = 0)] now_: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "is_active");
         active(&this.upcast(), if now_ > 0 { now_ } else { now() })
     }
     #[func(gd_self)]
     fn applies_to(this: Gd<Self>, server_scope: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "applies_to");
         applies(&this.upcast(), &server_scope)
     }
     #[func(gd_self)]
@@ -226,6 +228,7 @@ impl GSSimPunishment {
     }
     #[func(gd_self)]
     fn player_message(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "player_message");
         message(&this.upcast())
     }
     #[func]
@@ -246,10 +249,12 @@ impl GSSimPunishment {
     }
     #[func(gd_self)]
     fn validate(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "validate");
         validate(&this.upcast())
     }
     #[func(gd_self)]
     fn to_dictionary(this: Gd<Self>) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "to_dictionary");
         encode(&this.upcast())
     }
     #[func]

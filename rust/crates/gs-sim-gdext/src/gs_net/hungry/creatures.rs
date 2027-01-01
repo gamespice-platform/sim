@@ -82,6 +82,7 @@ impl GSSimHungryMonster {
     }
     #[func(gd_self)]
     fn wear_loadout(this: Gd<Self>, document: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "wear_loadout");
         let mut monster = this.upcast::<Object>();
         if let Some(document) = document {
             dress::wear(&mut monster, document);
@@ -108,6 +109,7 @@ impl GSSimHungryMonster {
     }
     #[func(gd_self)]
     fn rider_piece(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "rider_piece");
         actions::rider(&this.upcast())
     }
     #[func(gd_self)]
@@ -167,6 +169,7 @@ impl GSSimHungryMonster {
     }
     #[func(gd_self)]
     fn apply_effect(this: Gd<Self>, flag: i64, until_tick: i64) {
+        let _entered = crate::stock::entered(&this, "apply_effect");
         pieces::effect(&mut this.upcast(), flag, until_tick)
     }
     #[func(gd_self)]
@@ -242,6 +245,7 @@ impl GSSimHungryPiece {
     }
     #[func(gd_self)]
     fn set_mass(this: Gd<Self>, value: f64, rules: Obj) {
+        let _entered = crate::stock::entered(&this, "set_mass");
         pieces::set_mass(&this.upcast(), &rules, value)
     }
     #[func(gd_self)]
@@ -260,6 +264,7 @@ impl GSSimHungryProjectile {
     }
     #[func(gd_self)]
     fn position_at(this: Gd<Self>, tick: i64, tick_rate: i64) -> Vector2 {
+        let _entered = crate::stock::entered(&this, "position_at");
         super::adopt::position(&this.upcast(), tick, tick_rate)
     }
     #[func(gd_self)]

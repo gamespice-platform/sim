@@ -349,6 +349,7 @@ fn present(hud: &mut Obj, only_scores: bool) {
 impl GSSimHudNode {
     #[func(gd_self)]
     fn _present_slow(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_present_slow");
         let mut hud = this.upcast::<Object>();
         if Engine::singleton().is_editor_hint() || !SLOW.extends(&hud) {
             return;
@@ -361,6 +362,7 @@ impl GSSimHudNode {
     }
     #[func(gd_self)]
     fn present_scores(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "present_scores");
         present(&mut this.upcast(), true);
     }
     #[func(gd_self)]

@@ -390,6 +390,7 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
 impl GSSimGameNetLink {
     #[func(gd_self)]
     fn can_reach(this: Gd<Self>, peer_id: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "can_reach");
         reachable(&this.upcast(), peer_id)
     }
     #[func(gd_self)]
@@ -401,6 +402,7 @@ impl GSSimGameNetLink {
 
     #[func(gd_self)]
     fn _cost(this: Gd<Self>, kind: StringName, sent: i64, payload: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "_cost");
         cost(&this.upcast::<Object>(), kind, sent, &payload);
     }
 

@@ -426,6 +426,7 @@ impl GSSimVehicleBreakageNode {
     }
     #[func(gd_self)]
     fn _show(this: Gd<Self>, events: Events, at: Vector3, dv: f64) {
+        let _entered = crate::stock::entered(&this, "_show");
         show(&mut this.upcast(), &events, at, dv);
     }
     #[func(gd_self)]

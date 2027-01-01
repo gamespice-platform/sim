@@ -190,6 +190,7 @@ pub(crate) fn toggle(
 impl GSSimArsenalTurn {
     #[func]
     fn attachment_choices(mut cat: Obj, def: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&cat, "choices_for");
         choices(&mut cat, &def)
     }
     #[func]

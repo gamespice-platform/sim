@@ -308,6 +308,14 @@ pub(super) fn evaluate(
     }
     let out = empty_like(all);
     if !grid && hooks & EVALUATE_INTO != 0 {
+        #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+        if crate::hide_seek_port::interest::tell(interest, &out, observer, all) {
+            return out;
+        }
+        #[cfg(all(feature = "seek", feature = "brain"))]
+        if crate::prophunt::interest::tell(interest, &out, observer, all) {
+            return out;
+        }
         interest.call(
             "_evaluate_into",
             &[out.clone(), observer.clone(), all.clone(), context.clone()],

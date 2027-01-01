@@ -327,18 +327,22 @@ impl GSSimTmcLoadingScreen {
     }
     #[func(gd_self)]
     fn _show(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_show");
         show(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _hide(this: Gd<Self>, finished: bool) {
+        let _entered = crate::stock::entered(&this, "_hide");
         hide(&mut this.upcast(), finished)
     }
     #[func(gd_self)]
     fn _in_game(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "_in_game");
         in_game(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _apply_image(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_apply_image");
         apply_image(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -347,6 +351,7 @@ impl GSSimTmcLoadingScreen {
     }
     #[func(gd_self)]
     fn _advance_step(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_advance_step");
         let mut screen = this.upcast::<Object>();
         let pending = screen.get("_step").to::<VarDictionary>();
         step(&mut screen, &pending);

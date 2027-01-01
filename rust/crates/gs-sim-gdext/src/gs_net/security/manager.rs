@@ -361,6 +361,7 @@ pub struct GSSimSecurityLedger {
 impl GSSimSecurityLedger {
     #[func(gd_self)]
     fn record(this: Gd<Self>, entry: Obj) {
+        let _entered = crate::stock::entered(&this, "record");
         record(&mut this.upcast(), &entry)
     }
 }

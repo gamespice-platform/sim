@@ -224,6 +224,7 @@ pub struct GSSimBrowserFilter {}
 impl GSSimBrowserFilter {
     #[func(gd_self)]
     fn matches(this: Gd<Self>, entry: Obj, #[opt(default = false)] is_favourite: bool) -> bool {
+        let _entered = crate::stock::entered(&this, "matches");
         matches(&mut this.upcast(), &entry, is_favourite)
     }
     #[func(gd_self)]
@@ -232,14 +233,17 @@ impl GSSimBrowserFilter {
         entries: AnyArray,
         #[opt(default=VarDictionary::new())] favourites: VarDictionary,
     ) {
+        let _entered = crate::stock::entered(&this, "apply_sort");
         sort(&mut this.upcast(), entries, &favourites)
     }
     #[func(gd_self)]
     fn _has_tag(this: Gd<Self>, entry: Obj, name: GString) -> bool {
+        let _entered = crate::stock::entered(&this, "_has_tag");
         tag(&mut this.upcast(), &entry, &name)
     }
     #[func(gd_self)]
     fn _best(this: Gd<Self>, entry: Obj) -> f64 {
+        let _entered = crate::stock::entered(&this, "_best");
         best(&mut this.upcast(), &entry, &entry::key(&entry))
     }
 }

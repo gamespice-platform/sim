@@ -371,6 +371,7 @@ pub(crate) fn enforce(arsenal: &mut Obj) -> Array<StringName> {
 impl GSSimArsenalTurn {
     #[func]
     fn enforce_limit(mut arsenal: Obj) -> Array<StringName> {
+        let _entered = crate::stock::entered(&arsenal, "enforce_limit");
         enforce(&mut arsenal)
     }
 
@@ -411,6 +412,7 @@ impl GSSimArsenalTurn {
 
     #[func]
     fn force_slot(mut arsenal: Obj, number: i64) {
+        let _entered = crate::stock::entered(&arsenal, "_force_select");
         force(&mut arsenal, number);
     }
 
@@ -420,6 +422,7 @@ impl GSSimArsenalTurn {
     }
     #[func]
     fn cancel_transient(mut arsenal: Obj) {
+        let _entered = crate::stock::entered(&arsenal, "_cancel_transient");
         cancel(&mut arsenal);
     }
 }
@@ -540,6 +543,7 @@ pub(crate) fn add_ammo(arsenal: &mut Obj, pool: &StringName, amount: i64) -> i64
 impl GSSimArsenalTurn {
     #[func]
     fn add_ammo(mut arsenal: Obj, pool: StringName, amount: i64) -> i64 {
+        let _entered = crate::stock::entered(&arsenal, "add_ammo");
         add_ammo(&mut arsenal, &pool, amount)
     }
 }

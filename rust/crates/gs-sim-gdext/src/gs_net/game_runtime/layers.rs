@@ -410,6 +410,7 @@ impl GSSimGameMapLayers {
     }
     #[func(gd_self)]
     fn _may(this: Gd<Self>, peer: i64, op: GString, #[opt(default = true)] tell: bool) -> bool {
+        let _entered = crate::stock::entered(&this, "_may");
         may(&mut this.upcast(), peer, &op.to_string(), tell)
     }
     #[func(gd_self)]
@@ -420,6 +421,7 @@ impl GSSimGameMapLayers {
         res: Obj,
         #[opt(default=GString::new())] done: GString,
     ) {
+        let _entered = crate::stock::entered(&this, "_answer");
         answer(&mut this.upcast(), peer, seq, res.to_variant(), &done)
     }
     #[func(gd_self)]

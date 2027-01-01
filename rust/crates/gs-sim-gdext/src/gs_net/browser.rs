@@ -398,30 +398,37 @@ impl GSSimBrowser {
     }
     #[func(gd_self)]
     fn _check_concurrency(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_check_concurrency");
         check(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _fill_active(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_fill_active");
         fill(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _begin(this: Gd<Self>, entry: Obj, want: PackedStringArray) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_begin");
         begin(&mut this.upcast(), entry, want)
     }
     #[func(gd_self)]
     fn _should_fall_back(this: Gd<Self>, attempt: Obj) -> bool {
+        let _entered = crate::stock::entered(&this, "_should_fall_back");
         retry(&mut this.upcast(), &attempt)
     }
     #[func(gd_self)]
     fn _fall_back(this: Gd<Self>, mut attempt: Obj) {
+        let _entered = crate::stock::entered(&this, "_fall_back");
         fallback(&mut this.upcast(), &mut attempt)
     }
     #[func(gd_self)]
     fn _apply(this: Gd<Self>, attempt: Obj) {
+        let _entered = crate::stock::entered(&this, "_apply");
         update(&mut this.upcast(), &attempt)
     }
     #[func(gd_self)]
     fn _online_count(this: Gd<Self>) -> i64 {
+        let _entered = crate::stock::entered(&this, "_online_count");
         online(&mut this.upcast())
     }
     #[func(gd_self)]
