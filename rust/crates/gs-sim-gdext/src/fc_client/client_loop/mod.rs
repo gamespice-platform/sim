@@ -40,7 +40,7 @@ names!(Names {
     // The tick budget.
     _native, shed_now, shed_slow_frames, max_steps, _say_behind, tiers, load_scale,
     // The frame's parts.
-    overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, arsenal, knives,
+    overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, fire_mode, arsenal, knives,
     bind_view, blood, voice, link,
     look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
     listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, unsent, _replay,

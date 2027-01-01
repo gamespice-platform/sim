@@ -12,6 +12,7 @@ use gs_sim_hold::{keys_from_rows, sample_field};
 use crate::names::{held, names, read};
 use crate::stock::Stock;
 static ARMS: Stock = Stock::new("zee_view_arms.gd", &["reach"]);
+static ART: Stock = Stock::new("zee_weapon_art.gd", &["has_model"]);
 use crate::reload_seq::GSSimReloadSequence;
 use crate::weapon_fx::aim::ease;
 use crate::world_hold::{gv, v3};
@@ -43,6 +44,7 @@ names!(HandNames {
     // The art.
     pose,
     has_model,
+    model_path,
     hands_life,
     world_scale,
     load_count,
@@ -194,10 +196,13 @@ impl GSSimZeeHands {
                 return;
             };
             let mut aim = aim_node.get_transform();
-            let modelled = art
-                .call(&k.has_model, &[])
-                .try_to_relaxed::<bool>()
-                .unwrap_or(false);
+            let modelled = if ART.own(&art) != 0 {
+                art.call(&k.has_model, &[])
+                    .try_to_relaxed::<bool>()
+                    .unwrap_or(false)
+            } else {
+                !read::<GString>(&art, &k.model_path).is_empty()
+            };
             let pose = if modelled {
                 read::<StringName>(&art, &k.pose)
             } else {

@@ -107,7 +107,6 @@ names!(Names {
     combat,
     config,
     controller,
-    count,
     current_command,
     damage,
     damages,
@@ -149,7 +148,6 @@ names!(Names {
     shoot,
     shoot_io = "_shoot_io",
     shoot_toys = "_shoot_toys",
-    shot_along,
     shots,
     slot,
     spawns,
@@ -540,21 +538,14 @@ fn push(k: &Names, toys: Option<&Obj>, shot: &Obj, mask: i64) {
     let Some(mut toys) = toys.filter(|t| t.is_instance_valid()).cloned() else {
         return;
     };
-    if toys.call(&k.count, &[]).try_to_relaxed::<i64>().unwrap_or(0) == 0 {
-        return;
-    }
-    let origin = shot.get(&k.origin);
-    let reach = read::<f64>(shot, &k.max_range).max(1.0).to_variant();
-    let damage = shot.get(&k.damage);
+    let origin: Vector3 = read(shot, &k.origin);
+    let reach = read::<f64>(shot, &k.max_range).max(1.0);
+    let damage: f64 = read(shot, &k.damage);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a collision mask
+    let walls = mask as u32;
     for direction in directions(k, shot) {
-        let with = [
-            origin.clone(),
-            direction.to_variant(),
-            reach.clone(),
-            damage.clone(),
-            mask.to_variant(),
-        ];
-        toys.call(&k.shot_along, &with);
+        // A box with none answers at once; a box's own `shot_along` runs in its place.
+        crate::port_gs_props::toys::shot_along(&mut toys, origin, direction, reach, damage, walls);
     }
 }
 

@@ -385,17 +385,27 @@ pub(crate) fn update(manager: &mut Obj, held: bool) -> Variant {
     if !stock(&MANAGER, manager, 64) {
         return manager.call("update_talk", &[held.to_variant()]);
     }
-    update_talk(manager, held)
+    refused(manager, held)
 }
+/// `update_talk` for a script, which is given a result to read.
 fn update_talk(manager: &mut Obj, held: bool) -> Variant {
     let Some(mut result) = object(&manager.get("_result_script")) else {
         return Variant::nil();
     };
+    let refused = refused(manager, held);
+    if !refused.is_nil() {
+        return refused;
+    }
+    let on = held && manager.get("server_enabled").booleanize();
+    result.call("success", &[on.to_variant()])
+}
+/// Follows the key. Answers what the microphone said when it did not start, else null.
+fn refused(manager: &mut Obj, held: bool) -> Variant {
     if !manager.get("server_enabled").booleanize() {
         if object(&manager.get("gate")).is_some_and(|gate| gate.get("_open").booleanize()) {
             talk(manager, false);
         }
-        return result.call("success", &[false.to_variant()]);
+        return Variant::nil();
     }
     if held
         && !manager.get("_capturing").booleanize()
@@ -412,7 +422,7 @@ fn update_talk(manager: &mut Obj, held: bool) -> Variant {
         manager.set("_capture_refused", &false.to_variant());
     }
     talk(manager, held);
-    result.call("success", &[held.to_variant()])
+    Variant::nil()
 }
 #[derive(GodotClass)]
 #[class(base=Node,init,tool)]

@@ -265,7 +265,6 @@ fn stock_shot_along(
 }
 
 /// `shot_along`, a box's own first: a shot from `origin` that pushes the first toy on it. The toy's index, or -1.
-#[allow(dead_code)] // for the games' ports: see cross-repo.md
 pub(crate) fn shot_along(
     toys: &mut Obj,
     origin: Vector3,

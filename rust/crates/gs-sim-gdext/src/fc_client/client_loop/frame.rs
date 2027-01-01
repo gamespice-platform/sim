@@ -11,6 +11,13 @@ use super::step::tick_period;
 use super::{Inner, Script, ask, draw_net, tell, usec, yes};
 use crate::names::{alive, read, read_array};
 use crate::roster_tick::{field, put};
+use crate::stock::Stock;
+
+static DEF: Stock = Stock::new("gs_weapon_def.gd", &["is_continuous"]);
+
+/// `GSWeaponDef.Fire`: the two that a held button keeps going.
+const AUTO: i64 = 1;
+const HOLD: i64 = 4;
 
 /// Seconds between two position reports.
 const REPORT_SEC: f64 = 1.0;
@@ -109,7 +116,12 @@ impl Inner {
         let gun = alive::<Object>(client, &k.player)
             .and_then(|p| alive::<Object>(&p, &k.arsenal))
             .and_then(|a| crate::held_slot::current_def(&a).try_to::<Script>().ok());
-        let automatic = gun.is_none_or(|g| ask(&g, &k.is_continuous, &[]).unwrap_or(false));
+        let automatic = gun.is_none_or(|g| {
+            if DEF.own(&g) != 0 {
+                return ask(&g, &k.is_continuous, &[]).unwrap_or(false);
+            }
+            matches!(read::<i64>(&g, &k.fire_mode), AUTO | HOLD)
+        });
         if let Some(mut autofire) = alive::<Object>(&controls, &k.autofire) {
             put(&mut autofire, &k.automatic, automatic);
         }

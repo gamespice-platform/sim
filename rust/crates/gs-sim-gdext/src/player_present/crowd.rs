@@ -75,8 +75,12 @@ pub(crate) fn drawn(player: &Gd<Object>, controller: Option<&Gd<Object>>, remote
     };
     KEYS.with(|k| {
         let now = super::state(controller).map_or(Vector3::ZERO, |s| super::moving(&s).position);
-        // A clock's own fraction, or a controller that draws itself elsewhere: one call, for that player alone.
-        if CONTROLLERS.own(controller) != 0 || !controller.get(&k.render_clock).is_nil() {
+        // A clock's own fraction.
+        if CONTROLLERS.own(controller) == 0 && !controller.get(&k.render_clock).is_nil() {
+            return crate::player_controller::controller_draw::render_position(controller.clone());
+        }
+        // A controller that draws itself elsewhere: one call, for that player alone.
+        if CONTROLLERS.own(controller) != 0 {
             return controller
                 .clone()
                 .call(&k.render_state, &[])
