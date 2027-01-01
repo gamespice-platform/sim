@@ -223,6 +223,22 @@ impl GSSimVoteTick {
             .is_none_or(|node| int(&node, "state") == LIVE)
     }
 
+    /// How many are in the `players` of the game with this instance id: a director's `player_count_fn`.
+    #[func]
+    fn players_of(game: i64) -> i64 {
+        crate::calls::hit("GSSimVoteTick.players_of");
+        by_id(game)
+            .and_then(|game| game.get("players").try_to::<AnyDictionary>().ok())
+            .map_or(0, |players| players.len() as i64)
+    }
+
+    /// How many clients of the server with this instance id are past joining: a director's `player_count_fn`.
+    #[func]
+    fn playing_of(server: i64) -> i64 {
+        crate::calls::hit("GSSimVoteTick.playing_of");
+        by_id(server).map_or(0, |server| crate::session_list::playing(&server).len() as i64)
+    }
+
     /// Whether a person is mid-haul in this Dangerous Delivery module. A module's own `_anyone_hauling` is asked.
     #[func]
     fn hauling(module: i64) -> bool {
