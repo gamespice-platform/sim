@@ -56,7 +56,18 @@ fn present(host: &mut Obj, delta: f64) {
         period,
     );
     if let Ok(mut script) = figures.try_to::<Obj>() {
-        if let Some(mut factory) = script.get_script() {
+        if let Ok(driver) = script
+            .get("_queue_driver")
+            .try_to::<Gd<crate::figure_batch::GSSimFigureBatch>>()
+        {
+            crate::figure_batch::GSSimFigureBatch::animate(
+                driver,
+                drawn.at(1).to(),
+                drawn.at(2).to(),
+                drawn.at(3).to(),
+                -1,
+            );
+        } else if let Some(mut factory) = script.get_script() {
             factory.call("animate_all", &[drawn.at(1), drawn.at(2), drawn.at(3)]);
         }
         script.call("flush", &[]);

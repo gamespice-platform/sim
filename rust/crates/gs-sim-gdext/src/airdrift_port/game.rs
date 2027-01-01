@@ -216,12 +216,24 @@ fn combat(game: &Obj, tick: i64, delta: f64) {
         if flag(&combat, "enabled")
             && let Some(mut round) = obj(&combat, "match_node")
         {
-            round.call("tick", &[tick.to_variant()]);
+            tick_match(&mut round, tick);
         }
     }
     if let Some(weapons) = obj(game, "weapon_layer") {
         super::drops::tick(&weapons, delta);
     }
+}
+
+fn tick_match(round: &mut Obj, tick: i64) {
+    #[cfg(feature = "rank")]
+    {
+        static MATCH: crate::stock::Stock = crate::stock::Stock::new("gs_match.gd", &["tick"]);
+        if MATCH.extends(round) && MATCH.own(round) == 0 {
+            crate::match_tick::GSSimMatchTick::tick(round.clone(), tick);
+            return;
+        }
+    }
+    round.call("tick", &[tick.to_variant()]);
 }
 
 fn hunters(game: &Obj, players: &AnyDictionary, delta: f64) {
@@ -261,8 +273,11 @@ fn hunters(game: &Obj, players: &AnyDictionary, delta: f64) {
     crate::gs_npc::ticks::tick(&spawner, delta);
     #[cfg(not(all(feature = "senses", feature = "npc_ai_think")))]
     spawner.call("tick", &[delta.to_variant()]);
-    if let Some(mut squads) = obj(&hunters, "squads") {
-        squads.call("prune", &[]);
+    if let Some(squads) = obj(&hunters, "squads") {
+        #[cfg(feature = "npc_ai_world")]
+        crate::gs_npc_ai::squad::prune_squads(&squads);
+        #[cfg(not(feature = "npc_ai_world"))]
+        squads.clone().call("prune", &[]);
     }
     let Some(mut director) = obj(&hunters, "director") else {
         return;

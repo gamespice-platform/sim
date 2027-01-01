@@ -565,7 +565,7 @@ fn step(game: &mut Obj, delta: f64) {
     }
     let tick = whole(game, "_tick");
     if let Some(mut combat) = obj(game, "combat") {
-        combat.call("tick", &[tick.to_variant(), delta.to_variant()]);
+        crate::gs_combat::healths::tick_manager(&mut combat, tick, delta);
     }
     if let Some(mut spectate) = obj(game, "spectate") {
         crate::spectate_camera::host::controls::step_host(&mut spectate, tick);

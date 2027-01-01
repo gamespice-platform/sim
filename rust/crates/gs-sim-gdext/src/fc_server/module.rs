@@ -74,7 +74,19 @@ fn follow_npcs(module: &mut Gd<Object>, delta: f64) -> Option<()> {
     if held.as_ref() != Some(&spawner) {
         module.call("_attach_npc_lod", &[spawner.to_variant()]);
     }
-    object(module, "_npc_lod")?.call("follow", &[delta.to_variant()]);
+    static LOD: crate::stock::Stock = crate::stock::Stock::new("gs_game_npc_lod.gd", &["follow"]);
+    let mut lod = object(module, "_npc_lod")?;
+    match lod
+        .get("_dials")
+        .try_to::<Gd<crate::npc_lod_dials::GSSimNpcLodDials>>()
+    {
+        Ok(dials) if LOD.extends(&lod) && LOD.own(&lod) == 0 => {
+            crate::npc_lod_dials::GSSimNpcLodDials::follow(dials, lod, delta);
+        }
+        _ => {
+            lod.call("follow", &[delta.to_variant()]);
+        }
+    }
     Some(())
 }
 

@@ -46,6 +46,20 @@ static RIGS: Stock = Stock::new("zee_weapon_rig.gd", &["ads_move_scale"]);
 /// The slowest an aimed gun may make its holder walk.
 const SLOWEST: f64 = 0.05;
 
+#[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]
+use crate::roster_lanes::stock_rows::ready as rows_ready;
+#[cfg(not(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view")))]
+fn rows_ready(rows: &Gd<Object>) -> bool {
+    rows.clone().call("ready", &[]).booleanize()
+}
+
+fn rows_tick(rows: &mut Gd<Object>, tick: i64, delta: f64) {
+    #[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]
+    crate::roster_lanes::stock_rows::tick(rows, tick, delta);
+    #[cfg(not(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view")))]
+    rows.call("tick", &[tick.to_variant(), delta.to_variant()]);
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylotPlayers {
@@ -128,7 +142,7 @@ impl GSSimPlaylotPlayers {
                 to.set("view", &view);
                 to.set("bodies", &players);
             }
-            if theirs || !to.call("ready", &[]).booleanize() {
+            if theirs || !rows_ready(to) {
                 rows = None;
             }
         }
@@ -153,7 +167,7 @@ impl GSSimPlaylotPlayers {
                 rows.set("views", &self.sent_rows(behaviours, ids).to_variant());
             }
         }
-        rows.call("tick", &[tick.to_variant(), delta.to_variant()]);
+        rows_tick(&mut rows, tick, delta);
     }
 
     /// Where each of `ids` said it saw the others, four ints a row: lag, tick, back, span. -1 lag is nothing sent.

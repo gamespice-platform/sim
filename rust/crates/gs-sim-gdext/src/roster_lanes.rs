@@ -517,6 +517,165 @@ fn resolve([lag_q, command_tick, back, span]: [i64; VIEW], tick: i64) -> (f64, i
     (render, older, span)
 }
 
+/// `gs_fps_roster_rows.gd` as its game holds it: the stock `ready` and `tick`, with no script run for either.
+pub(crate) mod stock_rows {
+    use super::GSSimRosterLanes;
+    use crate::game_frame::{num, obj};
+    use crate::hull_view::GSSimHullView;
+    use crate::player_controller::{batch_loop, batch_rows};
+    use crate::server_tick::GSSimServerTick;
+    use crate::stock::Stock;
+    use godot::classes::RefCounted;
+    use godot::prelude::*;
+
+    type Obj = Gd<Object>;
+
+    static ROWS: Stock = Stock::new("gs_fps_roster_rows.gd", &["ready", "tick"]);
+
+    fn flag(of: &Obj, name: &str) -> bool {
+        of.get(name).booleanize()
+    }
+
+    fn whole(of: &Obj, name: &str) -> i64 {
+        of.get(name).try_to().unwrap_or_default()
+    }
+
+    /// The hull view the rows ask, while its rules are on.
+    fn lagged(rows: &Obj) -> Option<Obj> {
+        let rules = obj(rows, "rules")?;
+        obj(rows, "view").filter(|_| flag(&rules, "solid") && flag(&rules, "unlag"))
+    }
+
+    fn native_view(view: &Obj) -> Option<Gd<GSSimHullView>> {
+        if !flag(view, "is_server") {
+            return None;
+        }
+        // A snap rule that changed drops the grid, once.
+        if let Ok(grid) = view.get("_grid_snap_fn").try_to::<Callable>()
+            && grid.is_valid()
+            && grid.to_variant() != view.get("snap_fn")
+        {
+            view.clone().call("_check_grid", &[]);
+        }
+        if let Ok(native) = view.get("_native").try_to::<Gd<GSSimHullView>>() {
+            return Some(native);
+        }
+        // Made by the script at its first view.
+        view.clone().call("native_view", &[]).try_to().ok()
+    }
+
+    /// Whether [`tick`] may run now.
+    pub(crate) fn ready(rows: &Obj) -> bool {
+        if !ROWS.extends(rows) || ROWS.own(rows) != 0 {
+            return rows.clone().call("ready", &[]).booleanize();
+        }
+        let Some(walk) = obj(rows, "_walk") else {
+            return false;
+        };
+        if !flag(rows, "native")
+            || rows.get("_probe").is_nil()
+            || rows.get("_loop").is_nil()
+            || !flag(&walk, "enabled")
+            || !flag(&walk, "_available")
+            || flag(&walk, "_busy")
+            || lagged(rows).is_some_and(|view| native_view(&view).is_none())
+        {
+            return false;
+        }
+        let (Some(mut motors), Some(mut events)) = (obj(&walk, "_motors"), obj(&walk, "_events"))
+        else {
+            return false;
+        };
+        let slots = batch_loop::slots(&mut events);
+        slots
+            && batch_rows::start(&mut motors, 1.0, slots)
+            && whole(&motors, "_loop_flags") & 6 == 6
+    }
+
+    /// Ticks every row; the rows due their after-move.
+    pub(crate) fn tick(rows: &mut Obj, tick: i64, delta: f64) -> PackedInt64Array {
+        if ROWS.extends(rows)
+            && ROWS.own(rows) & 2 == 0
+            && let Some(due) = run(rows, tick, delta)
+        {
+            return due;
+        }
+        rows.call("tick", &[tick.to_variant(), delta.to_variant()])
+            .try_to()
+            .unwrap_or_default()
+    }
+
+    fn run(rows: &mut Obj, tick: i64, delta: f64) -> Option<PackedInt64Array> {
+        let mut walk = obj(rows, "_walk")?;
+        let mut motors = obj(&walk, "_motors")?;
+        let mut events = obj(&walk, "_events")?;
+        let mut lanes = rows.get("_loop").try_to::<Gd<GSSimRosterLanes>>().ok()?;
+        let server = events
+            .get("_native")
+            .try_to::<Gd<GSSimServerTick>>()
+            .ok()?;
+        match lagged(rows) {
+            Some(view) => lanes.bind_mut().set_view(
+                native_view(&view)?,
+                rows.get("bodies").try_to().ok()?,
+                view.get("snap_fn").to(),
+                num(&view, "teleport_cut"),
+                num(&view, "reach"),
+            ),
+            None => lanes.bind_mut().clear_view(),
+        }
+        let slots = batch_loop::slots(&mut events);
+        batch_rows::start(&mut motors, delta, slots);
+        let flags = whole(&motors, "_loop_flags");
+        walk.set("_busy", &true.to_variant());
+        let told = GSSimRosterLanes::run(
+            lanes,
+            walk.clone(),
+            motors,
+            events,
+            server,
+            tick,
+            delta,
+            flags,
+            rows.get("on").to(),
+            rows.get("scales").to(),
+            rows.get("views").to(),
+            rows.get("after_rows").to(),
+            rows.get("grounds").to(),
+        );
+        walk.set("_busy", &false.to_variant());
+        let counts = told.as_slice();
+        for (name, index) in [("native_rows", 1), ("script_rows", 11)] {
+            let raised = (whole(rows, name) + counts[index]).to_variant();
+            rows.set(name, &raised);
+        }
+        if let Some(view) = obj(rows, "view") {
+            count(view, counts);
+        }
+        Some(PackedInt64Array::from(&counts[12..]))
+    }
+
+    /// `GSPlayerHullView.count_native`.
+    fn count(mut view: Obj, counts: &[i64]) {
+        let moved = (whole(&view, "moved_total") + counts[6]).to_variant();
+        view.set("moved_total", &moved);
+        let mut totals = view.get("counts").to::<VarDictionary>();
+        for (name, index) in [("ring", 7), ("teleport", 9), ("none", 10)] {
+            let last = totals
+                .get(name)
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
+                .unwrap_or_default();
+            totals.set(name, last + counts[index]);
+        }
+        if counts[8] > 0
+            && let Ok(native) = view.get("_native").try_to::<Gd<GSSimHullView>>()
+            && let Ok(owner) = view.try_cast::<RefCounted>()
+        {
+            GSSimHullView::count_miss(native, owner, counts[8]);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::resolve;

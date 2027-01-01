@@ -108,6 +108,20 @@ impl GSSimHealths {
     }
 }
 
+/// `GSCombatManager.tick`, unless its class has another.
+pub(crate) fn tick_manager(combat: &mut Gd<Object>, tick: i64, delta: f64) {
+    static COMBAT: crate::stock::Stock =
+        crate::stock::Stock::new("gs_combat_manager.gd", &["tick"]);
+    if COMBAT.extends(combat)
+        && COMBAT.own(combat) == 0
+        && let Ok(healths) = combat.get("_healths").try_to()
+    {
+        tick_all(healths, tick, delta);
+    } else {
+        combat.call("tick", &[tick.to_variant(), delta.to_variant()]);
+    }
+}
+
 /// The healths of `healths` that are still there. Collected first: a `healed` listener may take one out.
 pub(crate) fn tick_all(healths: AnyDictionary, tick: i64, delta: f64) {
     KEYS.with(|k| {
