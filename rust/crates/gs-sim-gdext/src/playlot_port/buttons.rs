@@ -110,8 +110,8 @@ fn work(client: &mut Obj, weapon: &mut Obj, button: &str) {
         return;
     };
     let result = weapon.call(button, vslice![at.space, at.eye, at.aim]);
-    if object(&result).is_some() {
-        client.call("_report", &[result]);
+    if let Some(result) = object(&result) {
+        super::client::report(client, &result);
     }
 }
 

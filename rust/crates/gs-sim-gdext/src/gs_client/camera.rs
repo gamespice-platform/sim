@@ -411,7 +411,18 @@ pub(super) fn look_at_me(frame: &GSSimClientFrame, host: Gd<Node>, world_mask: i
     };
     let mut third = flag(&host, "third_person");
     if let Some(mut rules) = held(&game, "view_rules") {
-        third = rules.call("resolve", &[third.to_variant()]).booleanize();
+        static VIEW: crate::stock::Stock =
+            crate::stock::Stock::new("gs_player_view_rules.gd", &["resolve"]);
+        third = if !VIEW.extends(&rules) || VIEW.own(&rules) != 0 {
+            rules.call("resolve", &[third.to_variant()]).booleanize()
+        } else {
+            // `FIRST_ONLY` and `THIRD_ONLY`; any other value leaves the player's choice.
+            match rules.get("force_view").try_to::<i64>().unwrap_or_default() {
+                1 => false,
+                2 => true,
+                _ => third,
+            }
+        };
         host.set("third_person", &third.to_variant());
     }
     let Some(controller) = held(&player, "controller") else {

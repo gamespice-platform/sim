@@ -197,6 +197,27 @@ fn polled(
     })
 }
 
+/// `_report`, asked only when `result` has something to show: a selection, or why it was refused.
+pub(super) fn report(client: &mut Obj, result: &Obj) {
+    static UI: Stock = Stock::new("playlot_client_ui.gd", &["_report"]);
+    if UI.extends(client) && UI.own(client) == 0 {
+        let told = if flag(result, "ok") {
+            result
+                .get("value")
+                .try_to::<godot::builtin::AnyDictionary>()
+                .is_ok_and(|value| value.contains_key("settings"))
+        } else {
+            !client.get("hud").is_nil()
+                && child(result, "error")
+                    .is_none_or(|error| !error.get("message").stringify().is_empty())
+        };
+        if !told {
+            return;
+        }
+    }
+    client.call("_report", &[result.to_variant()]);
+}
+
 fn repeat(mut client: Obj, delta: f64) {
     if !client.get("link").is_nil()
         || !client.get("bridge").is_nil()
@@ -222,7 +243,7 @@ fn repeat(mut client: Obj, delta: f64) {
     let Some(result) = object(&placed) else {
         return;
     };
-    client.call("_report", &[result.to_variant()]);
+    report(&mut client, &result);
     if let Some(mut toy) = child(&client, "toy_view") {
         toy.call("kick", &[]);
     }
