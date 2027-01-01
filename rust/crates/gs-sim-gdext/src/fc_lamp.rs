@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 crate::killview_roster::names! {
     _flashlight_held, _start_flashlight, allowed_maps, battery, battery_seconds, enabled, flashlight, flashlight_cfg,
-    flashlight_charge, flashlight_map, flashlight_ready, is_alive, recharge_seconds, restart_charge, rust_lamp,
+    flashlight_charge, flashlight_map, flashlight_ready, recharge_seconds, restart_charge, rust_lamp,
     rust_lamp_alive, rust_lamp_due, rust_lamp_press, rust_lamp_was,
 }
 
@@ -36,11 +36,7 @@ pub(crate) fn hands(player: &mut Gd<Object>, pressed: bool, delta: f64) {
     }
     let edge = pressed && !was;
     let batched = yes(player, &k.rust_lamp);
-    let alive = (edge || batched)
-        && player
-            .call(&k.is_alive, &[])
-            .try_to_relaxed::<bool>()
-            .unwrap_or(false);
+    let alive = (edge || batched) && crate::who_lives::lives(player);
     if batched {
         put(player, &k.rust_lamp_due, true);
         put(player, &k.rust_lamp_press, pressed);

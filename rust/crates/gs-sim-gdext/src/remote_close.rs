@@ -42,7 +42,7 @@ names! {
     mirror_fire_kind, mode_id, swim, view_model, _f, _fore_figure, _fore_node, _gate_native, _held_fitted,
     _held_native, _held_sprite, _held_told_id, _near_hide_due, _row_armed, _row_drop,
     _stride_frame, _tail_told, _tail_wanted, aim, beyond_figure, body_mesh, body_motion,
-    body_roll, body_yaw, camera, controller, equipped, figure, fire_seq, health, held, interpolate_body, is_alive,
+    body_roll, body_yaw, camera, controller, equipped, figure, fire_seq, health, held, interpolate_body,
     mesh, mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_aiming, mirror_switching, mirror_weapon,
     mirrored, pitch, sprinting, state, visible, wall_normal, weapons, windup,
 }
@@ -127,7 +127,7 @@ fn gate_in(body: &mut Gd<Object>, state: &Gd<Object>, delta: f64, k: &Names) -> 
             f[VELOCITY + 1] as f32,
             f[VELOCITY + 2] as f32,
         ],
-        alive: body.call(&k.is_alive, &[]).try_to_relaxed().unwrap_or(false),
+        alive: crate::who_lives::lives(body),
         delta,
     })
 }

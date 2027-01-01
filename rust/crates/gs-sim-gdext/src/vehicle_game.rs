@@ -360,10 +360,10 @@ impl GSSimVehicleCrowd {
         let mut ids = PackedInt64Array::new();
         let mut feet = PackedVector3Array::new();
         for player in players.iter_shared() {
-            let Ok(mut player) = player.try_to::<Gd<Object>>() else {
+            let Ok(player) = player.try_to::<Gd<Object>>() else {
                 continue;
             };
-            if !player.call("is_alive", &[]).booleanize() {
+            if !crate::who_lives::lives(&player) {
                 continue;
             }
             let id = player.get("player_id");
@@ -404,10 +404,10 @@ impl GSSimVehicleCrowd {
         let mut best = Variant::nil();
         let mut range = f64::INFINITY;
         for entry in players.iter_shared() {
-            let Ok(mut player) = entry.try_to::<Gd<Object>>() else {
+            let Ok(player) = entry.try_to::<Gd<Object>>() else {
                 continue;
             };
-            if player == me || !player.call("is_alive", &[]).booleanize() {
+            if player == me || !crate::who_lives::lives(&player) {
                 continue;
             }
             let at = player

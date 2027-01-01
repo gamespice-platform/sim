@@ -122,7 +122,6 @@ names!(Names {
     impacts,
     io,
     io_log,
-    is_alive,
     lethal,
     map,
     max_range,
@@ -196,7 +195,7 @@ impl GSSimArmedTurn {
                 let Some(mut player) = object(&player) else {
                     continue;
                 };
-                if !player.call(&k.is_alive, &[]).booleanize() {
+                if !crate::who_lives::lives(&player) {
                     continue;
                 }
                 let Some(command) = asked(k, &game, &mut player, asks) else {

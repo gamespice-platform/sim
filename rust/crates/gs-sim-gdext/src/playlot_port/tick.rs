@@ -309,8 +309,7 @@ impl GSSimPlaylotTick {
             let Some(prop) = object(&props.call("get_prop", std::slice::from_ref(&id))) else {
                 continue;
             };
-            let mut prop = prop;
-            if !prop.call("is_alive", &[]).booleanize() || !flag(&prop, "frozen") {
+            if !crate::gs_props::alive(&prop) || !flag(&prop, "frozen") {
                 continue;
             }
             let Some(Ok(mut node)) = child(&prop, "node").map(|n| n.try_cast::<Node3D>()) else {
@@ -639,13 +638,13 @@ impl GSSimPlaylotTick {
             } = &mut *state;
             let mut still = HashMap::new();
             for row in live.iter_shared() {
-                let Some(mut prop) = object(&row) else {
+                let Some(prop) = object(&row) else {
                     continue;
                 };
                 let Some(Ok(node)) = child(&prop, "node").map(|n| n.try_cast::<Node3D>()) else {
                     continue;
                 };
-                if !prop.call("is_alive", &[]).booleanize() {
+                if !crate::gs_props::alive(&prop) {
                     continue;
                 }
                 let id = prop.get("instance_id").try_to_relaxed::<i64>().unwrap_or(0);

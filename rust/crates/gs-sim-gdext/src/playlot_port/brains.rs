@@ -61,7 +61,6 @@ names!(Keys {
     instance,
     instance_id,
     interval,
-    is_alive,
     is_on_ground,
     lifetime,
     limit,
@@ -295,12 +294,12 @@ fn drive(entity: &mut Obj, own: u32, direction: Vector3, speed: f64, delta: f64,
 pub(super) fn stock_target(entity: &mut Obj) -> Option<Gd<Node3D>> {
     KEYS.with(|k| {
         let game = alive::<Object>(entity, &k.game)?;
-        let mut npc = held::<Object>(entity, &k.npc)?;
+        let npc = held::<Object>(entity, &k.npc)?;
         let mut senses = alive::<Object>(&game, &k.npc_senses)?;
         let mut id: StringName = read(entity, &k.target_known);
         let looked = read::<bool>(entity, &k.ticking)
             && read::<bool>(entity, &k.targeted)
-            && npc.call(&k.is_alive, &[]).booleanize()
+            && crate::gs_npc_ai::npc::is_alive(&npc)
             && read::<StringName>(&npc, &k.target_id) == id;
         if !looked {
             let candidates = game.get(&k.npc_candidates);

@@ -10,8 +10,8 @@ use gs_sim_present::tag_judge::Rules;
 names!(Keys {
     body_mesh,
     stand_height,
-    is_alive,
     player_id,
+    script,
     team
 });
 
@@ -70,16 +70,25 @@ impl GSSimFcTouch {
         out
     }
 
-    fn height(k: &Keys, node: &mut Gd<Node3D>) -> f64 {
-        if node.has_method(&k.stand_height) {
+    /// The body's `stand_height`, one number for every body of its class: asked of the first in a question.
+    fn height(k: &Keys, node: &mut Gd<Node3D>, known: &mut Option<(Variant, f64)>) -> f64 {
+        let class = node.get(&k.script);
+        if let Some((of, height)) = known
+            && *of == class
+        {
+            return *height;
+        }
+        let height = if node.has_method(&k.stand_height) {
             node.call(&k.stand_height, &[]).try_to().unwrap_or(STANDING)
         } else {
             STANDING
-        }
+        };
+        *known = Some((class, height));
+        height
     }
 
-    fn is_enemy(&self, k: &Keys, node: &mut Gd<Node3D>) -> bool {
-        if !node.call(&k.is_alive, &[]).booleanize() {
+    fn is_enemy(&self, k: &Keys, node: &Gd<Node3D>) -> bool {
+        if !crate::who_lives::lives(node) {
             return false;
         }
         let id: i64 = node.get(&k.player_id).try_to_relaxed().unwrap_or(0);
@@ -137,13 +146,14 @@ impl GSSimFcTouch {
             };
             let mut best: Option<(Gd<Node3D>, Vector3)> = None;
             let mut best_t = f64::INFINITY;
+            let mut known = None;
             for mut body in Self::shown(k, &me, &others) {
                 // Behind the eye or past the nearest: skipped before the height is asked for.
                 let t = f64::from(forward.dot(body.feet - eye));
                 if t < -1.0 || t >= best_t {
                     continue;
                 }
-                let height = Self::height(k, &mut body.node);
+                let height = Self::height(k, &mut body.node, &mut known);
                 if !rules.under_cursor(v(eye), v(forward), v(body.feet), height) {
                     continue;
                 }
@@ -151,10 +161,10 @@ impl GSSimFcTouch {
                 let chest = body.feet + Vector3::new(0.0, (height * CHEST) as f32, 0.0);
                 best = Some((body.node, chest));
             }
-            let Some((mut node, chest)) = best else {
+            let Some((node, chest)) = best else {
                 return NOTHING;
             };
-            if !self.is_enemy(k, &mut node) {
+            if !self.is_enemy(k, &node) {
                 FRIEND
             } else if self.blocked(&mut space, mask, eye, chest) {
                 NOTHING
@@ -182,11 +192,12 @@ impl GSSimFcTouch {
         KEYS.with(|k| {
             let cone = cone_deg.to_radians().cos();
             let mut out = PackedVector3Array::new();
+            let mut known = None;
             for mut body in Self::shown(k, &me, &others) {
-                if !self.is_enemy(k, &mut body.node) {
+                if !self.is_enemy(k, &body.node) {
                     continue;
                 }
-                let height = Self::height(k, &mut body.node);
+                let height = Self::height(k, &mut body.node, &mut known);
                 let chest = body.feet + Vector3::new(0.0, (height * CHEST) as f32, 0.0);
                 let to = chest - eye;
                 let dist = f64::from(to.length());

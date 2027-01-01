@@ -161,12 +161,11 @@ impl GSSimShotTally {
             lines.push(v3(direction));
         }
         let stops: Vec<[f32; 3]> = impacts.iter_shared().map(v3).collect();
-        let is_alive = StringName::from("is_alive");
         let judged = judge(v3(origin), &lines, &stops, radius, &chests, |id| {
             nodes
-                .iter_mut()
+                .iter()
                 .find(|n| n.0 == id)
-                .is_some_and(|n| n.1.call(&is_alive, &[]).booleanize())
+                .is_some_and(|n| crate::who_lives::lives(&n.1))
         });
         let (near, impact) = judged.map_or((None, f64::INFINITY), |(near, at)| (Some(near), at));
         self.tally.missed(attacker, tick, impact, near);
