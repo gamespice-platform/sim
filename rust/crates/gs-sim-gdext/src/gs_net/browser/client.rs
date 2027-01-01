@@ -188,12 +188,8 @@ fn finish(client: &mut Obj, res: Option<Obj>) -> Option<Obj> {
     if !flag(&res, "ok")
         && let Some(mut log) = obj(client, "_log_type")
     {
-        let name = match stock(client).map(|v| v.0) {
-            Some(Protocol::Dqp) => "dqp",
-            Some(Protocol::A2s) => "a2s",
-            Some(Protocol::Web) => "dqp-ws",
-            None => "query",
-        };
+        // Asked of the script: a client of your own names itself.
+        let name = client.call("query_name", &[]).stringify();
         let fields = vdict! {"protocol"=>name,"address"=>&address(client),"port"=>obj(client,"target").map_or(0,|t|target::port(&t)),"error"=>&res.get("error").stringify()};
         if matches!(
             super::code(&res).to_string().as_str(),
