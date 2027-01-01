@@ -69,29 +69,39 @@ pub struct GSSimAmbienceNode {
 }
 
 #[godot_api]
-impl GSSimAmbienceNode {}
+impl GSSimAmbienceNode {
+    /// One frame's work with the caller's own delta (a suite that steps the clock).
+    #[func(gd_self)]
+    fn step_frame(this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimAmbienceNode.step_frame");
+        ambience_frame(this.upcast(), delta);
+    }
+}
 #[godot_api]
 impl INode for GSSimAmbienceNode {
     fn process(&mut self, delta: f64) {
-        static MOOD: Stock = Stock::new("gs_ambience.gd", &["advance"]);
-        let mut node = self.to_gd().upcast::<Node>();
+        let node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
-        let mood = MOOD.extends(&node);
-        if mood && MOOD.own(&node) != 0 {
-            node.call("advance", vslice![delta]);
-            return;
-        }
-        if manager(&mut node).is_none() {
-            return;
-        }
-        let Ok(native) = node.get("_native").try_to::<Gd<GSSimAmbience>>() else {
-            return;
-        };
-        if mood {
-            native.bind().mood_step(node, delta);
-        } else {
-            native.bind().bed_step(node, delta);
-        }
+        ambience_frame(node, delta);
+    }
+}
+fn ambience_frame(mut node: Gd<Node>, delta: f64) {
+    static MOOD: Stock = Stock::new("gs_ambience.gd", &["advance"]);
+    let mood = MOOD.extends(&node);
+    if mood && MOOD.own(&node) != 0 {
+        node.call("advance", vslice![delta]);
+        return;
+    }
+    if manager(&mut node).is_none() {
+        return;
+    }
+    let Ok(native) = node.get("_native").try_to::<Gd<GSSimAmbience>>() else {
+        return;
+    };
+    if mood {
+        native.bind().mood_step(node, delta);
+    } else {
+        native.bind().bed_step(node, delta);
     }
 }
 
@@ -192,50 +202,59 @@ impl GSSimBodyAudioNode {
         let _free = self.base_mut();
         follow::update_surf(&mut owner, rules.map(Gd::upcast::<Object>));
     }
+    /// One physics tick's work with the caller's own delta (a suite that steps the clock).
+    #[func(gd_self)]
+    fn step_frame(this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimBodyAudioNode.step_frame");
+        body_frame(this.upcast(), delta);
+    }
 }
 #[godot_api]
 impl INode for GSSimBodyAudioNode {
     fn physics_process(&mut self, delta: f64) {
-        static STEPS: Stock = Stock::new(
-            "gs_audio_footsteps.gd",
-            &["_native_load", "_native_load_wet"],
-        );
-        static SLIDE: Stock = Stock::new("gs_audio_slide.gd", &["_native_load"]);
-        let mut node = self.to_gd().upcast::<Node>();
+        let node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
-        let mut bodies = node.get("_bodies").to::<VarDictionary>();
-        if bodies.is_empty() {
-            return;
-        }
-        manager(&mut node);
-        let Ok(mut native) = node.get("_native").try_to::<Gd<GSSimAudioSteps>>() else {
-            return;
-        };
-        let walking = STEPS.extends(&node);
-        if !node.get("_native_owns").booleanize() {
-            if walking {
-                if STEPS.own(&node) != 0 {
-                    node.call("_native_load", &[]);
-                    node.call("_native_load_wet", &[]);
-                } else {
-                    steps(&mut node, &mut native, &bodies);
-                }
-            } else if SLIDE.own(&node) != 0 {
-                node.call("_native_load", &[]);
-            } else {
-                slides(&mut node, &mut native, &mut bodies);
-            }
-            node.set("_native_owns", &true.to_variant());
-        }
+        body_frame(node, delta);
+    }
+}
+fn body_frame(mut node: Gd<Node>, delta: f64) {
+    static STEPS: Stock = Stock::new(
+        "gs_audio_footsteps.gd",
+        &["_native_load", "_native_load_wet"],
+    );
+    static SLIDE: Stock = Stock::new("gs_audio_slide.gd", &["_native_load"]);
+    let mut bodies = node.get("_bodies").to::<VarDictionary>();
+    if bodies.is_empty() {
+        return;
+    }
+    manager(&mut node);
+    let Ok(mut native) = node.get("_native").try_to::<Gd<GSSimAudioSteps>>() else {
+        return;
+    };
+    let walking = STEPS.extends(&node);
+    if !node.get("_native_owns").booleanize() {
         if walking {
-            charge("footsteps", || {
-                GSSimAudioSteps::steps_pass(native, node, delta)
-            });
+            if STEPS.own(&node) != 0 {
+                node.call("_native_load", &[]);
+                node.call("_native_load_wet", &[]);
+            } else {
+                steps(&mut node, &mut native, &bodies);
+            }
+        } else if SLIDE.own(&node) != 0 {
+            node.call("_native_load", &[]);
         } else {
-            charge("slide_sounds", || {
-                GSSimAudioSteps::slide_pass(native, node, delta)
-            });
+            slides(&mut node, &mut native, &mut bodies);
         }
+        node.set("_native_owns", &true.to_variant());
+    }
+    if walking {
+        charge("footsteps", || {
+            GSSimAudioSteps::steps_pass(native, node, delta)
+        });
+    } else {
+        charge("slide_sounds", || {
+            GSSimAudioSteps::slide_pass(native, node, delta)
+        });
     }
 }
 static AUDIO: Stock = Stock::new(

@@ -233,6 +233,15 @@ pub struct GSSimSaveAutosaveNode {
     base: Base<Node>,
 }
 #[godot_api]
+impl GSSimSaveAutosaveNode {
+    /// One frame's work with the caller's own delta (a suite that steps the clock).
+    #[func(gd_self)]
+    fn step_frame(this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimSaveAutosaveNode.step_frame");
+        autosave(&mut this.upcast::<Object>(), delta);
+    }
+}
+#[godot_api]
 impl INode for GSSimSaveAutosaveNode {
     fn process(&mut self, delta: f64) {
         let mut node = self.to_gd().upcast::<Object>();
