@@ -2,6 +2,7 @@
 //! `GSSimReplayNetTap`. Each reads its script tap's settings as they are now and writes into the recorder's log;
 //! the recorder's script hears only of a sealed chunk or a refused record.
 
+use super::glue::GSSimReplayGlue;
 use super::log::{GSSimReplayLog, holds_object};
 use crate::names::{held, names, read, write};
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, vdict};
@@ -15,7 +16,6 @@ names!(Keys {
     chunk_bytes,
     max_record_bytes,
     compression,
-    taken = "_taken",
     failed = "_failed",
     error,
     recorded = "_recorded",
@@ -73,11 +73,8 @@ impl Keys {
         if status == 0 {
             return Ok(());
         }
-        let result = to.call(
-            &self.taken,
-            &[status.to_variant(), tick.to_variant(), channel.to_variant()],
-        );
-        let Ok(result) = result.try_to::<Gd<Object>>() else {
+        let result = GSSimReplayGlue::taken(&mut to, status, tick, &channel);
+        let Some(result) = result.and_then(|r| r.try_to::<Gd<Object>>().ok()) else {
             return Err(None);
         };
         if read::<bool>(&result, &self.ok) {

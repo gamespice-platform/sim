@@ -175,15 +175,9 @@ impl Inner {
         let started = usec();
         match bridge {
             Some(bridge) => {
-                let replays = self
-                    .probe
-                    .recording
-                    .get()
-                    .then(|| bridge.clone().call(&k.probe_replays_before, &[]));
+                let before = self.probe.replays(&net, k);
                 draw_net(bridge, -1.0, Some(&self.probe), k);
-                if let Some(replays) = replays {
-                    tell(bridge, &k.probe_replays_after, &[replays]);
-                }
+                self.probe.count_replay(&self.parts.probe, &net, before, k);
             }
             None => crate::net_frame::interpolate_frame(&mut net.clone()),
         }

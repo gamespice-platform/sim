@@ -58,9 +58,11 @@ impl Seats {
                 wire.clone()
                     .call("pull", &[behaviour.to_variant(), timer_scale.clone()]);
             }
-            _ => {
+            _ if stock.own(&behaviour) != 0 => {
                 behaviour.call("pull", &[]);
             }
+            // No wire, so no library to pull with, and the stock class has no `pull` of its own.
+            _ => {}
         }
     }
 }

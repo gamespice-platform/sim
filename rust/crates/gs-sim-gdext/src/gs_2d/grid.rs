@@ -30,6 +30,27 @@ fn stocked(grid: &Gd<Object>) -> bool {
     HUNGRY.extends(grid) && HUNGRY.own(grid) == 0
 }
 
+/// What the stock world's own `_grid_worth` answers, from its field; None for any other `worth_of`.
+#[cfg(all(feature = "net_bits", feature = "hunger"))]
+fn field_worth(asks: &Callable, id: i64) -> Option<f64> {
+    static WORLD: Stock = Stock::new("hungry_world_adopt.gd", &["_grid_worth"]);
+    if asks.method_name()? != StringName::from("_grid_worth") {
+        return None;
+    }
+    let world = asks.object()?;
+    if !WORLD.extends(&world) || WORLD.own(&world) != 0 {
+        return None;
+    }
+    Some(
+        crate::game_frame::obj(&world, "field")
+            .map_or(0.0, |mut field| crate::gs_net::hungry::food_mass(&mut field, id)),
+    )
+}
+#[cfg(not(all(feature = "net_bits", feature = "hunger")))]
+fn field_worth(_asks: &Callable, _id: i64) -> Option<f64> {
+    None
+}
+
 /// The worth of an id just placed, once a bot has asked for the grid's foraging state.
 fn weigh(grid: &Gd<Object>, id: i64) {
     if !stocked(grid) {
@@ -43,10 +64,9 @@ fn weigh(grid: &Gd<Object>, id: i64) {
         && let Ok(asks) = grid.get("worth_of").try_to::<Callable>()
         && asks.is_valid()
     {
-        worth = asks
-            .call(vslice![id])
-            .try_to_relaxed()
-            .unwrap_or_default();
+        worth = field_worth(&asks, id).unwrap_or_else(|| {
+            asks.call(vslice![id]).try_to_relaxed().unwrap_or_default()
+        });
     }
     native.bind_mut().set_worth(id, worth);
 }

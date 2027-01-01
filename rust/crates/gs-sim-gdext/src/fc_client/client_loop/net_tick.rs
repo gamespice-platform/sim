@@ -212,17 +212,9 @@ impl Inner {
         }
         // The snapshots read since the last tick, reconciled once against the newest, before this tick predicts on top.
         let started = usec();
-        let predictor = alive::<Object>(&net, &k.predictor).filter(|_| self.probe.recording.get());
-        let replays = |p: &Script| ask::<i64>(p, &k.replays, &[]);
-        let before = predictor.as_ref().and_then(replays);
+        let before = self.probe.replays(&net, k);
         crate::net_frame::flush_reconcile(&mut net);
-        if let Some(predictor) = predictor
-            && before.is_some()
-            && replays(&predictor) != before
-        {
-            let ran = predictor.get(&k._last_replay_ticks);
-            tell(&self.parts.probe, &k.count, &["replay_n".to_variant(), ran]);
-        }
+        self.probe.count_replay(&self.parts.probe, &net, before, k);
         self.probe.add("reconcile", started);
         let started = usec();
         // Through gs-net's predictor: it remembers the tick, and so skips the replay of a snapshot that agrees.

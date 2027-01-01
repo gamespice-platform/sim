@@ -186,9 +186,6 @@ impl GSSimRoundClock {
         crate::calls::hit("GSSimRoundClock.prop_hunt_check");
         const PROPS: i64 = 1;
         const HUNTERS: i64 = 2;
-        if obj(&game, "_all").is_none() {
-            game.call("_tick_of_all", &[]);
-        }
         let (props, hunters) = match obj(&game, "_all") {
             Some(mut all) => (
                 up(&game, &mut all, "left", PROPS, "remote_props"),

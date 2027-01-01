@@ -174,6 +174,18 @@ impl GSSimReplayGlue {
         result
     }
 
+    /// What a tap's record came to: a sealed chunk is delivered, a refused record counted and explained.
+    pub(super) fn taken(
+        of: &mut Gd<Object>,
+        status: i64,
+        tick: i64,
+        channel: &StringName,
+    ) -> Option<Variant> {
+        let glue = of.get("_glue").try_to::<Gd<Self>>().ok()?;
+        let result = glue.bind().settle(of, status, tick, channel);
+        Some(result)
+    }
+
     fn settle(&self, of: &mut Gd<Object>, status: i64, tick: i64, channel: &StringName) -> Variant {
         let (quota, invalid) = ("quota", "invalid");
         match status {

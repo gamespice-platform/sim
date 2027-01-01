@@ -22,6 +22,15 @@ fn fold(f: &mut Frame) {
     label(&f.hud, "_blindfold_label", &text);
 }
 
+#[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
+fn weapon_name(game: &mut Obj) -> String {
+    crate::murder::attack::weapon_name(game).to_string()
+}
+#[cfg(not(all(feature = "brain", feature = "doors", feature = "crowd")))]
+fn weapon_name(game: &mut Obj) -> String {
+    game.call("weapon_name", &[]).to_string()
+}
+
 fn taunt(f: &mut Frame, player: Option<&Obj>) {
     if f.hooks & (if f.kind == Kind::Prop { 128 } else { 64 }) != 0 {
         f.hud.call("_draw_meter", &[f.side.to_variant()]);
@@ -295,7 +304,7 @@ fn murder(f: &mut Frame, player: Option<&Obj>) {
     let killer = role == "murderer";
     let gun = role == "gunner";
     let name = if killer {
-        f.game.call("weapon_name", &[]).to_string()
+        weapon_name(&mut f.game)
     } else {
         "Gun".to_owned()
     };

@@ -27,6 +27,9 @@ names!(RowKeys {
     tick,
 });
 
+/// What a course may do itself. The table declares neither.
+static STAGE: Stock = Stock::new("dr_course_table.gd", &["asks_moves", "after_players"]);
+
 thread_local! {
     static KEYS: RowKeys = RowKeys::default();
 }
@@ -65,12 +68,17 @@ impl GSSimDeathrunTick {
             rows.set(&k.bodies, &game.get(&k.players));
             rows.call(&k.ready, &[]).booleanize()
                 && !course_of(&game, k).is_some_and(|mut stage| {
-                    static STAGE: Stock = Stock::new("dr_course_table.gd", &["asks_moves"]);
-                    if STAGE.extends(&stage) && STAGE.own(&stage) == 0 {
-                        stage.get("_own_moves").booleanize() || stage.get("_own_pads").booleanize()
-                    } else {
+                    let own = STAGE.own(&stage);
+                    let table = STAGE.extends(&stage);
+                    let asks = if own & 1 != 0 {
                         stage.call(&k.asks_moves, &[]).booleanize()
-                    }
+                    } else {
+                        table
+                            && (stage.get("_own_moves").booleanize()
+                                || stage.get("_own_pads").booleanize())
+                    };
+                    // A course of another kind that takes no batch has its players one by one.
+                    asks || (!table && own & 2 == 0)
                 })
         })
     }
@@ -124,8 +132,10 @@ impl GSSimDeathrunTick {
             }
             rows.call(&k.tick, &[tick.to_variant(), delta.to_variant()]);
             if let Some(mut stage) = stage {
-                static COURSE: Stock = Stock::new("dr_course_table.gd", &["after_players"]);
-                if COURSE.extends(&stage) && COURSE.own(&stage) == 0 {
+                if STAGE.own(&stage) & 2 == 0 {
+                    if !STAGE.extends(&stage) {
+                        return;
+                    }
                     this.bind().after_all(
                         read_dict(&game, &k.players),
                         ids,

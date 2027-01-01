@@ -21,7 +21,8 @@ fn adjust(graph: &mut Obj, index: i64, old: f64, factor: f64) {
         if !seen.insert(astar.instance_id().to_i64()) || !astar.has_point(index) {
             continue;
         }
-        let weight = astar.get_point_weight_scale(index) / old as f32 * factor as f32;
+        // In f64 as the script did, so marking a point again leaves its weight exact.
+        let weight = (f64::from(astar.get_point_weight_scale(index)) / old * factor) as f32;
         astar.set_point_weight_scale(index, weight);
         if astar.has_meta("gs_search")
             && let Ok(mut sim) = astar.get_meta("gs_search").try_to::<Obj>()

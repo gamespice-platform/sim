@@ -41,7 +41,7 @@ names!(Names {
     _native, shed_now, shed_slow_frames, max_steps, _say_behind, tiers, load_scale,
     // The frame's parts.
     overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, arsenal, knives,
-    bind_view, blood, probe_replays_before, probe_replays_after, voice, link,
+    bind_view, blood, voice, link,
     look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
     listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, unsent, _replay,
     frame, replaying, cover_shell_hud, walkers_on_change, shared, sprites, visible, show_weapon,
@@ -79,7 +79,7 @@ names!(Names {
     // The networked client's tick, and the held sprite.
     _tick, projectiles, _live, air, bullet_mirrors, count, _world, combat, _behaviours,
     tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, _local_inputs,
-    predictor, replays, _last_replay_ticks, _own_command, fill,
+    predictor, _own_command, fill,
     _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, _own_id,
     buttons, manager, native, _walk, _seen_dead,
     identity, predicted, latency, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
@@ -158,6 +158,34 @@ impl Probe {
         }
     }
 
+    /// The reconciliations `net`'s predictor has run so far; None while nothing is recorded.
+    pub(super) fn replays(&self, net: &Script, k: &Names) -> Option<i64> {
+        if !self.recording.get() {
+            return None;
+        }
+        Some(predictor(net, k)?.bind().replays())
+    }
+
+    /// Counts the ticks the reconciliation since `before` replayed, for `cl_perf`.
+    pub(super) fn count_replay(
+        &self,
+        probe: &Script,
+        net: &Script,
+        before: Option<i64>,
+        k: &Names,
+    ) {
+        let Some((before, predictor)) = before.zip(predictor(net, k)) else {
+            return;
+        };
+        let (runs, ticks) = {
+            let native = predictor.bind();
+            (native.replays(), native.last_replay_ticks())
+        };
+        if runs != before {
+            crate::fc_tick::probe::Probe::new(probe.clone()).count("replay_n", ticks.to_variant());
+        }
+    }
+
     fn close(&self, probe: &Script) {
         let spent = self.spent.take();
         if spent.is_empty() {
@@ -168,6 +196,14 @@ impl Probe {
             probe.add_spent(&StringName::from(section), time);
         }
     }
+}
+
+/// The native half of `net`'s predictor.
+fn predictor(net: &Script, k: &Names) -> Option<Gd<crate::predict::GSSimPredictor>> {
+    alive::<Object>(net, &k.predictor)?
+        .get(&k._native)
+        .try_to()
+        .ok()
 }
 
 /// The scripts and constants the loop reads, handed over once by `fc_client.gd`.

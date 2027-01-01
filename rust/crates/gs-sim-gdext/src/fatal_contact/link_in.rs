@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use godot::classes::{GDScript, Node};
+use godot::classes::Node;
 use godot::prelude::*;
 
 use super::inbox::GSSimFcInbox;
@@ -60,10 +60,6 @@ names!(Names {
     clear,
     receive_snapshot,
     receive_event,
-    net_cost,
-    net_cls = "_net_cls",
-    enabled,
-    add,
 });
 
 /// Hands the held snapshots over at the end of the frame, straight to the link's own intake.
@@ -223,25 +219,14 @@ impl GSSimFcLinkIn {
         }
     }
 
-    /// `GSGameProfiler.net_cost`, asked only while a recording runs or before it looked its table up.
+    /// `GSGameProfiler.net_cost`.
     fn cost(&self, class: &str, bytes: usize) {
         let profiler = self.kit.borrow().as_ref().map(|kit| kit.profiler.clone());
         let Some(mut profiler) = profiler else {
             return;
         };
-        let args = [
-            StringName::from(class).to_variant(),
-            0_i64.to_variant(),
-            (bytes as i64).to_variant(),
-        ];
-        let table = profiler.get(&self.k.net_cls);
-        if table.is_nil() {
-            profiler.call(&self.k.net_cost, &args);
-        } else if let Ok(mut table) = table.try_to::<Gd<GDScript>>()
-            && table.get(&self.k.enabled).booleanize()
-        {
-            table.call(&self.k.add, &args);
-        }
+        let class = StringName::from(class);
+        crate::port_gs_profiler::tally::cost(&mut profiler, &class, false, bytes as i64);
     }
 }
 

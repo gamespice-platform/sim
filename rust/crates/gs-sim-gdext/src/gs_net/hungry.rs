@@ -42,6 +42,7 @@ mod snapshots;
 mod spectate;
 mod wires;
 mod world;
+pub(crate) use field::food_mass;
 pub(crate) use snapshots::{listens, match_tick, pull_piece, update};
 
 pub(crate) static BRIDGE: Stock = Stock::new(

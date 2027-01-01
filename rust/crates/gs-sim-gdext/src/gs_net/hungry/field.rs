@@ -96,7 +96,7 @@ fn radius(field: &Obj, id: i64) -> f64 {
         _ => 0.,
     }
 }
-pub(super) fn food_mass(field: &mut Obj, id: i64) -> f64 {
+pub(crate) fn food_mass(field: &mut Obj, id: i64) -> f64 {
     if FIELD.own(field) & 16 != 0 {
         return field.call("mass_of", vslice![id]).to();
     }

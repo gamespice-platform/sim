@@ -41,7 +41,9 @@ names!(Names {
     shot_ease_max,
     shot_ring_why,
     ring_feet,
+    unlag_position_at,
     unlag_crouch_at,
+    count_shot_rewind,
     body_scale,
     health,
     alive,
@@ -77,6 +79,16 @@ struct Stood {
     /// Why the bridge left it to the ring, under `sv_shot_debug`.
     why: GString,
 }
+
+static FEET: crate::stock::Stock = crate::stock::Stock::new(
+    "fc_game.gd",
+    &[
+        "ring_feet",
+        "unlag_position_at",
+        "count_shot_rewind",
+        "unlag_crouch_at",
+    ],
+);
 
 /// Who says where the targets stood.
 enum Says {
@@ -402,7 +414,7 @@ impl GSSimFcRewind {
         {
             return out;
         }
-        self.asked_of(game, shooter, view_tick, shot, noted)
+        self.asked_of(game, ring, shooter, view_tick, shot, noted)
     }
 
     /// The stock rule in one walk; None when a target's position is sent some way only its script knows.
@@ -498,6 +510,7 @@ impl GSSimFcRewind {
     fn asked_of(
         &self,
         game: &mut Obj,
+        ring: Option<&Gd<GSSimUnlagRing>>,
         shooter: i64,
         view_tick: f64,
         shot: bool,
@@ -550,7 +563,7 @@ impl GSSimFcRewind {
                 if let Some(bridge) = feet_fn.as_ref().filter(|_| noted).and_then(|f| f.object()) {
                     why = bridge.get(&k.shot_ring_why).stringify();
                 }
-                then = game.call(&k.ring_feet, &[args[0].clone(), args[2].clone()]);
+                then = self.ring_feet(game, ring, id, view_tick);
             } else if let Some(f) = &crouch_fn {
                 #[cfg(feature = "net_core")]
                 let value = super::event_wire::aim::target(f, id, shooter, view_tick, true)
@@ -566,8 +579,7 @@ impl GSSimFcRewind {
                 continue;
             };
             if crouch < 0.0 {
-                let asked = game.call(&k.unlag_crouch_at, &[args[0].clone(), args[2].clone()]);
-                crouch = asked.try_to_relaxed().unwrap_or(-1.0);
+                crouch = self.ring_crouch(game, ring, id, view_tick);
             }
             out.push(Stood {
                 id,
@@ -577,6 +589,60 @@ impl GSSimFcRewind {
             });
         }
         out
+    }
+
+    /// `FcGameState.ring_feet`: player `id`'s feet in `ring`, and how they were found counted.
+    fn ring_feet(
+        &self,
+        game: &mut Obj,
+        ring: Option<&Gd<GSSimUnlagRing>>,
+        id: i64,
+        tick: f64,
+    ) -> Variant {
+        let k = &self.k;
+        let own = FEET.own(game);
+        if own & 1 != 0 {
+            return game.call(&k.ring_feet, vslice![id, tick]);
+        }
+        let then = if own & 2 != 0 {
+            game.call(&k.unlag_position_at, vslice![id, tick])
+        } else {
+            ring.and_then(|ring| ring.bind().rings.position_at(id, tick))
+                .map_or_else(Variant::nil, |p| {
+                    Vector3::new(p[0], p[1], p[2]).to_variant()
+                })
+        };
+        let how = if then.is_nil() {
+            self.keys[gs_sim_unlag::How::Unrecorded as usize].clone()
+        } else if read(game, &k._unlag_shot) {
+            StringName::from("ring")
+        } else {
+            self.bullet.clone()
+        };
+        if own & 4 != 0 {
+            game.call(&k.count_shot_rewind, vslice![how]);
+        } else {
+            let mut told: Dictionary<StringName, i64> = read(game, &k.shot_rewind_counts);
+            let was = told.get(&how).unwrap_or(0);
+            told.set(&how, was + 1);
+            write(game, &k._last_rewind_key, how);
+        }
+        then
+    }
+
+    /// `FcGameUnlag.unlag_crouch_at`, over `ring`.
+    fn ring_crouch(
+        &self,
+        game: &mut Obj,
+        ring: Option<&Gd<GSSimUnlagRing>>,
+        id: i64,
+        tick: f64,
+    ) -> f64 {
+        if FEET.own(game) & 8 != 0 {
+            let asked = game.call(&self.k.unlag_crouch_at, vslice![id, tick]);
+            return asked.try_to_relaxed().unwrap_or(-1.0);
+        }
+        ring.map_or(-1.0, |ring| ring.bind().rings.crouch_at(id, tick))
     }
 
     /// `sv_shot_debug`: keeps the rewound target whose torso the traced ray passes nearest.

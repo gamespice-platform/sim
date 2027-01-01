@@ -203,33 +203,16 @@ fn live(link: &mut Obj, looped: bool) -> bool {
 }
 
 fn cost(link: &Obj, kind: StringName, direction: i64, payload: &PackedByteArray) {
-    let args = [
-        kind.to_variant(),
-        direction.to_variant(),
-        (payload.len() as i64).to_variant(),
-    ];
     if LINK.own(link) & 64 != 0 {
-        link.clone().call(
-            "_cost",
-            &[
-                args[0].clone(),
-                args[1].clone(),
-                payload.to_variant(),
-            ],
-        );
+        link.clone()
+            .call("_cost", vslice![kind, direction, payload]);
         return;
     }
     let Some(mut profiler) = obj(link, "_transport_profiler") else {
         return;
     };
-    let table = profiler.get("_net_cls");
-    if table.is_nil() {
-        profiler.call("net_cost", &args);
-    } else if let Ok(mut table) = table.try_to::<Obj>()
-        && flag(&table, "enabled")
-    {
-        table.call("add", &args);
-    }
+    let bytes = payload.len() as i64;
+    crate::port_gs_profiler::tally::cost(&mut profiler, &kind, direction == 1, bytes);
 }
 
 pub(crate) fn send(link: &mut Obj, route: Route, peer: i64, payload: PackedByteArray) {

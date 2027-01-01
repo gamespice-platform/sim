@@ -18,7 +18,7 @@ static PLAYER: Stock = Stock::new(
         "_after_tick",
     ],
 );
-static STAGE: Stock = Stock::new("dr_course_table.gd", &["after_player", "after_players"]);
+static STAGE: Stock = Stock::new("dr_course_table.gd", &["after_player"]);
 static GAME: Stock = Stock::new("dr_game_state.gd", &["step_against_view"]);
 static CLIENT: Stock = Stock::new("dr_client.gd", &["_stamp"]);
 

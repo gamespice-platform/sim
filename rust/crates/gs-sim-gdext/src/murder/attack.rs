@@ -150,6 +150,15 @@ fn melee_cooldown(game: &mut Obj) -> f64 {
     stock_measure(game, "melee_cooldown", "cooldown")
 }
 
+/// The murderer's weapon by name; a game that overrides `weapon_name` has its own called.
+pub(crate) fn weapon_name(game: &mut Obj) -> GString {
+    if owns(game, NAME) {
+        game.call("weapon_name", &[]).stringify()
+    } else {
+        weapon(game, "name").stringify()
+    }
+}
+
 /// Draws or holsters `id`'s weapon. Refused in the grace, and for anybody but a murderer.
 fn stock_draw(game: &mut Obj, id: &Variant, drawn: bool) -> bool {
     let Some(mut player) = person(game, id) else {
@@ -159,14 +168,9 @@ fn stock_draw(game: &mut Obj, id: &Variant, drawn: bool) -> bool {
         return false;
     }
     if drawn && whole(game, "phase") != PLAY {
-        let name = if owns(game, NAME) {
-            game.call("weapon_name", &[])
-        } else {
-            weapon(game, "name")
-        };
         let line = format!(
             "You cannot draw your {} yet.",
-            name.stringify().to_string().to_lowercase()
+            weapon_name(game).to_string().to_lowercase()
         );
         game.emit_signal("refused", &[id.clone(), line.to_variant()]);
         return false;
