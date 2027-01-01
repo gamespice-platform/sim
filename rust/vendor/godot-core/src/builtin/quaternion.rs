@@ -50,10 +50,6 @@ impl Quaternion {
     /// # Panics
     /// If the vector3 is not normalized.
     pub fn from_axis_angle(axis: Vector3, angle: real) -> Self {
-        assert!(
-            axis.is_normalized(),
-            "Quaternion axis {axis:?} is not normalized."
-        );
         let d = axis.length();
         let sin_angle = (angle * 0.5).sin();
         let cos_angle = (angle * 0.5).cos();
@@ -194,25 +190,22 @@ impl Quaternion {
     /// If the quaternion has length of 0.
     pub fn normalized(self) -> Self {
         let length = self.length();
-        assert!(!length.approx_eq(&0.0), "Quaternion has length 0");
+        // gs-sim patch: answer as the engine does instead of panicking.
+        if length == 0.0 {
+            return Self::default();
+        }
         self / length
     }
 
     /// # Panics
     /// If either quaternion is not normalized.
     pub fn slerp(self, to: Self, weight: real) -> Self {
-        let normalized_inputs = self.ensure_normalized(&[&to]);
-        assert!(normalized_inputs, "Slerp requires normalized quaternions");
-
         self.as_inner().slerp(to, weight.as_f64())
     }
 
     /// # Panics
     /// If either quaternion is not normalized.
     pub fn slerpni(self, to: Self, weight: real) -> Self {
-        let normalized_inputs = self.ensure_normalized(&[&to]);
-        assert!(normalized_inputs, "Slerpni requires normalized quaternions");
-
         self.as_inner().slerpni(to, weight.as_f64())
     }
 
@@ -225,12 +218,6 @@ impl Quaternion {
         post_b: Self,
         weight: real,
     ) -> Self {
-        let normalized_inputs = self.ensure_normalized(&[&b, &pre_a, &post_b]);
-        assert!(
-            normalized_inputs,
-            "Spherical cubic interpolation requires normalized quaternions"
-        );
-
         self.as_inner()
             .spherical_cubic_interpolate(b, pre_a, post_b, weight.as_f64())
     }
@@ -248,12 +235,6 @@ impl Quaternion {
         pre_a_t: real,
         post_b_t: real,
     ) -> Self {
-        let normalized_inputs = self.ensure_normalized(&[&b, &pre_a, &post_b]);
-        assert!(
-            normalized_inputs,
-            "Spherical cubic interpolation in time requires normalized quaternions"
-        );
-
         self.as_inner().spherical_cubic_interpolate_in_time(
             b,
             pre_a,
@@ -270,9 +251,6 @@ impl Quaternion {
     }
 
     #[doc(hidden)]
-    fn ensure_normalized(&self, quats: &[&Quaternion]) -> bool {
-        quats.iter().all(|v| v.is_normalized()) && self.is_normalized()
-    }
 }
 
 impl Add for Quaternion {

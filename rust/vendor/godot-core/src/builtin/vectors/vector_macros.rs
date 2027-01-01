@@ -723,7 +723,8 @@ macro_rules! impl_float_vector_fns {
             /// If `self` and `to` are equal.
             #[inline]
             pub fn direction_to(self, to: Self) -> Self {
-                self.try_direction_to(to).expect("direction_to() called on equal vectors")
+                // gs-sim patch: answer as the engine does instead of panicking.
+                self.try_direction_to(to).unwrap_or_default()
             }
 
             /// Returns the squared distance between this vector and `to`.
@@ -800,7 +801,8 @@ macro_rules! impl_float_vector_fns {
             /// If called on a zero vector.
             #[inline]
             pub fn normalized(self) -> Self {
-                self.try_normalized().expect("normalized() called on zero vector")
+                // gs-sim patch: answer as the engine does instead of panicking.
+                self.try_normalized().unwrap_or_default()
             }
 
             /// Returns the vector scaled to unit length or [`Self::ZERO`], if called on a zero vector.
@@ -1104,7 +1106,6 @@ macro_rules! impl_vector2_vector3_fns {
             /// If `n` is not normalized.
             #[inline]
             pub fn bounce(self, n: Self) -> Self {
-                assert!(n.is_normalized(), "n is not normalized!");
                 -self.reflect(n)
             }
 
@@ -1135,7 +1136,6 @@ macro_rules! impl_vector2_vector3_fns {
             /// If `n` is not normalized.
             #[inline]
             pub fn reflect(self, n: Self) -> Self {
-                assert!(n.is_normalized(), "n is not normalized!");
                 2.0 * n * self.dot(n) - self
             }
 
@@ -1145,7 +1145,6 @@ macro_rules! impl_vector2_vector3_fns {
             /// If `n` is not normalized.
             #[inline]
             pub fn slide(self, n: Self) -> Self {
-                assert!(n.is_normalized(), "n is not normalized!");
                 self - n * self.dot(n)
             }
         }

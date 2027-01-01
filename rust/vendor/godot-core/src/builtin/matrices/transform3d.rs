@@ -139,6 +139,10 @@ impl Transform3D {
     /// transformation is composed of rotation, scaling and translation.
     #[must_use]
     pub fn affine_inverse(&self) -> Self {
+        // gs-sim patch: a zero determinant keeps the basis, as the engine does, instead of making NaNs.
+        if self.basis.determinant() == 0.0 {
+            return Self::new(self.basis, self.basis * -self.origin);
+        }
         self.glam(|aff| aff.inverse())
     }
 

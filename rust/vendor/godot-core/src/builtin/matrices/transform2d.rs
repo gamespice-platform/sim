@@ -11,7 +11,7 @@ use std::ops::{Mul, MulAssign};
 use godot_ffi as sys;
 use sys::{ExtVariantType, GodotFfi, ffi_methods};
 
-use crate::builtin::math::{ApproxEq, FloatExt, GlamConv, GlamType, XformInv, assert_ne_approx};
+use crate::builtin::math::{ApproxEq, FloatExt, GlamConv, GlamType, XformInv};
 use crate::builtin::real_consts::PI;
 use crate::builtin::{RAffine2, RMat2, Rect2, Vector2, real};
 
@@ -537,7 +537,10 @@ impl Basis2D {
     /// Returns the orthonormalized version of the basis.
     #[must_use]
     pub(crate) fn orthonormalized(self) -> Self {
-        assert_ne_approx!(self.determinant(), 0.0, "Determinant should not be zero.");
+        // gs-sim patch: answer as the engine does instead of panicking.
+        if self.determinant() == 0.0 {
+            return *self;
+        }
 
         // Gram-Schmidt Process
         let mut x = self.cols[0];

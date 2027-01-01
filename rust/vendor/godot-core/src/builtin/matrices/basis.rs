@@ -363,6 +363,10 @@ impl Basis {
     /// _Godot equivalent: `Basis.inverse()`_
     #[must_use]
     pub fn inverse(&self) -> Basis {
+        // gs-sim patch: answer as the engine does instead of panicking.
+        if self.determinant() == 0.0 {
+            return *self;
+        }
         self.glam(|mat| mat.inverse())
     }
 
@@ -385,10 +389,6 @@ impl Basis {
     /// _Godot equivalent: `Basis.orthonormalized()`_
     #[must_use]
     pub fn orthonormalized(&self) -> Self {
-        assert!(
-            !self.determinant().is_zero_approx(),
-            "Determinant should not be zero."
-        );
 
         // Gram-Schmidt Process
         let mut x = self.col_a();

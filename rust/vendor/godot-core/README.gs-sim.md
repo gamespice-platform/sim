@@ -2,7 +2,7 @@
 
 Upstream: https://github.com/godot-rust/gdext (crate `godot-core` 0.5.5, MPL-2.0; the license headers stay on every file).
 
-Seven changes. The first two are in `src/obj/raw_gd.rs` (helpers in `src/classes/class_runtime.rs` and `src/lib.rs`, each marked `gs-sim patch`), the third in `src/meta/class_id.rs`, the fourth in `src/builtin/collections/`, the fifth in `src/builtin/variant/mod.rs`:
+Eight changes. The eighth (`src/builtin/`: vectors, basis, transform2d, quaternion) makes the math methods answer as the engine does on a zero vector, a zero determinant or an unnormalised input, where upstream panics. The first two are in `src/obj/raw_gd.rs` (helpers in `src/classes/class_runtime.rs` and `src/lib.rs`, each marked `gs-sim patch`), the third in `src/meta/class_id.rs`, the fourth in `src/builtin/collections/`, the fifth in `src/builtin/variant/mod.rs`:
 
 - `RawGd::check_rtti`, which runs on every engine call, cast, clone and conversion of a `Gd`, built the text of its panic message first: `ClassId::to_cow_str` under the global class-name lock. It now asks whether the object is alive and builds the text only when it is not. The check and the panic are unchanged. (Builds with the strict safeguards, i.e. debug, keep upstream's path.)
 - `RawGd::is_dynamic_class_of::<Object>()` is true without asking the engine: every object is an `Object`. Upstream fetched the class name under the lock and called `Object::is_class` for every `Variant` read as `Gd<Object>`.
