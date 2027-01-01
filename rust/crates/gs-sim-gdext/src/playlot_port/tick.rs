@@ -12,6 +12,9 @@ use godot::prelude::*;
 use gs_sim_playlot::is_equal_approx;
 
 use super::{child, flag, number, object, rows, state_of, vector};
+use crate::stock::Stock;
+
+static ENTITY: Stock = Stock::new("playlot_entity.gd", &["senses_faction"]);
 
 /// `GSFpsState.Mode.GROUND`.
 const MODE_GROUND: i64 = 0;
@@ -516,7 +519,11 @@ impl GSSimPlaylotTick {
             };
             let at = vector(&entity, "global_position");
             // The entity's own answer: a subclass says which side it is on.
-            let faction = entity.call("senses_faction", &[]);
+            let faction = if ENTITY.extends(&entity) && ENTITY.own(&entity) == 0 {
+                entity.get("_senses_faction")
+            } else {
+                entity.call("senses_faction", &[])
+            };
             if let Some(made) = next(&mut pool, id, at, faction, 0.0) {
                 all.call("append", &[made]);
             }

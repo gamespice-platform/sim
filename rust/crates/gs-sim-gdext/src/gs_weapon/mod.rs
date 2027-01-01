@@ -3,7 +3,7 @@
 pub(crate) mod action;
 pub(crate) mod ads;
 mod appearance;
-mod arsenal;
+pub(crate) mod arsenal;
 #[cfg(feature = "world_hold")]
 pub(crate) mod aw_build;
 #[cfg(feature = "world_hold")]

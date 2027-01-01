@@ -179,6 +179,38 @@ fn flashlight(game: &mut Obj, ticks: &GSSimPlaylotTick, players: &AnyDictionary)
     }
 }
 
+/// `senses.update_targets`: the native pass over the stock senses, or a class with its own asked.
+fn look(senses: &mut Obj, rows: &Variant, candidates: Variant, now: f64, count: i64) {
+    static SENSES: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_senses.gd", &["update_targets"]);
+    #[cfg(feature = "senses")]
+    if SENSES.extends(senses)
+        && SENSES.own(senses) == 0
+        && let (Ok(native), Ok(packed), Ok(npcs), Ok(list)) = (
+            senses
+                .get("native")
+                .try_to::<Gd<crate::gs_npc::GSSimNpcSenses>>(),
+            senses.get("_packed").try_to::<Obj>(),
+            rows.try_to::<AnyArray>(),
+            candidates.try_to::<AnyArray>(),
+        )
+    {
+        native
+            .bind()
+            .update_targets(senses.clone(), npcs, packed, list, now, count);
+        return;
+    }
+    senses.call(
+        "update_targets",
+        &[
+            rows.clone(),
+            candidates,
+            now.to_variant(),
+            count.to_variant(),
+        ],
+    );
+}
+
 fn senses(
     game: &mut Obj,
     host: &Obj,
@@ -225,15 +257,7 @@ fn senses(
         if rows.booleanize() {
             let candidates = game.get("npc_candidates_all");
             let count = crate::net_glue::len(&candidates);
-            senses.call(
-                "update_targets",
-                &[
-                    rows.clone(),
-                    candidates,
-                    now.to_variant(),
-                    count.to_variant(),
-                ],
-            );
+            look(&mut senses, &rows, candidates, now, count as i64);
             rows.call("clear", &[]);
         }
     }

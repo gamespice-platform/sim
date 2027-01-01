@@ -595,22 +595,5 @@ pub(super) fn gun_command(
 }
 
 pub(super) fn simulate(rig: &mut Gd<Object>, command: Gd<Object>, tick: i64) -> Option<Gd<Object>> {
-    static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["simulate_tick"]);
-    if RIG.extends(rig)
-        && RIG.own(rig) == 0
-        && rig.get("_ready_for_use").booleanize()
-        && !rig.get("_turn").is_nil()
-        && let Some(arsenal) = super::child(rig, "arsenal")
-    {
-        return crate::gs_weapon::rig_turn::GSSimRigTurn {}.tick(
-            rig.clone(),
-            command,
-            tick,
-            None,
-            crate::gs_weapon::lanes::gate(&arsenal),
-            true,
-            false,
-        );
-    }
-    object(&rig.call("simulate_tick", vslice![command, tick]))
+    soldier::turn(rig, &command, tick)
 }

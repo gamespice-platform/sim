@@ -41,6 +41,10 @@ const TAKE_DAMAGE: u32 = 512;
 static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["current"]);
 static SLOT: Stock = Stock::new("gs_weapon_slot.gd", &["magazine_empty"]);
 static AMMO: Stock = Stock::new("gs_weapon_ammo.gd", &["count"]);
+static GAME: Stock = Stock::new("playlot_tick.gd", &["current_tick"]);
+static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["would_idle", "simulate_tick"]);
+const WOULD_IDLE: u32 = 1;
+const SIMULATE: u32 = 2;
 
 /// `GSWeaponDef.Fire`.
 const AUTO: i64 = 1;
@@ -59,6 +63,10 @@ names!(Keys {
     ammo_type,
     armed,
     arsenal = "_arsenal",
+    rig_arsenal = "arsenal",
+    rig_ready = "_ready_for_use",
+    previous_command = "_previous_command",
+    tick_now = "_tick",
     authority,
     brain,
     buttons,
@@ -176,13 +184,74 @@ pub(super) fn take_damage(mut entity: Gd<Object>, amount: f64, by: &StringName) 
     });
 }
 
-/// The game's `current_tick`, asked once a pass.
+/// The game's `current_tick`, read once a pass.
 fn now_tick(game: &mut Gd<Object>, tick: &Cell<Option<i64>>, k: &Keys) -> i64 {
     tick.get().unwrap_or_else(|| {
-        let at = game.call(&k.current_tick, &[]).try_to_relaxed().unwrap_or(0);
+        let at = if GAME.extends(game) && GAME.own(game) == 0 {
+            read(game, &k.tick_now)
+        } else {
+            game.call(&k.current_tick, &[]).try_to_relaxed().unwrap_or(0)
+        };
         tick.set(Some(at));
         at
     })
+}
+
+/// `rig.would_idle(command)`: the stock Zee rig's answer, or a rig of another class asked itself.
+fn would_idle(rig: &mut Gd<Object>, command: &Gd<Object>, k: &Keys) -> bool {
+    if !RIG.extends(rig) || RIG.own(rig) & WOULD_IDLE != 0 {
+        return rig
+            .call(&k.would_idle, &[command.to_variant()])
+            .booleanize();
+    }
+    if !read::<bool>(rig, &k.rig_ready) {
+        return false;
+    }
+    let Some(arsenal) = alive::<Object>(rig, &k.rig_arsenal) else {
+        return false;
+    };
+    let previous = rig.get(&k.previous_command);
+    let gate = crate::gs_weapon::lanes::gate(&arsenal);
+    crate::gs_weapon::idle_for::idles(&arsenal, command, &previous, gate)
+}
+
+/// `rig.simulate_tick(command, at, ctx)`, by the native turn for the stock Zee rig.
+fn simulate(
+    rig: &mut Gd<Object>,
+    command: &Gd<Object>,
+    at: i64,
+    ctx: Option<Gd<Object>>,
+    k: &Keys,
+) -> Option<Gd<Object>> {
+    if !RIG.extends(rig) || RIG.own(rig) & SIMULATE != 0 {
+        let out = match ctx {
+            Some(ctx) => rig.call(
+                &k.simulate_tick,
+                &[command.to_variant(), at.to_variant(), ctx.to_variant()],
+            ),
+            None => rig.call(&k.simulate_tick, &[command.to_variant(), at.to_variant()]),
+        };
+        return object(&out);
+    }
+    if !read::<bool>(rig, &k.rig_ready) {
+        return None;
+    }
+    let arsenal = alive::<Object>(rig, &k.rig_arsenal)?;
+    crate::gs_weapon::rig_turn::GSSimRigTurn {}.tick(
+        rig.clone(),
+        command.clone(),
+        at,
+        ctx,
+        crate::gs_weapon::lanes::gate(&arsenal),
+        true,
+        false,
+    )
+}
+
+/// [fn simulate] for a rig no shot context was made for.
+#[cfg_attr(not(feature = "weapon"), allow(dead_code))]
+pub(super) fn turn(rig: &mut Gd<Object>, command: &Gd<Object>, at: i64) -> Option<Gd<Object>> {
+    KEYS.with(|k| simulate(rig, command, at, None, k))
 }
 
 fn is_armed(entity: &mut Gd<Object>, own: u32, k: &Keys) -> bool {
@@ -393,12 +462,10 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
     // rays is worked out for a tick no shot can leave.
     if idle_path
         && entity.get(&k.idle_rig_ticks).booleanize()
-        && rig
-            .call(&k.would_idle, &[command.to_variant()])
-            .booleanize()
+        && would_idle(&mut rig, &command, k)
     {
         let at = now_tick(&mut game, tick, k);
-        rig.call(&k.simulate_tick, &[command.to_variant(), at.to_variant()]);
+        simulate(&mut rig, &command, at, None, k);
         let idle: i64 = read(entity, &k.idle_ticks);
         write(entity, &k.idle_ticks, idle + 1);
         top_up(entity, own, def.as_ref(), k);
@@ -435,11 +502,7 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
     write(&mut ctx, &k.entity, entity.instance_id().to_i64());
     write(&mut ctx, &k.authority, true);
 
-    let outcome = rig.call(
-        &k.simulate_tick,
-        &[command.to_variant(), at.to_variant(), ctx.to_variant()],
-    );
-    if let Some(outcome) = object(&outcome)
+    if let Some(outcome) = simulate(&mut rig, &command, at, Some(ctx), k)
         && read::<bool>(&outcome, &k.used)
     {
         shots::npc_fired(&game, entity, &outcome);

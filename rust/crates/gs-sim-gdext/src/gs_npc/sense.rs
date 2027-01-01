@@ -221,7 +221,7 @@ impl GSSimNpcSenses {
     /// `GSNpcSenses.update_targets`: one look for each of `npcs`, asked one by one of a class with an `update_target` of
     /// its own.
     #[func]
-    fn update_targets(
+    pub(crate) fn update_targets(
         &self,
         of: Gd<Object>,
         npcs: AnyArray,

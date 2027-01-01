@@ -172,6 +172,21 @@ pub(super) fn stock_cooling(arsenal: &Gd<Object>, command: &Gd<Object>, ctx: &Gd
     })
 }
 
+/// [fn answer], with an arsenal class that answers for itself asked.
+pub(crate) fn idles(
+    arsenal: &Gd<Object>,
+    command: &Gd<Object>,
+    previous: &Variant,
+    gate: bool,
+) -> bool {
+    answer(arsenal, command, previous, gate).unwrap_or_else(|| {
+        arsenal
+            .clone()
+            .call("is_idle_for", &[command.to_variant(), previous.clone()])
+            .booleanize()
+    })
+}
+
 /// Whether `arsenal` would only tick the weapon in hand. `None`: its class answers for itself, so ask it.
 /// `gate` is `GSWeaponBehaviour.idle_gate` not being 0.
 pub(super) fn answer(

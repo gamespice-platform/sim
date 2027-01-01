@@ -41,6 +41,7 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
+static LAYER: Stock = Stock::new("airdrift_weapon_layer.gd", &["reset_key"]);
 static USE_KEY: Stock = Stock::new("gs_weapon_use_key.gd", &["step"]);
 static DROP_KEY: Stock = Stock::new("gs_weapon_drop_key.gd", &["step"]);
 
@@ -94,6 +95,25 @@ fn key_of(layer: &Obj, table: &StringName, id: &Variant, source: &str) -> Option
     Some(key)
 }
 
+/// The layer's `reset_key`: a hold cancelled once and then gone, so the ticks after it find nothing to do.
+fn forget_key(k: &Keys, layer: &Obj, id: &Variant) {
+    if LAYER.own(layer) != 0 {
+        layer.clone().call(&k.reset_key, std::slice::from_ref(id));
+        return;
+    }
+    let kept = layer.get(&k.drop_keys);
+    if let Some(held) = kept.try_to::<AnyDictionary>().ok().and_then(|keys| keys.get(id)) {
+        if let Some(mut key) = object(Some(held)) {
+            key.call("reset", &[]);
+        }
+        kept.call("erase", std::slice::from_ref(id));
+    }
+    let down = layer.get(&k.down);
+    if down.try_to::<AnyDictionary>().is_ok_and(|down| down.contains_key(id)) {
+        down.call("erase", std::slice::from_ref(id));
+    }
+}
+
 /// The drop key of one player for `delta`: the id of the weapon thrown, or 0. Somebody dead or unarmed has their hold
 /// forgotten.
 pub(super) fn drop_key(layer: &Obj, id: &Variant, pressed: bool, delta: f64) -> i64 {
@@ -101,7 +121,7 @@ pub(super) fn drop_key(layer: &Obj, id: &Variant, pressed: bool, delta: f64) -> 
         let drops = held::<Object>(layer, &k.drops);
         let who = armed(k, layer, id).filter(|who| who.alive);
         let (Some(drops), Some(who)) = (drops, who) else {
-            layer.clone().call(&k.reset_key, std::slice::from_ref(id));
+            forget_key(k, layer, id);
             return 0;
         };
         let source = "res://addons/gs_weapon/drops/gs_weapon_drop_key.gd";

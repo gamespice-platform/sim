@@ -4,6 +4,7 @@
 
 use crate::course_tick::names;
 use crate::roster_tick::{field, put};
+use crate::stock::Stock;
 use crate::weapon::GSSimWeaponSpread;
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
@@ -18,6 +19,9 @@ names! {
 }
 
 type Obj = Gd<Object>;
+
+/// The arsenal, whose own class may tick an idle weapon its own way.
+static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["idle_tick"]);
 
 /// `GSWeaponHitscan.idle_native_took`'s answer for a tick that computed no cone, and the twin's for one it declined.
 const RESTED: f64 = -2.0;
@@ -34,11 +38,15 @@ impl Resting {
 
     /// Ticks the weapon in [param slot] of [param arsenal], held as the nine values of [param posture] say (never
     /// settled, so the cone is always computed). False when its behaviour is no stock hitscan, or its twin is not up to
-    /// date: that one ran the arsenal's own `idle_tick`.
+    /// date: that one ran the arsenal's whole `idle_tick`.
     pub(crate) fn tick(&self, arsenal: &mut Obj, slot: Obj, posture: &[f64; 9]) -> bool {
         let here = self.native(arsenal, &slot, posture).is_some();
         if !here {
-            arsenal.call(&self.k.idle_tick, &[]);
+            if ARSENAL.extends(arsenal) && ARSENAL.own(arsenal) == 0 {
+                crate::gs_weapon::arsenal::idle(arsenal.clone());
+            } else {
+                arsenal.call(&self.k.idle_tick, &[]);
+            }
         }
         here
     }

@@ -14,6 +14,7 @@ pub(crate) mod reach;
 #[cfg(all(feature = "navbuild", feature = "npc_ai_think"))]
 pub(crate) mod search;
 mod sense;
+pub(crate) use sense::GSSimNpcSenses;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod spawning;
 #[cfg(feature = "npc_ai_think")]

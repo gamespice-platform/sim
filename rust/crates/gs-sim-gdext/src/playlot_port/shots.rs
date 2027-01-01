@@ -141,9 +141,20 @@ impl GSSimPlaylotShots {
                     continue;
                 };
                 let at = crate::fps_state::value::<Vector3>(&state, "position") + Vector3::UP * lift as f32;
-                let entity = layer.clone().call(&k._entity, std::slice::from_ref(&id));
-                let took = drops.call(&k.take_for, vslice![hands, at, entity]);
-                if took.booleanize() {
+                let entity = entity_of(k, &layer, &game, &id);
+                #[cfg(feature = "weapon")]
+                let took = crate::weapon_ticks::pickup::take_for(
+                    &mut drops,
+                    Some(hands.clone()),
+                    at,
+                    entity,
+                    &Variant::nil(),
+                ) != 0;
+                #[cfg(not(feature = "weapon"))]
+                let took = drops
+                    .call(&k.take_for, vslice![hands, at, entity])
+                    .booleanize();
+                if took {
                     let gun: VarDictionary = read(&hands, &k.state);
                     write(&mut hands, &k.state, VarDictionary::new());
                     layer.clone().emit_signal(&k.picked, &[id, gun.to_variant()]);
@@ -198,6 +209,21 @@ impl GSSimPlaylotShots {
 }
 
 /// The ids of the living, unarmed players in reach of a gun on [param layer]'s floor.
+/// The layer's `_entity`: a player's id in the game's entity table.
+fn entity_of(k: &Keys, layer: &Gd<Object>, game: &Gd<Object>, id: &Variant) -> i64 {
+    static LAYER: Stock = Stock::new("playlot_weapon_layer.gd", &["_entity"]);
+    if LAYER.own(layer) != 0 {
+        return layer
+            .clone()
+            .call(&k._entity, std::slice::from_ref(id))
+            .try_to_relaxed()
+            .unwrap_or(0);
+    }
+    super::child(game, "entity_table").map_or(0, |mut table| {
+        crate::gs_entity::id_for_key(&mut table, &StringName::from(&id.stringify()))
+    })
+}
+
 fn takers(k: &Keys, layer: &Gd<Object>, lift: f64) -> Vec<Variant> {
     let Some(mut drops) = alive::<Object>(layer, &k.drops) else {
         return Vec::new();

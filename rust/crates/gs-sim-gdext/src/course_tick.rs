@@ -40,6 +40,8 @@ static PLAYER: Stock = Stock::new(
     "airdrift_player.gd",
     &["_on_simulated", "_after_move", "_ask_modes", "_settle"],
 );
+/// The game, which says whether anything in the world moves by itself.
+static WORLD: Stock = Stock::new("airdrift_game_state.gd", &["world_is_static"]);
 const OWN_SIMULATED: u32 = 1;
 const OWN_AFTER_MOVE: u32 = 2;
 const OWN_ASK_MODES: u32 = 4;
@@ -534,6 +536,10 @@ impl GSSimCourseTick {
         };
         let is_static = is_static.or_else(|| {
             let mut world = player.clone().try_cast::<Node>().ok()?.get_parent()?;
+            if WORLD.extends(&world) && WORLD.own(&world) == 0 {
+                let props = world.get("props").try_to::<Option<Obj>>().ok().flatten();
+                return Some(props.is_none() && !world.get("hulls_live").booleanize());
+            }
             if !world.has_method(&k.world_is_static) {
                 return None;
             }

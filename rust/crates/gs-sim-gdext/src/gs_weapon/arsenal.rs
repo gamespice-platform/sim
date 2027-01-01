@@ -203,7 +203,7 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
 }
 
 /// [`GSSimArsenalTurn::idle_tick`] for native callers.
-pub(super) fn idle(arsenal: Gd<Object>) -> Option<Gd<Object>> {
+pub(crate) fn idle(arsenal: Gd<Object>) -> Option<Gd<Object>> {
     KEYS.with(|k| turn::with(arsenal, |t| idle_asked(t, k)))
 }
 
