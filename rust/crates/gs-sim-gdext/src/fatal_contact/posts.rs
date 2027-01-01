@@ -72,6 +72,20 @@ struct Posted {
     shots: i64,
 }
 
+/// The posture step of whichever object the game holds: the native server tick while it runs the players, else a
+/// `GSSimPlayerPost` (the same answer either way).
+fn posture_rows(native: Obj, input: PackedFloat64Array) -> PackedFloat64Array {
+    let native = match native.try_cast::<crate::players::GSSimPlayerPost>() {
+        Ok(post) => return post.bind().run_rows(input),
+        Err(other) => other,
+    };
+    #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+    if let Ok(mut tick) = native.try_cast::<crate::server_tick::GSSimServerTick>() {
+        return tick.bind_mut().run_rows(input);
+    }
+    PackedFloat64Array::new()
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub(crate) struct GSSimFcPosts {
@@ -150,14 +164,7 @@ impl GSSimFcPosts {
             let queue = self.waiting.take();
             let input = self.input.take();
             let began = clock();
-            let rows = native
-                .try_cast::<crate::players::GSSimPlayerPost>()
-                .ok()
-                .map_or_else(PackedFloat64Array::new, |native| {
-                    native
-                        .bind()
-                        .run_rows(PackedFloat64Array::from(input.as_slice()))
-                });
+            let rows = posture_rows(native, PackedFloat64Array::from(input.as_slice()));
             let rows = rows.as_slice();
             if rows.len() < queue.len() * ROW {
                 godot_error!(

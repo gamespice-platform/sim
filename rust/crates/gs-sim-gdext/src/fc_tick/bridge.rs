@@ -105,7 +105,6 @@ pub struct GSSimFcBridge {
     kinds: Cell<Option<Kinds>>,
     scores: RefCell<Scores>,
     commands: Commands,
-    mirror: RefCell<Option<Gd<Object>>>,
     pulls: RefCell<Option<Gd<GSSimFcTickNet>>>,
 }
 
@@ -306,33 +305,17 @@ impl GSSimFcBridge {
         probe.add("srv_killview", since);
         // The toys where the physics left them, after every player's turn and before the snapshot.
         let since = Probe::now();
-        if let Some(mut mirror) = self.mirror(bridge) {
-            if let Ok(stock) = mirror
-                .clone()
-                .try_cast::<crate::body_mirror::GSSimBodyMirror>()
-            {
-                let stock = stock.bind();
-                stock.pull_list(bridge.get("_toy_nets").to());
-                stock.pull_all(bridge.get("_monster_nets").to());
-            } else {
-                mirror.call("pull_list", &[bridge.get("_toy_nets")]);
-                mirror.call("pull_all", &[bridge.get("_monster_nets")]);
-            }
+        {
+            let stock = crate::body_mirror::GSSimBodyMirror::new_gd();
+            let stock = stock.bind();
+            stock.pull_list(bridge.get("_toy_nets").to());
+            stock.pull_all(bridge.get("_monster_nets").to());
         }
         probe.add("srv_pulls", since);
         let since = Probe::now();
         self.pull_players(bridge, tick);
         probe.add("srv_netpull", since);
         bridge.set("settled_tick", &tick.to_variant());
-    }
-
-    fn mirror(&self, bridge: &Gd<Object>) -> Option<Gd<Object>> {
-        if let Some(known) = self.mirror.borrow().clone() {
-            return Some(known);
-        }
-        let made = as_object(&object(bridge, "FcNpcNet")?.call("mirror", &[]))?;
-        *self.mirror.borrow_mut() = Some(made.clone());
-        Some(made)
     }
 
     fn pull_players(&self, bridge: &Gd<Object>, tick: i64) {

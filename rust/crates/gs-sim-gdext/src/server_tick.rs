@@ -407,7 +407,7 @@ impl GSSimServerTick {
     /// `GSSimPlayerPost.run_rows` configured alike (same name and shape, so a game hands this
     /// object where it held a `GSSimPlayerPost`).
     #[func]
-    fn run_rows(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
+    pub(crate) fn run_rows(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimServerTick.run_rows");
         let rows = input.len() / gs_sim_players::IN;
         let mut out = vec![0.0; rows * OUT];
