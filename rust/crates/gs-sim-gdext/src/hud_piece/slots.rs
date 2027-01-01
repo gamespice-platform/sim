@@ -26,7 +26,8 @@ pub(super) static SLOTS: Stock = Stock::new(
         "pack_text",
     ],
 );
-static FC: Stock = Stock::new("fc_hud_glance.gd", &["_stack_backdrop"]);
+static FC: Stock =
+    Stock::inner("res://game/fc_hud_glance.gd", "WeaponSlots", &["_stack_backdrop"]);
 
 fn word(slot: &VarDictionary, key: &str) -> GString {
     slot.get(key).map_or_else(GString::new, |v| v.stringify())
