@@ -287,13 +287,13 @@ impl INode2D for GSSimHungryRenderer {
             return;
         }
         let mut node = self.to_gd().upcast::<Object>();
-        let _free = self.base_mut();
+        let mut free = self.base_mut();
         if RENDER.own(&node) & 1 != 0 {
             node.call("present_beacons", vslice![delta]);
         } else {
             beacons(&mut node, delta);
         }
-        self.base_mut().queue_redraw();
+        free.queue_redraw();
     }
     fn draw(&mut self) {
         let item = self.to_gd().upcast::<CanvasItem>();
@@ -334,7 +334,7 @@ pub struct GSSimHungryFalls {
 impl INode2D for GSSimHungryFalls {
     fn process(&mut self, delta: f64) {
         let host = self.to_gd().upcast::<Object>();
-        let _free = self.base_mut();
+        let mut free = self.base_mut();
         let mut falls = host.get("_live").to::<AnyArray>();
         if falls.is_empty() {
             return;
@@ -342,7 +342,7 @@ impl INode2D for GSSimHungryFalls {
         if crate::hunger_fall::advance(&falls, obj(&host, "world"), delta) == 0 {
             falls.clear();
         }
-        self.base_mut().queue_redraw();
+        free.queue_redraw();
     }
     fn draw(&mut self) {
         let mut item = self.to_gd().upcast::<CanvasItem>();

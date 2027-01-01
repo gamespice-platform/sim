@@ -270,7 +270,7 @@ fn unlit(fx: &Fx, flash: &Gd<Node>) {
                 continue;
             };
             let Some(mut copy) = mat
-                .duplicate()
+                .duplicate_resource_ex().done_or_null()
                 .and_then(|m| m.try_cast::<ShaderMaterial>().ok())
             else {
                 continue;

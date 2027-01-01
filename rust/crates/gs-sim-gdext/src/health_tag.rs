@@ -566,7 +566,7 @@ impl ICanvasLayer for GSSimGameHudNode {
     fn process(&mut self, delta: f64) {
         let hud = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
-        crate::game_hud::round::frame(hud, delta);
+        crate::game_hud::round::frame(hud.clone(), delta);
         #[cfg(all(
             feature = "deathrun",
             feature = "course",
@@ -578,7 +578,7 @@ impl ICanvasLayer for GSSimGameHudNode {
         ))]
         {
             static HUD: crate::stock::Stock = crate::stock::Stock::new("dr_hud.gd", &[]);
-            let hud = self.to_gd().upcast::<Object>();
+            let hud = hud.clone();
             if HUD.extends(&hud) {
                 crate::deathrun_port::hud::process(hud, delta);
                 return;
@@ -586,7 +586,7 @@ impl ICanvasLayer for GSSimGameHudNode {
         }
         #[cfg(all(feature = "zombie", feature = "survivors", feature = "present"))]
         {
-            let hud = self.to_gd().upcast::<Object>();
+            let hud = hud.clone();
             static HUD: crate::stock::Stock = crate::stock::Stock::new("zz_hud.gd", &[]);
             if HUD.extends(&hud) {
                 crate::zz_client_fx::hud::process(hud, delta);

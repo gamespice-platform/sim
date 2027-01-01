@@ -167,9 +167,9 @@ pub(super) fn baked(
             .get(&clip)
             .and_then(|v| v.try_to::<VarDictionary>().ok())
             && let Some(mut copy) = animation
-                .duplicate_ex()
-                .deep(true)
-                .done()
+                .duplicate_resource_ex()
+                .deep_internal()
+                .done_or_null()
                 .and_then(|v| v.try_cast::<Animation>().ok())
         {
             turn(&mut copy, &bones);

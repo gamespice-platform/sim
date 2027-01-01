@@ -4,7 +4,9 @@ use crate::game_frame::obj;
 use crate::shot_frame::GSSimShotFrame;
 use crate::shot_play::{away, beyond, rule};
 use crate::stock::Stock;
+use godot::classes::node::DuplicateFlags;
 use godot::classes::{MeshInstance3D, VisualInstance3D};
+use godot::obj::EngineBitfield as _;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -107,9 +109,9 @@ impl GSSimRigHooks {
         }
 
         let Some(mut copy) = part
-            .duplicate_ex()
-            .flags(0)
-            .done()
+            .duplicate_node_ex()
+            .flags(DuplicateFlags::from_ord(0))
+            .done_or_null()
             .and_then(|node| node.try_cast::<Node3D>().ok())
         else {
             return;

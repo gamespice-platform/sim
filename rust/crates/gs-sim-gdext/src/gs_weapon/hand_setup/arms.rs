@@ -255,7 +255,7 @@ fn top(arms: &Obj, root: &Gd<Node>) {
             let mat = mesh
                 .get_active_material(0)
                 .and_then(|source| source.try_cast::<StandardMaterial3D>().ok())
-                .and_then(|source| source.duplicate())
+                .and_then(|source| source.duplicate_resource_ex().done_or_null())
                 .and_then(|copy| copy.try_cast::<StandardMaterial3D>().ok())
                 .unwrap_or_else(StandardMaterial3D::new_gd);
             mesh.set_material_override(&mat);

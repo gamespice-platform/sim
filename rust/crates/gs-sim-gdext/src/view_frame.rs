@@ -1115,7 +1115,7 @@ fn scope_environment(script: &mut Obj, camera: Option<Gd<Camera3D>>) -> Variant 
     {
         return script.get("_env_lens");
     }
-    let Some(mut env) = source.duplicate() else {
+    let Some(mut env) = source.duplicate_resource_ex().done_or_null() else {
         return Variant::nil();
     };
     for key in [

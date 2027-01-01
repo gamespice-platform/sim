@@ -320,7 +320,7 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
         .clone()
         .try_cast::<Resource>()
         .ok()?
-        .duplicate()?
+        .duplicate_resource_ex().done_or_null()?
         .upcast::<Object>();
     if thrown {
         let extent = box_.size.x.max(box_.size.y).max(box_.size.z);

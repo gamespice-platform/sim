@@ -104,7 +104,7 @@ pub(super) fn loosed(mut view: Gd<Node3D>, charge: f64) {
     };
     flight.set_name("Flight");
     if let Some(art) = missile
-        .and_then(|m| m.duplicate())
+        .and_then(|m| m.duplicate_node_ex().done_or_null())
         .and_then(|node| node.try_cast::<Node3D>().ok())
     {
         let mut art = art;

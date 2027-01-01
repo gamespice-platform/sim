@@ -348,7 +348,7 @@ impl GSSimFcLateFires {
     ) {
         crate::calls::hit("GSSimFcLateFires.overflow");
         let consumed = int_of(&buffer.get(&self.k._last_consumed_tick), -1);
-        let oldest = array(buffer.get(&self.k._inputs)).get(0);
+        let oldest = array(buffer.get(&self.k._inputs).to()).get(0);
         let oldest = oldest.and_then(|input| input.try_to::<Obj>().ok());
         let kept_from = oldest.map_or(i64::from(i32::MAX), |o| int(&o, &self.k.tick));
         let mut dropped: BTreeMap<i64, Obj> = BTreeMap::new();

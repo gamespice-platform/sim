@@ -10,7 +10,7 @@ fn shifted(event: Gd<InputEvent>, shift: f32) -> Gd<InputEvent> {
         return event;
     }
     let Some(copy) = event
-        .duplicate()
+        .duplicate_resource_ex().done_or_null()
         .and_then(|node| node.try_cast::<InputEvent>().ok())
     else {
         return event;

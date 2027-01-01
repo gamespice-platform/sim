@@ -234,7 +234,7 @@ pub(super) fn event(bridge: &mut Obj, message: &Obj) {
                 super::weapons::receive(&mut wire, kind, &mut r, obj(&game, "weapon_layer"));
             }
         }
-        _ => return false,
+        _ => {}
     }
 }
 fn launch(bridge: &Obj, game: &Obj, r: &mut Reader) {

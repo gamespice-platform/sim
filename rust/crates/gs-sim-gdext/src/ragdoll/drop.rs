@@ -2,9 +2,11 @@
 use crate::any_dict::AnyPush as _;
 use super::bodies::{GSSimRagdollBodies, meshes};
 use godot::builtin::AnyArray;
+use godot::classes::node::DuplicateFlags;
 use godot::classes::{
     BoxShape3D, CollisionShape3D, MeshInstance3D, Node, Node3D, Os, PhysicsMaterial, RigidBody3D,
 };
+use godot::obj::EngineBitfield as _;
 use godot::prelude::*;
 
 pub(crate) fn cap(yard: &Gd<Node3D>, rules: &Gd<Object>) -> usize {
@@ -108,9 +110,9 @@ impl GSSimRagdollBodies {
         body.add_child(&shape);
         for mesh in pieces {
             let Some(mut copy) = mesh
-                .duplicate_ex()
-                .flags(0)
-                .done()
+                .duplicate_node_ex()
+                .flags(DuplicateFlags::from_ord(0))
+                .done_or_null()
                 .and_then(|v| v.try_cast::<MeshInstance3D>().ok())
             else {
                 continue;

@@ -444,7 +444,7 @@ impl GSSimFcKillViewNode {}
 impl ICanvasLayer for GSSimFcKillViewNode {
     fn process(&mut self, _delta: f64) {
         let mut screen = self.to_gd().upcast::<Object>();
-        let _free = self.base_mut();
+        let mut free = self.base_mut();
         if obj(&screen, "_building_arms").is_some() {
             #[cfg(feature = "arms")]
             pool::step(&mut screen);
@@ -454,7 +454,7 @@ impl ICanvasLayer for GSSimFcKillViewNode {
         if obj(&screen, "_building_arms").is_none() {
             let next = whole(&screen, "_next_killer");
             screen.set("_next_killer", &0i64.to_variant());
-            self.base_mut().set_process(false);
+            free.set_process(false);
             if next != 0 {
                 #[cfg(feature = "arms")]
                 pool::prepare(&mut screen, next);

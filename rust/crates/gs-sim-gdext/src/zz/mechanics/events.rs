@@ -246,7 +246,7 @@ fn show(owner: &mut Obj, copy: &mut VarDictionary) {
     let Some(mut parent) = from.get_parent() else {
         return;
     };
-    let Some(mut made) = from.duplicate().and_then(|n| n.try_cast::<Node3D>().ok()) else {
+    let Some(mut made) = from.duplicate_node_ex().done_or_null().and_then(|n| n.try_cast::<Node3D>().ok()) else {
         return;
     };
     made.set_name(&format!("Copy{}", whole(copy, "id")));

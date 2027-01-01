@@ -16,7 +16,7 @@ use godot::classes::{
 };
 
 fn copy(view: &Obj, source: &Gd<Material>) -> Option<Gd<Material>> {
-    let material = source.duplicate()?.try_cast::<Material>().ok()?;
+    let material = source.duplicate_resource_ex().done_or_null()?.try_cast::<Material>().ok()?;
     if let Ok(mut shader) = material.clone().try_cast::<ShaderMaterial>() {
         let mut script = view.get_script()?;
         while !script

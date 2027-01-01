@@ -11,7 +11,7 @@ type Mesh = Gd<MeshInstance3D>;
 fn attach(source: &Skeleton, target: &mut Skeleton) {
     for child in source.get_children().iter_shared() {
         if child.has_meta("gs_stump")
-            && let Some(copy) = child.duplicate()
+            && let Some(copy) = child.duplicate_node_ex().done_or_null()
         {
             target.add_child(&copy);
         }

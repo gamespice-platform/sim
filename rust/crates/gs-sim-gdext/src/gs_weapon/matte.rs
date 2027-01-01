@@ -20,7 +20,7 @@ fn num(mat: &Gd<BaseMaterial3D>, name: &str) -> f64 {
     mat.get(name).to()
 }
 fn copy(mat: &Gd<BaseMaterial3D>) -> Option<Gd<BaseMaterial3D>> {
-    mat.duplicate()?.try_cast().ok()
+    mat.duplicate_resource_ex().done_or_null()?.try_cast().ok()
 }
 fn tint(art: &Obj, key: &str, part: &GString) -> Color {
     crate::any_dict::element(&art.get(key))

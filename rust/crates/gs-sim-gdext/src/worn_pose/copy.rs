@@ -143,7 +143,7 @@ pub(crate) fn pass(source: &Skel, target: &mut Skel, covers: &Array<Gd<MeshInsta
     };
     stand(&mut worn);
     let copy = scene
-        .duplicate()
+        .duplicate_node_ex().done_or_null()
         .and_then(|node| node.try_cast::<Node3D>().ok());
     follow(&mut worn, source.clone());
     let Some(copy) = copy else { return false };

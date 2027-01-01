@@ -355,9 +355,9 @@ fn duplicate(base: &Obj) -> Option<Obj> {
     base.clone()
         .try_cast::<godot::classes::Resource>()
         .ok()?
-        .duplicate_ex()
-        .deep(true)
-        .done()
+        .duplicate_resource_ex()
+        .deep_internal()
+        .done_or_null()
         .map(|copy| copy.upcast())
 }
 

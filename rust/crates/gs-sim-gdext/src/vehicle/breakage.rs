@@ -308,7 +308,7 @@ fn throw_copy(host: &mut Obj, mut model: Gd<Node3D>, velocity: Vector3, spin: Ve
     if let Some(mut debris) = obj(host, "debris")
         && model.is_inside_tree()
         && let Some(mut parent) = model.get_parent()
-        && let Some(mut copy) = model.duplicate().and_then(|n| n.try_cast::<Node3D>().ok())
+        && let Some(mut copy) = model.duplicate_node_ex().done_or_null().and_then(|n| n.try_cast::<Node3D>().ok())
     {
         parent.add_child(&copy);
         copy.set_transform(model.get_transform());

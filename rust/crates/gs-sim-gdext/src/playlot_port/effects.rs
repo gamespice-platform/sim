@@ -2,6 +2,7 @@
 //! held prop. The script fires a burst and names its parts; this places, sizes and fades them.
 
 use std::f32::consts::FRAC_PI_2;
+use std::rc::Rc;
 
 use godot::builtin::AnyArray;
 use godot::classes::{MeshInstance3D, Node3D, StandardMaterial3D};
@@ -279,14 +280,15 @@ fn light(
 #[class(base=Node3D,init)]
 pub struct GSSimPlaylotEffectsNode {
     base: Base<Node3D>,
-    keys: Keys,
+    keys: Rc<Keys>,
 }
 
 #[godot_api]
 impl INode3D for GSSimPlaylotEffectsNode {
     fn process(&mut self, delta: f64) {
         let node = self.to_gd().upcast::<Node3D>();
+        let keys = Rc::clone(&self.keys);
         let _free = self.base_mut();
-        frame(&self.keys, node, delta);
+        frame(&keys, node, delta);
     }
 }

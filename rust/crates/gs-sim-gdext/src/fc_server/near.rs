@@ -194,7 +194,7 @@ impl GSSimFcNear {
             let feet = vec3(&state.get("position"));
             let eye = crate::fc_tick::who::muzzle(&mut who);
             let aim = crate::fc_tick::who::player_aim(&who);
-            let row = victim(id, feet, eye, aim.to_variant());
+            let row = victim(id, feet, eye.to_variant(), aim.to_variant());
             out.push(&row.to_variant());
         }
         add_monsters(&mut out, &game, &grenades);

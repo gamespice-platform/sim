@@ -41,7 +41,7 @@ fn separate(part: &Part) -> bool {
 }
 fn keep(root: &mut Model, part: &Part, xf: Transform3D) {
     let Some(mut copy) = part
-        .duplicate()
+        .duplicate_node_ex().done_or_null()
         .and_then(|v| v.try_cast::<MeshInstance3D>().ok())
     else {
         return;

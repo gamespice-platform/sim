@@ -160,7 +160,7 @@ fn place(yard: &mut Obj, view: &mut Gd<Node3D>, death: &Obj) -> bool {
             continue;
         };
         let Some(old) = mesh.get_skin() else { continue };
-        let Some(mut skin) = old.duplicate().and_then(|s| s.try_cast::<Skin>().ok()) else {
+        let Some(mut skin) = old.duplicate_resource_ex().done_or_null().and_then(|s| s.try_cast::<Skin>().ok()) else {
             continue;
         };
         for i in 0..skin.get_bind_count() {

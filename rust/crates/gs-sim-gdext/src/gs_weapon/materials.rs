@@ -118,7 +118,7 @@ fn add_reveal(view: &mut Obj, base: &mut Gd<BaseMaterial3D>) {
     base.set("stencil_compare", &0i64.to_variant());
     base.set("stencil_flags", &2i64.to_variant());
     let Some(mut hidden) = base
-        .duplicate()
+        .duplicate_resource_ex().done_or_null()
         .and_then(|v| v.try_cast::<BaseMaterial3D>().ok())
     else {
         return;
@@ -282,7 +282,7 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
         source
             .as_ref()
             .filter(|src| src.is_class("StandardMaterial3D"))
-            .and_then(|src| src.duplicate())
+            .and_then(|src| src.duplicate_resource_ex().done_or_null())
             .and_then(|r| r.try_cast::<Material>().ok())
             .unwrap_or_else(|| StandardMaterial3D::new_gd().upcast())
     };
@@ -313,7 +313,7 @@ fn part(base: &Mat, colour: Color, grain: f64) -> Option<Mat> {
         return cached.try_to().ok();
     }
     let Some(mut own) = base
-        .duplicate()
+        .duplicate_resource_ex().done_or_null()
         .and_then(|v| v.try_cast::<BaseMaterial3D>().ok())
     else {
         return Some(base.clone());
@@ -328,7 +328,7 @@ fn part(base: &Mat, colour: Color, grain: f64) -> Option<Mat> {
         .get(base)
         .and_then(|v| v.try_to::<Gd<BaseMaterial3D>>().ok())
         && let Some(mut hidden) = hidden
-            .duplicate()
+            .duplicate_resource_ex().done_or_null()
             .and_then(|v| v.try_cast::<BaseMaterial3D>().ok())
     {
         hidden.set("albedo_texture", &Variant::nil());
