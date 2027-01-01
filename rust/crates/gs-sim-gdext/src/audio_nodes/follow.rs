@@ -347,6 +347,11 @@ pub(crate) fn walkers(owner: &mut Obj, bodies: &AnyArray) {
     keep(owner, bodies, VarDictionary::new().to_variant(), true, None);
 }
 
+/// Whether the slide node follows bodies by its own `keep`, which takes no probes.
+pub(crate) fn own_keep(owner: &Obj) -> bool {
+    SLIDE.own(owner) & 1 != 0
+}
+
 pub(crate) fn slides(owner: &mut Obj, bodies: &AnyArray, probes: &VarDictionary, host: &Obj) {
     let sliding = Callable::from_object_method(host, "_sliding");
     if SLIDE.own(owner) & 1 != 0 {

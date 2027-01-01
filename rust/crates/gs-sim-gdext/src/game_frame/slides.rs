@@ -80,13 +80,33 @@ pub(super) fn keep(host: &mut Obj, slide: &mut Obj) {
     } else {
         let mut states = host.get("_spare_states").to::<VarDictionary>();
         states.clear();
+        let previous = host.get("_states").to::<VarDictionary>();
+        // A slide node with its own `keep` takes each body's question one at a time, when it can.
+        let direct = slide.has_method("track")
+            && slide.has_method("untrack")
+            && crate::audio_nodes::follow::own_keep(slide);
         for key in followed.iter_shared() {
             let Ok(body) = key.try_to::<Gd<Node3D>>() else {
                 continue;
             };
             if let Some(state) = state(host, &body) {
                 states.set(&key, &state);
-                probes.set(&key, &Callable::from_object_method(&state, "is_sliding"));
+                let probe = Callable::from_object_method(&state, "is_sliding");
+                probes.set(&key, &probe);
+                if !direct {
+                    continue;
+                }
+                if previous.get(&key) != Some(state.to_variant()) {
+                    slide.call("untrack", vslice![body]);
+                }
+                slide.call("track", vslice![body, probe]);
+            }
+        }
+        if direct {
+            for key in previous.keys_array().iter_shared() {
+                if !states.contains_key(&key) && key.try_to::<Gd<Node3D>>().is_ok() {
+                    slide.call("untrack", vslice![key]);
+                }
             }
         }
         let spare_states = host.get("_states");
@@ -106,6 +126,9 @@ fn cvar(host: &mut Obj, name: &str, value: &str) {
     }
     if name == "sv_slide_sounds" {
         host.set("enabled", &(value != "0").to_variant());
+        return;
+    }
+    if !name.starts_with("sv_surf_") {
         return;
     }
     let Some(mut rules) = obj(host, "surf_rules") else {

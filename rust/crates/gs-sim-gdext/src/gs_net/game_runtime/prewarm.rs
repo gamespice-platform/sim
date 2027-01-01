@@ -187,7 +187,9 @@ impl GSSimGameScenePrewarm {
         scene: Gd<PackedScene>,
         mut into: Array<Gd<Resource>>,
         #[opt(default=&PackedStringArray::new())] mut paths: PackedStringArray,
-    ) {
+    ) -> PackedStringArray {
+        // A packed array argument is a copy here, so the model paths are handed back.
         collect(scene, &mut into, &mut paths);
+        paths
     }
 }

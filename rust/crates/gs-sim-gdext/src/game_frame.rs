@@ -893,7 +893,18 @@ pub struct GSSimGameModuleNode {
 }
 
 #[godot_api]
-impl GSSimGameModuleNode {}
+impl GSSimGameModuleNode {
+    /// One physics tick's work with the caller's own delta (a suite that steps the clock).
+    #[func(gd_self)]
+    fn step_frame(this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimGameModuleNode.step_frame");
+        let frame = this.bind().frame.clone();
+        let module = this.upcast::<Object>();
+        if MODULE.extends(&module) {
+            GSSimGameFrame::module(frame, module, delta);
+        }
+    }
+}
 #[godot_api]
 impl INode for GSSimGameModuleNode {
     fn physics_process(&mut self, delta: f64) {
@@ -944,6 +955,16 @@ impl INode for GSSimGameClientNode {
 }
 #[godot_api]
 impl GSSimGameClientNode {
+    /// One frame's work at once (a suite that steps the clock).
+    #[func(gd_self)]
+    fn step_frame(this: Gd<Self>, _delta: f64) {
+        crate::calls::hit("GSSimGameClientNode.step_frame");
+        let frame = this.bind().frame.clone();
+        let client = this.upcast::<Object>();
+        if CLIENT.extends(&client) {
+            GSSimGameFrame::client(frame, client);
+        }
+    }
     #[func(gd_self)]
     fn is_input_blocked(this: Gd<Self>) -> bool {
         GSSimGameFrame::blocks(&mut this.upcast())
@@ -1027,6 +1048,23 @@ impl INode for GSSimGameFrameNode {
 }
 #[godot_api]
 impl GSSimGameFrameNode {
+    /// One frame's work with the caller's own delta (a suite that steps the clock).
+    #[func(gd_self)]
+    fn step_frame(this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimGameFrameNode.step_frame");
+        let (frame, kind) = {
+            let node = this.bind();
+            (node.frame.clone(), node.process)
+        };
+        match kind {
+            Some(Loop::Loadouts) => GSSimGameFrame::loadouts(frame, this.upcast(), delta),
+            Some(Loop::Actions) => GSSimGameFrame::actions(frame, this.upcast(), delta),
+            Some(Loop::Chat) => GSSimGameFrame::talk(frame, this.upcast()),
+            Some(Loop::Slides) => GSSimGameFrame::slides(frame, this.upcast()),
+            Some(Loop::Host) => GSSimGameFrame::sim_host(frame, this.upcast(), delta),
+            None => {}
+        }
+    }
     #[func(gd_self)]
     fn _talk(this: Gd<Self>, wanted: bool) {
         crate::voice_port::route::talk(&mut this.upcast(), wanted);
