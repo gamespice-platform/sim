@@ -81,6 +81,14 @@ pub struct GSSimWeaponOutcome {
 
 #[godot_api]
 impl GSSimWeaponOutcome {
+    /// Adds a shot and returns it, so a behaviour can fill it in place.
+    #[func(gd_self)]
+    fn add_shot(this: Gd<Self>, shot: Variant) -> Variant {
+        crate::calls::hit("GSSimWeaponOutcome.add_shot");
+        this.get("shots").call("append", std::slice::from_ref(&shot));
+        shot
+    }
+
     #[func]
     fn set_kind(&mut self, value: StringName) {
         crate::calls::hit("GSSimWeaponOutcome.set_kind");

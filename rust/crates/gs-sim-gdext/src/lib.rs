@@ -928,6 +928,7 @@ mod port_gs_spawn;
 mod port_gs_team;
 mod port_gs_user_avatar;
 mod port_gs_weapon;
+mod port_groupc;
 #[cfg(feature = "pose")]
 mod pose;
 #[cfg(feature = "world_hold")]

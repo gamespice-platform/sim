@@ -112,7 +112,7 @@ impl GSSimBusesNet {
                 } else {
                     return;
                 };
-                if own & 24 != 0 {
+                if own & 8 != 0 {
                     bridge.call("_broadcast", &[clock_kind.to_variant(), body.to_variant()]);
                 } else {
                     CHANNEL.broadcast(&bridge, clock_kind, &body);

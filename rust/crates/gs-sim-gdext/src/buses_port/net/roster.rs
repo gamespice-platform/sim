@@ -34,7 +34,7 @@ fn serving(bridge: &Obj) -> bool {
     obj(bridge, "net").is_some_and(|net| flag(&net, "is_server"))
 }
 fn broadcast(bridge: &Obj, kind: i64, body: &PackedByteArray) {
-    if BRIDGE.own(bridge) & 24 != 0 {
+    if BRIDGE.own(bridge) & 8 != 0 {
         bridge.clone().call("_broadcast", vslice![kind, *body]);
     } else {
         CHANNEL.broadcast(bridge, kind, body);

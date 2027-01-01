@@ -8,7 +8,7 @@ type Obj = Gd<Object>;
 
 fn send(mut bridge: Obj, kind: i64, writer: Writer) {
     let body = PackedByteArray::from(writer.bytes);
-    if BRIDGE.own(&bridge) & 24 != 0 {
+    if BRIDGE.own(&bridge) & 8 != 0 {
         bridge.call("_broadcast", vslice![kind, body]);
     } else {
         CHANNEL.broadcast(&bridge, kind, &body);
@@ -22,7 +22,7 @@ fn round(mut bridge: Obj, number: i64, began: bool, winner: i64) {
         } else {
             bridge.call("_clock_bytes", &[]).to()
         };
-        if BRIDGE.own(&bridge) & 24 != 0 {
+        if BRIDGE.own(&bridge) & 8 != 0 {
             bridge.call("_broadcast", vslice![7i64, body]);
         } else {
             CHANNEL.broadcast(&bridge, 7, &body);
