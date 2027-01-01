@@ -423,6 +423,11 @@ impl Held {
     }
 }
 
+/// The id of a list entry's toy; `None` for one already freed, whose `Variant::object_id` panics.
+fn live_id(toy: &Variant) -> Option<InstanceId> {
+    toy.try_to::<Gd<Object>>().ok().map(|toy| toy.instance_id())
+}
+
 /// A box's toys as they were when it was last looked at.
 #[derive(Default)]
 struct Roster {
@@ -442,7 +447,7 @@ impl Roster {
             && toys
                 .iter_shared()
                 .zip(&self.listed)
-                .all(|(toy, id)| toy.object_id() == *id);
+                .all(|(toy, id)| live_id(&toy) == *id);
         if same {
             return false;
         }
@@ -450,7 +455,7 @@ impl Roster {
             self.toys.drain(..).map(|h| (h.id, h.toy.rest)).collect();
         self.listed.clear();
         for toy in toys.iter_shared() {
-            let id = toy.object_id();
+            let id = live_id(&toy);
             self.listed.push(id);
             let Some(id) = id else { continue };
             let rest = rests.iter().find(|(of, _)| *of == id);
@@ -796,7 +801,7 @@ impl GSSimToyBox {
         of.emit_signal("lost", &[toy.to_variant()]);
         let kept = || {
             read::<AnyArray>(of, "toys")
-                .is_some_and(|toys| toys.iter_shared().any(|t| t.object_id() == Some(id)))
+                .is_some_and(|toys| toys.iter_shared().any(|t| live_id(&t) == Some(id)))
         };
         if !toy.is_instance_valid() || !kept() {
             return;
