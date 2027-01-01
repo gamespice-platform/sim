@@ -1,6 +1,6 @@
-<p align="right"><a href="../README.md">← Back to docs</a></p>
+<p align="right"><a href="../README.md">← Back to README</a></p>
 
-# API levels
+## API levels
 
 What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The bumping rule is on GameSpice Core's `GSAddonApi`.
 
