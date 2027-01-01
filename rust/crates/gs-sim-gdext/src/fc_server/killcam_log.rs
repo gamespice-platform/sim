@@ -6,6 +6,8 @@ use std::collections::{HashSet, VecDeque};
 pub(crate) mod capture;
 #[cfg(feature = "remote_render")]
 mod events;
+#[cfg(feature = "remote_render")]
+mod players;
 
 use godot::builtin::{AnyArray, EulerOrder};
 use godot::classes::{ClassDb, Node3D};
