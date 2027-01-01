@@ -2,6 +2,7 @@
 //! expanded water boxes until the map replaces its liquid array or edits its length.
 use super::players::GSSimPlaylotPlayer;
 use super::{child, flag, object, vector};
+use crate::any_dict::AnyPush as _;
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Camera3D, Node3D};
@@ -232,7 +233,7 @@ pub(super) fn splashes(client: &mut Obj) {
     let changed = !godot::global::is_same(&client.get("_wet_source"), &source)
         || client.get("_wet_size").to::<i64>() != liquids.len() as i64;
     if changed {
-        let mut boxes = crate::any_dict::no_array();
+        let boxes = crate::any_dict::no_array();
         let mut tops = PackedFloat32Array::new();
         for liquid in liquids.iter_shared() {
             let row: AnyDictionary = liquid.to();

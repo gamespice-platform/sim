@@ -1,5 +1,6 @@
 //! The rig's live use signal. Replay stays silent and predicted hits wait for the server.
 use super::{GSSimFcRecoil, kick_spring};
+use crate::any_dict::AnyPush as _;
 use crate::game_frame::obj;
 use crate::gs_fx::{desk::GSSimFxDesk, shake::GSSimFxShake};
 use crate::stock::Stock;
@@ -392,7 +393,7 @@ impl Sky {
     }
 
     fn filter(&mut self, rows: AnyArray) -> AnyArray {
-        let mut kept = crate::any_dict::no_array();
+        let kept = crate::any_dict::no_array();
         for row in rows.iter_shared() {
             let mark = crate::any_dict::element(&row);
             let sky = ["entry", "exit", "point"]
