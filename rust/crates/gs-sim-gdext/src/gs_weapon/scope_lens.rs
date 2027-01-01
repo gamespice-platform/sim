@@ -4,7 +4,7 @@
 use godot::builtin::math::ApproxEq;
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::viewport::Msaa;
-use godot::classes::{Camera3D, Control, DisplayServer, SubViewport};
+use godot::classes::{Camera3D, Control, SubViewport};
 use godot::global::is_same;
 use godot::prelude::*;
 
@@ -283,10 +283,8 @@ fn sync(overlay: &mut Gd<Control>) {
         .ok()
         .filter(|c| c.is_instance_valid());
     let port = overlay.get("_port").try_to::<Gd<SubViewport>>().ok();
-    let active = f(overlay, "mode") as i64 == 1
-        && f(overlay, "fraction") > 0.0
-        && f(overlay, "clear") < 1.0
-        && DisplayServer::singleton().get_name() != "headless";
+    // Through the script's `lens_active` when it overrides it.
+    let active = super::scope_draw::active(overlay);
     let Some(source) = source.filter(|_| active) else {
         if !overlay.get("_lens_armed").is_nil() && f(overlay, "_lens_armed") >= 0. {
             overlay.set("_lens_armed", &(-1i64).to_variant());

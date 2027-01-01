@@ -94,6 +94,10 @@ pub(super) fn mirror(arrays: &mut VarArray, sk: &Skel, skin: &SkinRef) {
             continue;
         }
         let src = arrays.at(slot);
+        // A missing channel converts to an empty packed array instead of failing.
+        if src.is_nil() {
+            continue;
+        }
         macro_rules! copy {
             ($ty:ty,$value:ident,$column:ident,$adjust:block)=>{
                 if let Ok(mut data)=src.try_to::<$ty>(){

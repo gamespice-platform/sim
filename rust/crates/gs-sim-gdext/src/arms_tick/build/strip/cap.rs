@@ -55,6 +55,10 @@ fn append(arrays: &mut VarArray, n: usize, plan: &[Copy]) {
             continue;
         }
         let src = arrays.at(slot);
+        // A missing channel converts to an empty packed array instead of failing.
+        if src.is_nil() {
+            continue;
+        }
         macro_rules! grow {
             ($ty:ty,$value:ident,$item:ident,$column:ident,$adjust:block)=>{
                 if let Ok(mut data)=src.try_to::<$ty>(){

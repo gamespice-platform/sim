@@ -46,7 +46,7 @@ fn tint(p: &Overlay, key: &str, fade: f32) -> Color {
 fn polar(a: f32) -> Vector2 {
     Vector2::new(a.cos(), a.sin())
 }
-fn active(p: &Overlay) -> bool {
+pub(super) fn active(p: &Overlay) -> bool {
     if SHARED.own(p) != 0 {
         return p.clone().call("lens_active", &[]).booleanize();
     }
