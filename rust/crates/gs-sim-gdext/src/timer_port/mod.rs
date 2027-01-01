@@ -2,6 +2,7 @@
 //! stay here; a rendered frame is one call for the clock and one for the pose.
 
 mod hud;
+pub(crate) mod playback;
 mod zone;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -57,6 +58,49 @@ impl GSSimGhost {
             })
             .collect();
     }
+
+    /// The pose at [param seconds], blended between frames but never across a teleport.
+    fn pose(&self, tick_rate: i64, seconds: f64) -> Option<Frame> {
+        let &last = self.frames.last()?;
+        let exact = seconds * tick_rate as f64;
+        let index = exact.floor();
+        if index < 0.0 {
+            return Some(self.frames[0]);
+        }
+        if index as usize >= self.frames.len() - 1 {
+            return Some(last);
+        }
+        let a = self.frames[index as usize];
+        let b = self.frames[index as usize + 1];
+        let t = if b.flags & TELEPORT != 0 {
+            0.0
+        } else {
+            exact - index
+        };
+        // The short way round: 179 and -179 degrees are two apart.
+        let turn = (b.yaw - a.yaw + 180.0).rem_euclid(360.0) - 180.0;
+        Some(Frame {
+            position: a.position.lerp(b.position, t as f32),
+            yaw: a.yaw + turn * t,
+            pitch: a.pitch + (b.pitch - a.pitch) * t,
+            flags: a.flags,
+            buttons: 0,
+        })
+    }
+}
+
+/// [param time] moved on by [param step] on a run of [param total] seconds, and whether it still plays: an end stops it
+/// unless it loops.
+fn moved(time: f64, step: f64, total: f64, looping: bool) -> (f64, bool) {
+    let time = time + step;
+    if total <= 0.0 || (0.0..=total).contains(&time) {
+        return (time, true);
+    }
+    if !looping {
+        return (time.clamp(0.0, total), false);
+    }
+    let over = time % total;
+    (if time > total { over } else { total + over }, true)
 }
 
 #[godot_api]
@@ -66,21 +110,8 @@ impl GSSimGhost {
     #[func]
     fn advance(&self, time: f64, step: f64, total: f64, looping: bool) -> PackedFloat64Array {
         crate::calls::hit("GSSimGhost.advance");
-        let mut time = time + step;
-        let mut playing = 1.0;
-        if total > 0.0 && (time > total || time < 0.0) {
-            if looping {
-                time = if time > total {
-                    time % total
-                } else {
-                    total + time % total
-                };
-            } else {
-                time = if time > total { total } else { 0.0 };
-                playing = 0.0;
-            }
-        }
-        PackedFloat64Array::from(&[time, playing][..])
+        let (time, playing) = moved(time, step, total, looping);
+        PackedFloat64Array::from(&[time, f64::from(u8::from(playing))][..])
     }
 
     /// Writes the pose at [param seconds] into [param out] (a `GSTimerReplay.Frame`), blended
@@ -95,32 +126,8 @@ impl GSSimGhost {
     ) -> bool {
         crate::calls::hit("GSSimGhost.sample");
         self.read(&replay);
-        let Some(&last) = self.frames.last() else {
+        let Some(pose) = self.pose(tick_rate, seconds) else {
             return false;
-        };
-        let exact = seconds * tick_rate as f64;
-        let index = exact.floor();
-        let pose = if index < 0.0 {
-            self.frames[0]
-        } else if index as usize >= self.frames.len() - 1 {
-            last
-        } else {
-            let a = self.frames[index as usize];
-            let b = self.frames[index as usize + 1];
-            let t = if b.flags & TELEPORT != 0 {
-                0.0
-            } else {
-                exact - index
-            };
-            // The short way round: 179 and -179 degrees are two apart.
-            let turn = (b.yaw - a.yaw + 180.0).rem_euclid(360.0) - 180.0;
-            Frame {
-                position: a.position.lerp(b.position, t as f32),
-                yaw: a.yaw + turn * t,
-                pitch: a.pitch + (b.pitch - a.pitch) * t,
-                flags: a.flags,
-                buttons: 0,
-            }
         };
         out.set("position", &pose.position.to_variant());
         out.set("yaw", &pose.yaw.to_variant());

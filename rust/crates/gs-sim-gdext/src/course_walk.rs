@@ -13,6 +13,7 @@ use crate::hull_step;
 use crate::names::{alive, names, read, write};
 use crate::player_controller::drive::{new_command, walk_one};
 use crate::stock::Stock;
+use crate::timer_port::playback;
 
 type Obj = Gd<Object>;
 
@@ -22,9 +23,9 @@ const REPLAY_HOLD: f64 = 2.0;
 static WALKER: Stock = Stock::new("gs_fps_roster_walk.gd", &["tick", "walk"]);
 
 names!(Keys {
-    advance, controller, has_camera, hold = "_replay_hold",
-    moving = "_replay_moving", own_tick = "_own_tick", pitch, position, previous = "_replay_previous", progress, replay,
-    sample, sampler, seek, settling = "gs_load_gate_settling", state, tick, velocity, yaw,
+    controller, has_camera, hold = "_replay_hold",
+    moving = "_replay_moving", own_tick = "_own_tick", pitch, position, previous = "_replay_previous", replay, sample,
+    sampler, settling = "gs_load_gate_settling", state, tick, velocity, yaw,
 });
 
 thread_local! {
@@ -120,11 +121,10 @@ fn step(k: &Keys, player: Obj, walk: Option<&Obj>, tick: i64, delta: f64) {
 
 /// A ghost's tick: the replay's pose goes straight into the state, and at its end it stands a moment and starts again.
 fn play(k: &Keys, mut player: Obj, mut replay: Obj, delta: f64) {
-    replay.call(&k.advance, &[delta.to_variant()]);
-    let Ok(Some(frame)) = replay.call(&k.sample, &[]).try_to::<Option<Gd<Object>>>() else {
+    let Some(played) = playback::play(&mut replay, delta) else {
         return;
     };
-    let at: Vector3 = read(&frame, &k.position);
+    let at = played.at;
     let state = alive::<Object>(&player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state));
     if let Some(mut state) = state {
         let speed = if read(&player, &k.moving) {
@@ -134,23 +134,22 @@ fn play(k: &Keys, mut player: Obj, mut replay: Obj, delta: f64) {
         };
         write(&mut state, &k.velocity, speed);
         write(&mut state, &k.position, at);
-        state.set(&k.yaw, &frame.get(&k.yaw));
-        state.set(&k.pitch, &frame.get(&k.pitch));
+        write(&mut state, &k.yaw, played.yaw);
+        write(&mut state, &k.pitch, played.pitch);
     }
     write(&mut player, &k.moving, true);
     write(&mut player, &k.previous, at);
     if let Ok(mut body) = player.clone().try_cast::<Node3D>() {
         body.set_global_position(at);
     }
-    let done: f64 = replay.call(&k.progress, &[]).try_to().unwrap_or_default();
-    if done < 1.0 {
+    if played.done < 1.0 {
         return;
     }
     let held = read::<f64>(&player, &k.hold) + delta;
     write(&mut player, &k.moving, false);
     if held >= REPLAY_HOLD {
         write(&mut player, &k.hold, 0.0_f64);
-        replay.call(&k.seek, &[0.0_f64.to_variant()]);
+        playback::rewind(&mut replay);
     } else {
         write(&mut player, &k.hold, held);
     }
