@@ -240,7 +240,9 @@ fn watch(game: &Obj) {
         map.call("kill_height", &[]).to::<f64>()
     };
     let people = players(game);
-    for id in round.bind().fallen(people.clone(), floor).iter_shared() {
+    // Read first: a death heard by the round may write to it.
+    let fallen = round.bind().fallen(people.clone(), floor);
+    for id in fallen.iter_shared() {
         let Some(player) = people.get(&id).and_then(|p| p.try_to::<Obj>().ok()) else {
             continue;
         };

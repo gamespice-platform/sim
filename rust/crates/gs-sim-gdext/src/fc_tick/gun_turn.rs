@@ -392,6 +392,8 @@ fn end_turns(game: &Obj, guns: &mut Obj, world: &Gd<GSSimWorld>, t: &mut Orders)
     roster.set("ended", &total.to_variant());
     let posted = varray![&guns.get("post_moves"), &guns.get("post_outcomes")];
     let lists = varray![&t.ordered.to_variant(), &t.moves.to_variant()];
+    // Read first: a script turn taken by `finish` may write to the world.
+    let fired = world.bind().fired();
     let post_ids = t.turned.bind().finish(
         left,
         t.ids.clone(),
@@ -400,7 +402,7 @@ fn end_turns(game: &Obj, guns: &mut Obj, world: &Gd<GSSimWorld>, t: &mut Orders)
         t.by_script.clone(),
         t.outcomes.clone(),
         t.at.clone(),
-        world.bind().fired(),
+        fired,
         t.exporter.clone(),
         global("GSWeaponOutcome")?,
         posted.upcast_any_array(),
