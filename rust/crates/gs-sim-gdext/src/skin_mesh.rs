@@ -30,6 +30,7 @@ impl GSSimSkinMesh {
 
     #[func]
     pub(crate) fn surfaces(mesh: Option<Gd<Mesh>>, cache: Gd<Object>) -> VarArray {
+        crate::calls::hit("GSSimSkinMesh.surfaces");
         let Some(mesh) = mesh else {
             return VarArray::new();
         };

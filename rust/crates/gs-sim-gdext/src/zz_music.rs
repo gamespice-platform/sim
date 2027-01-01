@@ -197,26 +197,31 @@ pub struct GSSimZzMusic {}
 impl GSSimZzMusic {
     #[func]
     fn music(mut audio: Obj, id: StringName) {
+        crate::calls::hit("GSSimZzMusic.music");
         bed(&mut audio, &id)
     }
     #[func]
     fn brute(mut audio: Obj, on: bool) {
+        crate::calls::hit("GSSimZzMusic.brute");
         let _entered = crate::stock::entered(&audio, "brute_layer");
         brute(&mut audio, on)
     }
     #[func]
     fn duck(mut audio: Obj, holder: StringName, seconds: f64) {
+        crate::calls::hit("GSSimZzMusic.duck");
         let _entered = crate::stock::entered(&audio, "_duck_music");
         duck(&mut audio, &holder, seconds)
     }
     #[func]
     fn defib(mut audio: Obj, id: StringName, point: Vector3) -> i64 {
+        crate::calls::hit("GSSimZzMusic.defib");
         let _entered = crate::stock::entered(&audio, "defib");
         defib(&mut audio, &id, point)
     }
     /// `audio` is the `ZzAudio` that holds the fade.
     #[func]
     fn advance(mut audio: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimZzMusic.advance");
         let _entered = crate::stock::entered(&audio, "advance_music");
         crate::calls::hit("GSSimZzMusic.advance");
         advance(&mut audio, delta);

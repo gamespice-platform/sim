@@ -1592,10 +1592,12 @@ fn stock_mode(arms: &mut Gd<Node3D>) {
 impl GSSimViewArms {
     #[func]
     fn set_grip(mut arms: Gd<Node3D>, grip: Variant) {
+        crate::calls::hit("GSSimViewArms.set_grip");
         stock_grip(&mut arms, grip)
     }
     #[func]
     fn apply_mode(mut arms: Gd<Node3D>) {
+        crate::calls::hit("GSSimViewArms.apply_mode");
         stock_mode(&mut arms)
     }
 }

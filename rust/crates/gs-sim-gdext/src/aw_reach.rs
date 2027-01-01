@@ -88,6 +88,7 @@ pub struct GSSimAwArms {
 impl GSSimAwArms {
     #[func]
     fn hand_targets(pose: StringName, grip: Vector3, fore: Vector3, rigged: bool) -> VarDictionary {
+        crate::calls::hit("GSSimAwArms.hand_targets");
         KEYS.with(|k| {
             let (shoulder, left, left_shoulder) = targets(k, &pose, grip, fore, rigged, false);
             points(k, grip, shoulder, left, left_shoulder)

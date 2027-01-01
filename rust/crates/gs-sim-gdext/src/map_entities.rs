@@ -693,6 +693,7 @@ impl GSSimMapIo {
         actor: Variant,
         caller: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapIo.accept_entity");
         accept_stock(
             &mut io,
             &mut node,
@@ -704,49 +705,60 @@ impl GSSimMapIo {
     }
     #[func]
     fn report_state(&self, mut io: Obj, node: Obj, key: GString, value: Variant) {
+        crate::calls::hit("GSSimMapIo.report_state");
         report_stock(&mut io, &node, &key.to_string(), value);
     }
     #[func]
     fn set_enabled(&self, mut io: Obj, mut node: Obj, on: bool) {
+        crate::calls::hit("GSSimMapIo.set_enabled");
         enable_stock(&mut io, &mut node, on);
     }
     #[func]
     fn set_parent(&self, mut io: Obj, mut node: Obj, param: GString) {
+        crate::calls::hit("GSSimMapIo.set_parent");
         parent_stock(&mut io, &mut node, &param);
     }
     #[func]
     fn add_output(&self, mut io: Obj, mut node: Obj, param: GString) {
+        crate::calls::hit("GSSimMapIo.add_output");
         add_output_stock(&mut io, &mut node, &param);
     }
     #[func]
     fn origin(&self, io: Obj, mut node: Obj) -> Vector3 {
+        crate::calls::hit("GSSimMapIo.origin");
         let _entered = crate::stock::entered(&node, "origin");
         origin_stock(&mut node, &io)
     }
     #[func]
     fn kill(&self, mut io: Obj, mut node: Obj) {
+        crate::calls::hit("GSSimMapIo.kill");
         kill_stock(&mut io, &mut node);
     }
     #[func]
     fn kill_hierarchy(&self, mut io: Obj, mut node: Obj) {
+        crate::calls::hit("GSSimMapIo.kill_hierarchy");
         let _entered = crate::stock::entered(&io, "kill_hierarchy");
         hierarchy_stock(&mut io, &mut node);
     }
     #[func]
     fn rename(&self, mut io: Obj, mut node: Obj, name: GString) {
+        crate::calls::hit("GSSimMapIo.rename");
         rename_stock(&mut io, &mut node, &name.to_string());
     }
     #[func]
     fn event(&self, mut io: Obj, name: GString, data: VarDictionary) {
+        crate::calls::hit("GSSimMapIo.event");
         event_stock(&mut io, &name.to_string(), data);
     }
     #[func]
     fn move_body(&self, mut io: Obj, body: Variant, motion: Variant) {
+        crate::calls::hit("GSSimMapIo.move_body");
         let _entered = crate::stock::entered(&io, "move_body");
         move_stock(&mut io, body, motion);
     }
     #[func]
     fn damage(&self, mut io: Obj, body: Variant, amount: f64, kind: GString, attacker: Variant) {
+        crate::calls::hit("GSSimMapIo.damage");
         let _entered = crate::stock::entered(&io, "damage");
         damage_stock(&mut io, body, amount, &kind.to_variant(), &attacker);
     }

@@ -554,6 +554,7 @@ impl GSSimToyBox {
         victims: AnyArray,
         delta: f64,
     ) -> Array<VarDictionary> {
+        crate::calls::hit("GSSimToyBox.rolling");
         let _entered = crate::stock::entered(&rule, "scan");
         rolling_hits(&mut rule, &box_, &victims, delta)
             .into_iter()

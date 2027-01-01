@@ -186,6 +186,7 @@ impl GSSimSurfProbe {
     /// `is_surfing` itself.
     #[func]
     fn of_rules(mut rules: Gd<Object>) -> Option<Gd<GSSimSurfProbe>> {
+        crate::calls::hit("GSSimSurfProbe.of_rules");
         crate::audio_nodes::follow::rules_probe(&mut rules)
     }
 
@@ -215,6 +216,7 @@ impl GSSimSurfProbe {
     /// (volume, pitch) of the glide of `rules` at `speed` m/s: what their stock `shape` says.
     #[func]
     fn glide(rules: Gd<Object>, speed: f64) -> Vector2 {
+        crate::calls::hit("GSSimSurfProbe.glide");
         let num = |key: &str| crate::game_frame::num(&rules, key);
         let curve = SlideCurve::from_slice(&[
             num("quiet_speed"),

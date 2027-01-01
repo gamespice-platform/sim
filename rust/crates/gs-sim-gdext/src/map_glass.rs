@@ -276,20 +276,24 @@ impl GSSimMapIo {
         by: StringName,
         actor: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapIo.glass_hurt");
         hit(&mut pane, amount, at, by, actor)
     }
     #[func]
     fn glass_break(mut pane: Gd<Node3D>, at: Vector3, by: StringName) {
+        crate::calls::hit("GSSimMapIo.glass_break");
         shatter(&mut pane, at, by)
     }
     #[func]
     fn glass_remove(mut pane: Gd<Node3D>) {
+        crate::calls::hit("GSSimMapIo.glass_remove");
         if !flag(&pane.clone().upcast(), "_broken") {
             vanish(&mut pane);
         }
     }
     #[func]
     fn glass_mend(mut pane: Gd<Node3D>) {
+        crate::calls::hit("GSSimMapIo.glass_mend");
         restore(&mut pane)
     }
 }

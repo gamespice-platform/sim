@@ -42,6 +42,7 @@ impl GSSimAwRig {
         hand_frame: Basis,
         palm_offset: Vector3,
     ) {
+        crate::calls::hit("GSSimAwRig.bind_arm");
         if bones.len() != 18
             || bones.iter_shared().any(|bone| {
                 bone < 0 || bone as usize >= directions.len() || !lengths.contains_key(bone)

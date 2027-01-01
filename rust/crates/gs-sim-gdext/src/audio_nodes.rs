@@ -183,6 +183,7 @@ pub struct GSSimBodyAudioNode {
 impl GSSimBodyAudioNode {
     #[func]
     fn set_surf_rules(&mut self, rules: Option<Gd<RefCounted>>) {
+        crate::calls::hit("GSSimBodyAudioNode.set_surf_rules");
         if self.surf_rules == rules {
             return;
         }

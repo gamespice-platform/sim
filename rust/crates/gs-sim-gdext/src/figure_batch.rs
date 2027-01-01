@@ -145,6 +145,7 @@ impl GSSimFigureBatch {
         hit: StringName,
         blend: f64,
     ) {
+        crate::calls::hit("GSSimFigureBatch.configure");
         self.driver = Some(Driver {
             steps,
             tuning,
@@ -406,6 +407,7 @@ impl GSSimFigureQueue {
     /// Adds [param figure] to this frame's call.
     #[func]
     pub(crate) fn add(&mut self, figure: Variant, speed: f64, delta: f64) {
+        crate::calls::hit("GSSimFigureQueue.add");
         self.figures.push(&figure);
         self.speeds.push(speed);
         self.deltas.push(delta);
@@ -414,6 +416,7 @@ impl GSSimFigureQueue {
     /// How many figures wait for [method flush].
     #[func]
     fn queued(&self) -> i64 {
+        crate::calls::hit("GSSimFigureQueue.queued");
         self.speeds.len() as i64
     }
 

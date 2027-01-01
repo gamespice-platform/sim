@@ -196,6 +196,7 @@ impl GSSimCopter {
     /// leaves its ceiling, or goes over or rights itself.
     #[func]
     fn drive_chassis(&self, mut chassis: Gd<Object>, command: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimCopter.drive_chassis");
         if delta <= 0.0 {
             return;
         }

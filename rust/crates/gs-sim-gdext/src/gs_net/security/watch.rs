@@ -24,6 +24,7 @@ pub struct GSSimSecurityWatch {
 impl GSSimSecurityWatch {
     #[func(gd_self)]
     fn _on_client_disconnected(this: Gd<Self>, session: Option<Obj>, _reason: GString) {
+        crate::calls::hit("GSSimSecurityWatch._on_client_disconnected");
         let Some(session) = session else { return };
         let watch = this.upcast::<Object>();
         let raw = session.get("address").stringify();
@@ -49,6 +50,7 @@ impl GSSimSecurityWatch {
     }
     #[func(gd_self)]
     fn _on_rcon_auth_failed(this: Gd<Self>, address: GString, attempts: i64) {
+        crate::calls::hit("GSSimSecurityWatch._on_rcon_auth_failed");
         report(
             &this.upcast(),
             "rcon.auth_failed",
@@ -58,6 +60,7 @@ impl GSSimSecurityWatch {
     }
     #[func(gd_self)]
     fn _on_rcon_command(this: Gd<Self>, address: GString, command: GString) {
+        crate::calls::hit("GSSimSecurityWatch._on_rcon_command");
         report(
             &this.upcast(),
             "rcon.command",

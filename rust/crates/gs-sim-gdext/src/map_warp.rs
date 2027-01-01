@@ -232,14 +232,17 @@ pub(crate) fn landing(player: &mut Obj, at: Vector3, yaw: f64) {
 impl GSSimFpsBody {
     #[func]
     fn teleport_controller(mut controller: Obj, at: Vector3, yaw: f64, pitch: f64) {
+        crate::calls::hit("GSSimFpsBody.teleport_controller");
         stock(&mut controller, at, yaw, pitch);
     }
     #[func]
     fn forget_drawn(mut player: Obj) {
+        crate::calls::hit("GSSimFpsBody.forget_drawn");
         forget(&mut player);
     }
     #[func]
     fn volume_landing(mut player: Obj, at: Vector3, yaw: f64) {
+        crate::calls::hit("GSSimFpsBody.volume_landing");
         send(&mut player, at, yaw);
     }
 }

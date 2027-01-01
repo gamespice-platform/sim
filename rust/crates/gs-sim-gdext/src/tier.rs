@@ -258,6 +258,7 @@ impl GSSimThinkTier {
         ids: PackedInt32Array,
         positions: PackedVector3Array,
     ) {
+        crate::calls::hit("GSSimThinkTier.begin_tier");
         begin_stock(&mut tiers, players, eyes, looks, ids, positions);
     }
 }

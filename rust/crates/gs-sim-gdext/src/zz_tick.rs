@@ -759,6 +759,7 @@ impl GSSimZzTick {
         bash: f64,
         weather: Option<Obj>,
     ) {
+        crate::calls::hit("GSSimZzTick.step_phys_props");
         let Some(mut field) = obj(&props, "field") else {
             return;
         };
@@ -1109,12 +1110,14 @@ impl godot::classes::INode3D for GSSimZzGameNode {
 impl GSSimZzGameNode {
     #[func]
     fn simulate(&mut self, delta: f64) {
+        crate::calls::hit("GSSimZzGameNode.simulate");
         let game = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         GSSimZzTick::counted(game, delta);
     }
     #[func]
     fn tick_once(&mut self, tick: i64) {
+        crate::calls::hit("GSSimZzGameNode.tick_once");
         let game = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         GSSimZzTick::tick_once(game, tick);

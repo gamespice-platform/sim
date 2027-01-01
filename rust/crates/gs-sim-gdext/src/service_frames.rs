@@ -177,6 +177,7 @@ impl GSSimMatchmakerNode {
     /// `GSMmQueue.form`: every match `queue` can make at `now`. Matched tickets leave it.
     #[func]
     fn form_matches(mut queue: Obj, now: f64) -> VarArray {
+        crate::calls::hit("GSSimMatchmakerNode.form_matches");
         maker::stock_form(&mut queue, now)
             .iter()
             .map(|made| made.to_variant())
@@ -192,6 +193,7 @@ impl GSSimMatchmakerNode {
         per_side: i64,
         limit: i64,
     ) -> VarArray {
+        crate::calls::hit("GSSimMatchmakerNode.split_sides");
         maker::balance(&sizes, &strengths, sides, per_side, limit)
     }
 }

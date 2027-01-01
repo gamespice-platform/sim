@@ -570,12 +570,14 @@ pub struct GSSimPackInput {}
 impl GSSimPackInput {
     #[func]
     fn wheel(mut host: Obj, step: i64, copter: bool) {
+        crate::calls::hit("GSSimPackInput.wheel");
         if !covered(&host) && mode(&host) == 0 {
             wheel(&mut host, step, copter);
         }
     }
     #[func]
     fn key(mut host: Obj, event: Event, copter: bool) -> bool {
+        crate::calls::hit("GSSimPackInput.key");
         let watching = mode(&host) != 0;
         weapon_key(&mut host, &event, copter, watching)
     }

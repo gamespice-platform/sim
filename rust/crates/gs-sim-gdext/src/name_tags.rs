@@ -247,6 +247,7 @@ impl GSSimNameTags {
 impl GSSimNameTags {
     #[func]
     fn configure_fc(&mut self, rules: Gd<Object>, tag_script: Gd<Object>) {
+        crate::calls::hit("GSSimNameTags.configure_fc");
         self.fc = Some((rules, tag_script));
     }
 

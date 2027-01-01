@@ -445,6 +445,7 @@ impl GSSimMapIo {
         exclude: Array<Rid>,
         team: i64,
     ) -> VarDictionary {
+        crate::calls::hit("GSSimMapIo.aim_use");
         aimed(&rules, space, from, dir, exclude, team).unwrap_or_default()
     }
     #[func]
@@ -457,27 +458,33 @@ impl GSSimMapIo {
         at: Vector3,
         team: i64,
     ) -> VarDictionary {
+        crate::calls::hit("GSSimMapIo.press_use");
         press(&rules, index, user, actor, at, team)
     }
     #[func]
     fn release_use(&self, rules: Obj, user: Variant) {
+        crate::calls::hit("GSSimMapIo.release_use");
         release_stock(&rules, user)
     }
     #[func]
     fn reach_use(&self, rules: Obj, info: VarDictionary) -> bool {
+        crate::calls::hit("GSSimMapIo.reach_use");
         stock_reach(&rules, &info)
     }
     #[func]
     fn mover_touch(&self, mut io: Obj, mut node: Obj, actor: Variant) -> bool {
+        crate::calls::hit("GSSimMapIo.mover_touch");
         let _entered = crate::stock::entered(&node, "touched");
         mover_touch(&mut io, &mut node, actor)
     }
     #[func]
     fn mover_state(&self, node: Obj) -> StringName {
+        crate::calls::hit("GSSimMapIo.mover_state");
         mover_state(&node)
     }
     #[func]
     fn use_entity(&self, mut io: Obj, index: i64, actor: Variant) -> bool {
+        crate::calls::hit("GSSimMapIo.use_entity");
         let _entered = crate::stock::entered(&io, "use");
         lookup(&io, index).is_some_and(|mut node| operate(&mut io, &mut node, actor))
     }

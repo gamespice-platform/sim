@@ -229,6 +229,7 @@ impl IControl for GSSimHudWidgetNode {
 impl GSSimHudWidgetNode {
     #[func]
     fn _source_alive(&self, source: Callable) -> bool {
+        crate::calls::hit("GSSimHudWidgetNode._source_alive");
         read(&source).booleanize()
     }
     #[func(gd_self)]

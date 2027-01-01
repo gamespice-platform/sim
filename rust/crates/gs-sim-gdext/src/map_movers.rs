@@ -225,16 +225,19 @@ pub struct GSSimMapMotion {}
 impl GSSimMapMotion {
     #[func]
     fn fraction(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        crate::calls::hit("GSSimMapMotion.fraction");
         motion(&node, "slide").travel(tick, rate)
     }
 
     #[func]
     fn angle(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        crate::calls::hit("GSSimMapMotion.angle");
         motion(&node, "spin").travel(tick, rate)
     }
 
     #[func]
     fn velocity(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        crate::calls::hit("GSSimMapMotion.velocity");
         spin_velocity(&motion(&node, "spin"), tick, rate)
     }
 
@@ -247,11 +250,13 @@ impl GSSimMapMotion {
         param: GString,
         actor: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapMotion.order");
         crate::map_orders::input(&mut io, &mut node, &name.to_string(), &param, actor)
     }
 
     #[func]
     fn press(&self, mut node: Gd<Object>, mut io: Gd<Object>, actor: Variant) {
+        crate::calls::hit("GSSimMapMotion.press");
         if let Ok(record) = node.get("mover").try_to::<Gd<Object>>() {
             crate::map_orders::press(&mut io, &mut node, &record, actor);
         }
@@ -259,26 +264,31 @@ impl GSSimMapMotion {
 
     #[func]
     fn drive(&self, mut node: Gd<Object>, mut io: Gd<Object>, direction: f64, speed: f64) {
+        crate::calls::hit("GSSimMapMotion.drive");
         crate::map_orders::drive(&mut io, &mut node, direction, speed);
     }
 
     #[func]
     fn distance(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        crate::calls::hit("GSSimMapMotion.distance");
         motion(&node, "path").travel(tick, rate)
     }
 
     #[func]
     fn point(&self, node: Gd<Object>, distance: f64) -> Vector3 {
+        crate::calls::hit("GSSimMapMotion.point");
         vector(path(&node, false).point(distance, &motion(&node, "path")))
     }
 
     #[func]
     fn yaw(&self, node: Gd<Object>, distance: f64) -> f64 {
+        crate::calls::hit("GSSimMapMotion.yaw");
         path(&node, true).yaw(distance, &motion(&node, "path"))
     }
 
     #[func]
     fn travel(&self, node: Gd<Object>, tick: i64, rate: i64) -> f64 {
+        crate::calls::hit("GSSimMapMotion.travel");
         let Ok(record) = node.get("mover").try_to::<Gd<Object>>() else {
             return 0.0;
         };
@@ -287,6 +297,7 @@ impl GSSimMapMotion {
 
     #[func]
     fn pose(&self, node: Gd<Object>, travel: f64) -> Transform3D {
+        crate::calls::hit("GSSimMapMotion.pose");
         read(&node).map_or(Transform3D::IDENTITY, |(track, _)| {
             transform(&track.pose(travel))
         })
@@ -294,11 +305,13 @@ impl GSSimMapMotion {
 
     #[func]
     fn move_to(&self, mut node: Gd<Object>, mut io: Gd<Object>, target: f64) {
+        crate::calls::hit("GSSimMapMotion.move_to");
         move_to(&mut node, &mut io, target);
     }
 
     #[func]
     fn blocked(&self, mut node: Gd<Object>, mut io: Gd<Object>, info: AnyDictionary) {
+        crate::calls::hit("GSSimMapMotion.blocked");
         crate::map_press::blocked_stock(&mut node, &mut io, info);
     }
 }

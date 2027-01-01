@@ -513,16 +513,19 @@ pub(crate) fn ranked(
 impl GSSimNetTables {
     #[func]
     fn prepare_grid(mut interest: Gd<Object>, identities: Variant) {
+        crate::calls::hit("GSSimNetTables.prepare_grid");
         crate::net_interest::strategy::prepare_grid(&mut interest, &identities);
     }
 
     #[func]
     fn grid_candidates(interest: Gd<Object>, observer: Variant, identities: Variant) -> Variant {
+        crate::calls::hit("GSSimNetTables.grid_candidates");
         crate::net_interest::strategy::grid_candidates(&interest, &observer, &identities)
     }
 
     #[func]
     fn note_cap(interest: Gd<Object>, peer: i64, count: i64, cap: i64, context: Variant) {
+        crate::calls::hit("GSSimNetTables.note_cap");
         crate::net_interest::cap_edge(&interest, peer, count, cap, &context);
     }
 

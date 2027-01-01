@@ -332,10 +332,12 @@ pub(crate) fn controller_mode(script: Gd<Script>) -> i64 {
 impl GSSimRosterTick {
     #[func]
     fn lane_mode(script: Gd<Script>) -> i64 {
+        crate::calls::hit("GSSimRosterTick.lane_mode");
         controller_mode(script)
     }
     #[func]
     fn allow_lane_hooks(&mut self) {
+        crate::calls::hit("GSSimRosterTick.allow_lane_hooks");
         self.allow_hooks = true;
         self.plain.clear();
     }

@@ -210,16 +210,19 @@ impl GSSimZzPins {
         victim: StringName,
         kind: StringName,
     ) -> bool {
+        crate::calls::hit("GSSimZzPins.pin");
         let _entered = crate::stock::entered(&pins, "pin");
         pin(&mut pins, entity, &npc, &victim, &kind)
     }
     #[func]
     fn victim_of(mut pins: Gd<Object>, entity: i64) -> StringName {
+        crate::calls::hit("GSSimZzPins.victim_of");
         let _entered = crate::stock::entered(&pins, "victim_of");
         victim_of(&mut pins, entity)
     }
     #[func]
     fn release_by(mut pins: Gd<Object>, entity: i64, why: StringName) {
+        crate::calls::hit("GSSimZzPins.release_by");
         let _entered = crate::stock::entered(&pins, "release_by");
         release_by(&mut pins, entity, &why.to_string())
     }

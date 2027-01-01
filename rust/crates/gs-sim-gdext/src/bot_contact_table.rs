@@ -98,6 +98,7 @@ impl GSSimBotContactTable {
 
     #[func]
     fn reset_index(&self) {
+        crate::calls::hit("GSSimBotContactTable.reset_index");
         let mut index = self.index.lock().unwrap_or_else(PoisonError::into_inner);
         index.ids.clear();
         index.by_id.clear();
@@ -107,6 +108,7 @@ impl GSSimBotContactTable {
 
     #[func]
     fn add_index(&self, id: i64) {
+        crate::calls::hit("GSSimBotContactTable.add_index");
         let mut index = self.index.lock().unwrap_or_else(PoisonError::into_inner);
         let row = index.ids.len();
         index.ids.push(id);
@@ -116,6 +118,7 @@ impl GSSimBotContactTable {
 
     #[func]
     fn row_of(&self, id: i64) -> i64 {
+        crate::calls::hit("GSSimBotContactTable.row_of");
         let index = self.index.lock().unwrap_or_else(PoisonError::into_inner);
         index.by_id.get(&id).map_or(-1, |&row| row as i64)
     }

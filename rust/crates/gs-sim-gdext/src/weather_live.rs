@@ -176,6 +176,7 @@ impl GSSimWeather {
     /// The world's light as it was before the flash, and no bolt: for a weather that is taken down.
     #[func]
     fn end_flash(&self, node: Gd<Node3D>) {
+        crate::calls::hit("GSSimWeather.end_flash");
         let mut node = node;
         self.stop_flash(&mut node);
     }
@@ -189,6 +190,7 @@ impl GSSimWeather {
         top: Vector3,
         bottom: Vector3,
     ) -> Array<PackedVector3Array> {
+        crate::calls::hit("GSSimWeather.bolt_points");
         self.lines(&doc, slot, top, bottom)
             .iter()
             .map(|line| line.iter().map(|&p| vector(p)).collect())
@@ -203,6 +205,7 @@ impl GSSimWeather {
         viewer: Vector3,
         width: f64,
     ) -> Gd<godot::classes::ArrayMesh> {
+        crate::calls::hit("GSSimWeather.bolt_mesh");
         let lines: Vec<Vec<[f32; 3]>> = lines
             .iter_shared()
             .map(|line| line.as_slice().iter().map(|&p| point(p)).collect())

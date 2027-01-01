@@ -502,6 +502,7 @@ pub struct GSSimHazardPool {
 impl GSSimHazardPool {
     #[func]
     fn advance(&self, mut pool: Gd<Object>, now: f64, delta: f64) {
+        crate::calls::hit("GSSimHazardPool.advance");
         let areas = pool.get("areas").to::<VarDictionary>();
         if areas.is_empty() && pool.get("_stood").to::<VarDictionary>().is_empty() {
             return;

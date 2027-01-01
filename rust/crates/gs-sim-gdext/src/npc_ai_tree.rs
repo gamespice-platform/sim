@@ -360,6 +360,7 @@ impl GSSimNpcAiTree {
     /// The script of every stock node class, at the index of its kind in `GSNpcAiNode.Kind`; null for `OPAQUE`.
     #[func]
     fn stock(&self, classes: AnyArray) {
+        crate::calls::hit("GSSimNpcAiTree.stock");
         plan::set_stock(&classes);
     }
 
@@ -407,6 +408,7 @@ impl GSSimNpcAiTree {
     /// Whether the last tree run is walked here.
     #[func]
     fn is_walking(&self) -> bool {
+        crate::calls::hit("GSSimNpcAiTree.is_walking");
         self.plan.borrow().is_some()
     }
 

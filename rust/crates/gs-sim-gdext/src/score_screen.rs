@@ -55,6 +55,7 @@ impl IHBoxContainer for GSSimTableRow {
 impl GSSimTableRow {
     #[func]
     fn changed(&mut self, hot: bool) {
+        crate::calls::hit("GSSimTableRow.changed");
         self.hot = hot;
         self.base_mut().queue_redraw();
     }

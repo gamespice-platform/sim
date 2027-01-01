@@ -293,10 +293,12 @@ pub(crate) fn view(node: &Obj) {
 impl GSSimMapIo {
     #[func]
     fn charge_state(&self, node: Obj, team: i64) -> StringName {
+        crate::calls::hit("GSSimMapIo.charge_state");
         stock_state(&node, team)
     }
     #[func]
     fn charge_touch(&self, mut io: Obj, mut node: Obj, actor: Variant) -> bool {
+        crate::calls::hit("GSSimMapIo.charge_touch");
         touch_stock(&mut io, &mut node, actor)
     }
     #[func]
@@ -310,10 +312,12 @@ impl GSSimMapIo {
         seconds: f64,
         still: Callable,
     ) {
+        crate::calls::hit("GSSimMapIo.charge_hold");
         hold_stock(&mut io, &mut node, user, actor, team, seconds, still, None);
     }
     #[func]
     fn charge_release(&self, node: Obj, user: Variant) -> bool {
+        crate::calls::hit("GSSimMapIo.charge_release");
         release_stock(&node, &user)
     }
     #[func]
@@ -325,14 +329,17 @@ impl GSSimMapIo {
         param: GString,
         actor: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapIo.charge_input");
         input_stock(&mut io, &mut node, &name.to_string(), &param, &actor)
     }
     #[func]
     fn charge_wins(&self, mut io: Obj, node: Obj) -> i64 {
+        crate::calls::hit("GSSimMapIo.charge_wins");
         wins(&mut io, &node)
     }
     #[func]
     fn charge_view(&self, node: Obj) {
+        crate::calls::hit("GSSimMapIo.charge_view");
         view(&node)
     }
 }

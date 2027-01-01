@@ -381,6 +381,7 @@ impl GSSimSurfPilot {
     /// cannot go on here: the script pilots the rest of it.
     #[func]
     fn turn(&mut self, columns: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimSurfPilot.turn");
         self.decide(columns, None)
     }
 }

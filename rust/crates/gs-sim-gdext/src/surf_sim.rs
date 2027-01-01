@@ -420,6 +420,7 @@ impl GSSimAhead {
         reference: f64,
         path: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimAhead.forecast");
         let Some(slot) = parts(&sim, &state).filter(|slot| !slot.tun.is_empty()) else {
             return PackedFloat64Array::new();
         };
@@ -473,6 +474,7 @@ impl GSSimAhead {
         act: Callable,
         worth: Callable,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimAhead.pilot_turn");
         let columns = state.get("_f").to();
         let runner = Runner {
             sim: sim.clone(),

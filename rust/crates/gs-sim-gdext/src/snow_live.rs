@@ -158,6 +158,7 @@ impl GSSimSnowCover {
 
     #[func]
     fn attach_ticker(&self, node: Gd<Node3D>) -> Option<Gd<Node>> {
+        crate::calls::hit("GSSimSnowCover.attach_ticker");
         if SNOW.own(&node) != 0 {
             return None;
         }
@@ -724,6 +725,7 @@ impl GSSimWindSound {
 
     #[func]
     fn attach_ticker(&self, node: Gd<Node>) -> Option<Gd<Node>> {
+        crate::calls::hit("GSSimWindSound.attach_ticker");
         if WIND.own(&node) & 1 != 0 {
             return None;
         }
@@ -732,6 +734,7 @@ impl GSSimWindSound {
 
     #[func]
     fn set_speed(mut node: Gd<Node>, speed: f64) {
+        crate::calls::hit("GSSimWindSound.set_speed");
         let next = if speed.is_finite() { speed.max(0.) } else { 0. };
         if node.get("_speed").try_to::<f64>().ok() == Some(next) {
             return;

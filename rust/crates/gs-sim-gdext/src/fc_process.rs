@@ -128,6 +128,7 @@ impl INode for GSSimFcProcessSpans {
 impl GSSimFcProcessSpans {
     #[func]
     fn _on_process_frame(&mut self) {
+        crate::calls::hit("GSSimFcProcessSpans._on_process_frame");
         self.frame = self
             .cost
             .as_ref()
@@ -138,6 +139,7 @@ impl GSSimFcProcessSpans {
 
     #[func]
     fn _on_process_frame_late(&mut self) {
+        crate::calls::hit("GSSimFcProcessSpans._on_process_frame_late");
         self.late = self
             .cost
             .as_ref()
@@ -147,6 +149,7 @@ impl GSSimFcProcessSpans {
 
     #[func]
     fn _on_pre_draw(&mut self) {
+        crate::calls::hit("GSSimFcProcessSpans._on_pre_draw");
         let last = std::mem::take(&mut self.last);
         if last <= 0 {
             return;
@@ -158,6 +161,7 @@ impl GSSimFcProcessSpans {
 
     #[func]
     fn mq_mark(&mut self, name: StringName) {
+        crate::calls::hit("GSSimFcProcessSpans.mq_mark");
         if self.last == 0 {
             self.queue = None;
             return;
@@ -173,6 +177,7 @@ impl GSSimFcProcessSpans {
 
     #[func]
     fn _tail_msgq(&mut self) {
+        crate::calls::hit("GSSimFcProcessSpans._tail_msgq");
         if self.last == 0 {
             return;
         }
@@ -189,6 +194,7 @@ impl GSSimFcProcessSpans {
 
     #[func]
     fn _tail_timers(&mut self) {
+        crate::calls::hit("GSSimFcProcessSpans._tail_timers");
         let at = std::mem::take(&mut self.msgq);
         if at <= 0 {
             return;

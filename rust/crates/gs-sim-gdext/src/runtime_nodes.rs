@@ -130,6 +130,7 @@ pub struct GSSimWeaponScopeNode {
 impl GSSimWeaponScopeNode {
     #[func]
     fn set_fraction(&mut self, value: f64) {
+        crate::calls::hit("GSSimWeaponScopeNode.set_fraction");
         let value = value.clamp(0.0, 1.0);
         if self.fraction != value {
             self.fraction = value;
@@ -138,6 +139,7 @@ impl GSSimWeaponScopeNode {
     }
     #[func]
     fn set_lens_scale(&mut self, value: f64) {
+        crate::calls::hit("GSSimWeaponScopeNode.set_lens_scale");
         let value = value.clamp(0.05, 1.0);
         if self.lens_scale != value {
             self.lens_scale = value;
@@ -146,6 +148,7 @@ impl GSSimWeaponScopeNode {
     }
     #[func]
     fn set_mode(&mut self, value: i64) {
+        crate::calls::hit("GSSimWeaponScopeNode.set_mode");
         let value = value.clamp(1, 2);
         if self.mode != value {
             self.mode = value;
@@ -154,6 +157,7 @@ impl GSSimWeaponScopeNode {
     }
     #[func]
     fn set_clear(&mut self, value: f64) {
+        crate::calls::hit("GSSimWeaponScopeNode.set_clear");
         let value = value.clamp(0.0, 1.0);
         if self.clear != value {
             self.clear = value;

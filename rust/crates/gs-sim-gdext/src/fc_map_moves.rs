@@ -91,14 +91,17 @@ pub(crate) fn callback(fc: &Obj, method: &StringName, args: &[Variant]) -> bool 
 impl GSSimMapIo {
     #[func]
     fn fc_carry(&self, fc: Obj, id: i64, speed: Vector3) {
+        crate::calls::hit("GSSimMapIo.fc_carry");
         carry(&fc, id, speed);
     }
     #[func]
     fn fc_landing(&self, fc: Obj, id: i64, pose: Transform3D) {
+        crate::calls::hit("GSSimMapIo.fc_landing");
         landing(&fc, id, pose);
     }
     #[func]
     fn fc_damage(&self, fc: Obj, id: i64, amount: f64) {
+        crate::calls::hit("GSSimMapIo.fc_damage");
         damage(&fc, id, amount);
     }
 }

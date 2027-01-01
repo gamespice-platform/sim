@@ -391,18 +391,22 @@ impl GSSimMapIo {
         mask: i64,
         limit: f32,
     ) -> i64 {
+        crate::calls::hit("GSSimMapIo.shoot_map");
         trace(&world, space, from, to, amount, by, mask, limit)
     }
     #[func]
     fn hurt_entity(&self, mut io: Obj, index: i64, amount: f64, at: Vector3, by: Variant) -> bool {
+        crate::calls::hit("GSSimMapIo.hurt_entity");
         hurt_stock(&mut io, index, amount, at, by)
     }
     #[func]
     fn hurt_pane(&self, amount: f64, at: Vector3, by: Variant, mut io: Obj, index: i64) -> bool {
+        crate::calls::hit("GSSimMapIo.hurt_pane");
         hurt(&mut io, index, amount, at, by)
     }
     #[func]
     fn mover_shot(&self, mut io: Obj, mut node: Obj, amount: f64, actor: Variant) -> bool {
+        crate::calls::hit("GSSimMapIo.mover_shot");
         shot(&mut io, &mut node, amount, actor)
     }
     #[func]
@@ -414,6 +418,7 @@ impl GSSimMapIo {
         at: Vector3,
         actor: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapIo.breakable_hurt");
         damage(&mut io, &mut node, amount, at, actor)
     }
     #[func]
@@ -425,14 +430,17 @@ impl GSSimMapIo {
         param: GString,
         actor: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapIo.breakable_input");
         input_stock(&mut io, &mut node, &name.to_string(), &param, &actor)
     }
     #[func]
     fn breakable_view(node: Obj, key: GString, value: Variant) {
+        crate::calls::hit("GSSimMapIo.breakable_view");
         view_stock(&node, &key.to_string(), &value)
     }
     #[func]
     fn physbox_view(&self, io: Obj, mut node: Obj) {
+        crate::calls::hit("GSSimMapIo.physbox_view");
         let _entered = crate::stock::entered(&node, "tick_view");
         crate::map_movers::show_body(&mut node, &crate::map_movers::Now::read(io))
     }

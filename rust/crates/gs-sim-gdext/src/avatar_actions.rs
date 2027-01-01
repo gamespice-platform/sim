@@ -59,6 +59,7 @@ impl GSSimAvatarActionNode {
     /// The body of `GSAvatarActions.next`.
     #[func]
     fn next_entry(actions: Gd<Object>, kind: StringName) -> VarDictionary {
+        crate::calls::hit("GSSimAvatarActionNode.next_entry");
         let mut actions = actions;
         stock_next(&mut actions, &kind)
     }

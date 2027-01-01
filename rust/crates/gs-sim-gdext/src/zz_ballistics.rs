@@ -116,10 +116,12 @@ impl GSSimZzBallistics {
 
     #[func]
     fn build_mirrors(mut host: Gd<Node>) {
+        crate::calls::hit("GSSimZzBallistics.build_mirrors");
         build_mirrors(&mut host)
     }
     #[func]
     fn trace(mut host: Gd<Node>, bullets: Gd<Object>) {
+        crate::calls::hit("GSSimZzBallistics.trace");
         let _entered = crate::stock::entered(&host, "_trace");
         trace(&mut host, &bullets)
     }

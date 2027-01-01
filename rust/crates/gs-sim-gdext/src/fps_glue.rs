@@ -243,6 +243,7 @@ impl GSSimFpsSettle {
         delta: f64,
         tun: PackedFloat64Array,
     ) -> bool {
+        crate::calls::hit("GSSimFpsSettle.full_tick");
         let Ok(mut body) = motor.get("body").try_to::<Obj>() else {
             return false;
         };
@@ -277,6 +278,7 @@ impl GSSimFpsSettle {
         offset: i64,
         resident: bool,
     ) {
+        crate::calls::hit("GSSimFpsSettle.apply_counts");
         let Some(row) = answer.as_slice().get(offset as usize..) else {
             return;
         };
@@ -294,6 +296,7 @@ impl GSSimFpsSettle {
 
     #[func]
     fn settle_surface(&self, mut motor: Gd<Object>, mut state: Gd<Object>) {
+        crate::calls::hit("GSSimFpsSettle.settle_surface");
         stock_settle(&mut motor, &mut state);
     }
 

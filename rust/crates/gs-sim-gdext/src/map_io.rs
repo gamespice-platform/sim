@@ -233,6 +233,7 @@ pub(crate) struct GSSimMapIo {}
 impl GSSimMapIo {
     #[func]
     fn feed(&self, mut io: Gd<Object>, mut entity: Gd<Object>, held: VarDictionary) {
+        crate::calls::hit("GSSimMapIo.feed");
         feed_buttons(&mut io, &mut entity, &held);
     }
 
@@ -244,6 +245,7 @@ impl GSSimMapIo {
         source: Variant,
         activator: Variant,
     ) -> VarArray {
+        crate::calls::hit("GSSimMapIo.resolve");
         crate::map_queue::resolve_stock(&io, target, source, activator)
     }
 
@@ -256,6 +258,7 @@ impl GSSimMapIo {
         actor: Variant,
         param: GString,
     ) -> i64 {
+        crate::calls::hit("GSSimMapIo.fire");
         crate::map_queue::fire_stock(&mut io, source, output, actor, param)
     }
 
@@ -269,6 +272,7 @@ impl GSSimMapIo {
         due: i64,
         actor: Variant,
     ) {
+        crate::calls::hit("GSSimMapIo.external");
         crate::map_queue::external(&mut io, target, input, param, due, actor);
     }
 
@@ -281,31 +285,37 @@ impl GSSimMapIo {
         param: GString,
         delay: f64,
     ) {
+        crate::calls::hit("GSSimMapIo.schedule");
         crate::map_queue::schedule(&mut io, source, input, param, delay);
     }
 
     #[func]
     fn cancel(&self, mut io: Gd<Object>, source: Gd<Object>) -> i64 {
+        crate::calls::hit("GSSimMapIo.cancel");
         crate::map_queue::cancel(&mut io, source)
     }
 
     #[func]
     fn flush(&self, mut io: Gd<Object>) {
+        crate::calls::hit("GSSimMapIo.flush");
         crate::map_queue::flush_stock(&mut io);
     }
 
     #[func]
     fn settle(&self, mut io: Gd<Object>) {
+        crate::calls::hit("GSSimMapIo.settle");
         settle(&mut io);
     }
 
     #[func]
     fn views(&self, mut io: Gd<Object>) {
+        crate::calls::hit("GSSimMapIo.views");
         views_stock(&mut io);
     }
 
     #[func]
     fn bind_views(&self, mut io: Gd<Object>) {
+        crate::calls::hit("GSSimMapIo.bind_views");
         bind_views(&mut io);
     }
 

@@ -461,6 +461,7 @@ impl GSSimMapIo {
         param: GString,
         actor: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapIo.timer_input");
         if TIMER.extends(&node) {
             timer(&mut io, &mut node, &name.to_string(), &param, &actor)
         } else if BEAT.extends(&node) {
@@ -472,11 +473,13 @@ impl GSSimMapIo {
 
     #[func]
     fn timer_enabled(&self, mut io: Obj, mut node: Obj, on: bool) {
+        crate::calls::hit("GSSimMapIo.timer_enabled");
         enabled(&mut io, &mut node, on);
     }
 
     #[func]
     fn arm_timer(&self, mut io: Obj, mut node: Obj) {
+        crate::calls::hit("GSSimMapIo.arm_timer");
         if BEAT.extends(&node) {
             arm_beat(&mut io, &mut node);
         } else {
@@ -486,6 +489,7 @@ impl GSSimMapIo {
 
     #[func]
     fn round_begin(&self, mut io: Obj, mut node: Obj, setup: f64, clock: bool, all: bool) {
+        crate::calls::hit("GSSimMapIo.round_begin");
         node.set("_begun", &true.to_variant());
         node.set("_setup_as", &setup.to_variant());
         node.set("_clock", &clock.to_variant());
@@ -499,6 +503,7 @@ impl GSSimMapIo {
 
     #[func]
     fn round_again(&self, mut io: Obj, mut node: Obj) {
+        crate::calls::hit("GSSimMapIo.round_again");
         if flag(&node, "_begun") {
             first(&mut io, &mut node);
         }
@@ -506,11 +511,13 @@ impl GSSimMapIo {
 
     #[func]
     fn round_left(&self, io: Obj, node: Obj) -> f64 {
+        crate::calls::hit("GSSimMapIo.round_left");
         seconds_left(&io, &node)
     }
 
     #[func]
     fn round_tell(&self, mut io: Obj, node: Obj) {
+        crate::calls::hit("GSSimMapIo.round_tell");
         tell(&mut io, &node);
     }
 }

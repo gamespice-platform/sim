@@ -48,6 +48,7 @@ impl GSSimViewLights {
     /// Start the watch after the view model and its lights have joined the tree.
     #[func]
     pub(crate) fn watch(&mut self, mut view: Gd<Node>, layer: i64, group: StringName) {
+        crate::calls::hit("GSSimViewLights.watch");
         if !view.is_instance_valid() {
             return;
         }

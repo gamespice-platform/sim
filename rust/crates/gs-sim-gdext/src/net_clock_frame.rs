@@ -487,6 +487,7 @@ fn margin(clock: &Gd<Object>) -> i64 {
 impl GSSimNetClockHost {
     #[func]
     fn server_in_process() -> bool {
+        crate::calls::hit("GSSimNetClockHost.server_in_process");
         thread_local! {
             static CLOCK_CLASS:Option<Gd<godot::classes::Script>>=try_load::<godot::classes::Script>("res://addons/gs_net/core/gs_net_clock.gd").ok();
         }
@@ -498,6 +499,7 @@ impl GSSimNetClockHost {
     }
     #[func]
     pub(crate) fn adopt_tick_rate(rate: i64) {
+        crate::calls::hit("GSSimNetClockHost.adopt_tick_rate");
         if rate <= 0 {
             return;
         }

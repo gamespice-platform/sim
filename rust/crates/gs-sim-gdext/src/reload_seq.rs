@@ -54,6 +54,7 @@ impl GSSimReloadSequence {
 impl GSSimReloadSequence {
     #[func]
     pub(crate) fn reset_sequence(&mut self) {
+        crate::calls::hit("GSSimReloadSequence.reset_sequence");
         self.sequence = Sequence::default();
     }
 
@@ -398,6 +399,7 @@ impl GSSimRigHooks {
     /// `AwViewModel._own_magazine`, for a class that extends it.
     #[func]
     fn own_magazine_of(view: Gd<Node3D>) -> Option<Gd<Node3D>> {
+        crate::calls::hit("GSSimRigHooks.own_magazine_of");
         stock_own_magazine(&view)
     }
 }

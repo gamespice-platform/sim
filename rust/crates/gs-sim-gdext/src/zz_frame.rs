@@ -337,6 +337,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn effects_changed(mut client: Obj) {
+        crate::calls::hit("GSSimZzFrame.effects_changed");
         let Some(mut boxes) = obj(&client, "game").and_then(|game| obj(&game, "boxes")) else {
             return;
         };
@@ -376,6 +377,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn flash_switch(_want: bool, mut client: Obj) {
+        crate::calls::hit("GSSimZzFrame.flash_switch");
         client.set("_flash_ticks", &3i64.to_variant());
         client.set(
             "_flash_msec",

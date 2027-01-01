@@ -199,6 +199,7 @@ pub struct GSSimZzSmallTicks {}
 impl GSSimZzSmallTicks {
     #[func]
     fn killcam_players(&self, client: Obj) -> AnyArray {
+        crate::calls::hit("GSSimZzSmallTicks.killcam_players");
         obj(&client, "game")
             .map(|game| crate::zz_asks::dict(&game, "players").values_array())
             .unwrap_or_else(crate::any_dict::no_array)
@@ -206,6 +207,7 @@ impl GSSimZzSmallTicks {
 
     #[func]
     fn killcam_player(&self, id: StringName, client: Obj) -> Variant {
+        crate::calls::hit("GSSimZzSmallTicks.killcam_player");
         obj(&client, "game")
             .and_then(|game| crate::zz_asks::dict(&game, "players").get(&id.to_variant()))
             .unwrap_or_default()
@@ -213,6 +215,7 @@ impl GSSimZzSmallTicks {
 
     #[func]
     fn killcam_zombies(&self, client: Obj) -> VarArray {
+        crate::calls::hit("GSSimZzSmallTicks.killcam_zombies");
         let (Some(world), Some(player)) = (obj(&client, "world_view"), obj(&client, "player"))
         else {
             return VarArray::new();
@@ -232,11 +235,13 @@ impl GSSimZzSmallTicks {
 
     #[func]
     fn killcam_mode(&self, client: Obj) -> i64 {
+        crate::calls::hit("GSSimZzSmallTicks.killcam_mode");
         int(&client, "_killcam_camera")
     }
 
     #[func]
     fn killcam_time(&self) -> f64 {
+        crate::calls::hit("GSSimZzSmallTicks.killcam_time");
         crate::zz_tick::usec() as f64 / 1_000_000.
     }
 
@@ -484,6 +489,7 @@ impl GSSimZzSmallTicks {
     /// The same as the replay's `frame_drawn`, with the killcam bound.
     #[func]
     fn replayed(sample: VarDictionary, killcam: Obj) {
+        crate::calls::hit("GSSimZzSmallTicks.replayed");
         Self::replay(killcam, sample);
     }
 

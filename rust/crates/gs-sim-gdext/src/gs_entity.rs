@@ -146,23 +146,28 @@ impl GSSimEntityTable {
         now: f64,
         limit: i64,
     ) -> Option<Obj> {
+        crate::calls::hit("GSSimEntityTable.open");
         insert(&mut table, kind, &node?.upcast(), &owner, &key, now, limit)
     }
     #[func]
     fn close(mut table: Obj, id: i64, reason: StringName) -> Option<Obj> {
+        crate::calls::hit("GSSimEntityTable.close");
         detach(&mut table, id, &reason)
     }
     #[func]
     fn id_for_node(table: Obj, node: Option<Gd<Node>>) -> i64 {
+        crate::calls::hit("GSSimEntityTable.id_for_node");
         node.and_then(|node| map(&table, "_by_instance").get(node.instance_id().to_i64()))
             .map_or(0, |v| v.to())
     }
     #[func]
     fn id_for_key(table: Obj, key: StringName) -> i64 {
+        crate::calls::hit("GSSimEntityTable.id_for_key");
         map(&table, "_by_key").get(&key).map_or(0, |v| v.to())
     }
     #[func]
     fn key_for_id(table: Obj, id: i64) -> StringName {
+        crate::calls::hit("GSSimEntityTable.key_for_id");
         handle(&table, id).map_or_else(StringName::default, |h| h.get("key").to())
     }
 }

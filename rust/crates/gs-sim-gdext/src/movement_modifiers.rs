@@ -170,15 +170,18 @@ impl GSSimFpsModifiers {
     }
     #[func]
     fn has_modifier(&self, mut motor: Obj, state: Obj, id: StringName) -> bool {
+        crate::calls::hit("GSSimFpsModifiers.has_modifier");
         let _entered = crate::stock::entered(&motor, "has_modifier");
         contains(&mut motor, &state, &id)
     }
     #[func]
     fn add_modifier(&self, mut motor: Obj, mut state: Obj, id: StringName) -> bool {
+        crate::calls::hit("GSSimFpsModifiers.add_modifier");
         apply(&mut motor, &mut state, &id, true)
     }
     #[func]
     fn remove_modifier(&self, mut motor: Obj, mut state: Obj, id: StringName) -> bool {
+        crate::calls::hit("GSSimFpsModifiers.remove_modifier");
         apply(&mut motor, &mut state, &id, false)
     }
 }

@@ -47,6 +47,7 @@ pub struct GSSimAudioFrame {
 impl GSSimAudioFrame {
     #[func]
     fn watch(&mut self, desk: Gd<GSSimAudioDesk>, manager: Gd<Node>) {
+        crate::calls::hit("GSSimAudioFrame.watch");
         self.of = Some(Reaper::new(desk, manager));
     }
 

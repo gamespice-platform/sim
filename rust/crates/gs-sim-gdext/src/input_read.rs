@@ -115,6 +115,7 @@ impl GSSimInputRead {
         first: Gd<Object>,
         make: Callable,
     ) -> VarArray {
+        crate::calls::hit("GSSimInputRead.read_batch");
         let mut r = Reader::at(bytes.as_slice(), bit_pos, end_bits);
         let (read, whole) = self.batch(&mut r, count, first, &make);
         let mut inputs = VarArray::new();

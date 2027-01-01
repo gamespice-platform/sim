@@ -390,11 +390,13 @@ impl GSSimMatchTick {
         tick: i64,
         tag: StringName,
     ) -> Option<Gd<Object>> {
+        crate::calls::hit("GSSimMatchTick.choose_spawn");
         spawn::choose_stock(&matched, &key, tick, tag)
     }
 
     #[func]
     fn drain_respawns(mut matched: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimMatchTick.drain_respawns");
         if matches!(matched.get("state").to::<i64>(), LIVE | COUNTDOWN) {
             spawn::drain_stock(&mut matched, tick);
         }

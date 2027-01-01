@@ -100,11 +100,13 @@ pub(crate) fn hear(owner: &mut Obj, info: &AnyDictionary, best: Option<Obj>) {
 impl GSSimMapVolumes {
     #[func]
     fn sound_name(mut io: Obj, node: Obj) -> GString {
+        crate::calls::hit("GSSimMapVolumes.sound_name");
         let _entered = crate::stock::entered(&node, "resolved_name");
         name(&mut io, &node)
     }
     #[func]
     fn sound_positions(mut io: Obj, node: Obj) -> Array<Vector3> {
+        crate::calls::hit("GSSimMapVolumes.sound_positions");
         let _entered = crate::stock::entered(&node, "positions");
         positions(&mut io, &node)
     }

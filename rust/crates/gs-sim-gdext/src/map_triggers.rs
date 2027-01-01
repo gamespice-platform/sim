@@ -525,30 +525,37 @@ impl GSSimMapIo {
         param: GString,
         actor: Variant,
     ) -> bool {
+        crate::calls::hit("GSSimMapIo.trigger_input");
         input_stock(&mut io, &mut node, &name.to_string(), &param, &actor)
     }
     #[func]
     fn trigger_edge(&self, mut io: Obj, mut node: Obj, info: AnyDictionary, entering: bool) {
+        crate::calls::hit("GSSimMapIo.trigger_edge");
         edge_stock(&mut io, &mut node, &info, entering);
     }
     #[func]
     fn trigger_enabled(&self, mut io: Obj, mut node: Obj, on: bool) {
+        crate::calls::hit("GSSimMapIo.trigger_enabled");
         enabled_stock(&mut io, &mut node, on);
     }
     #[func]
     fn trigger_touch(&self, mut io: Obj, mut node: Obj, actor: Variant) {
+        crate::calls::hit("GSSimMapIo.trigger_touch");
         touch(&mut io, &mut node, actor);
     }
     #[func]
     fn trigger_activate(&self, mut io: Obj, mut node: Obj, actor: Variant) {
+        crate::calls::hit("GSSimMapIo.trigger_activate");
         activate(&mut io, &mut node, actor);
     }
     #[func]
     fn volume_edge(&self, mut io: Obj, mut node: Obj, info: Variant, entering: bool) {
+        crate::calls::hit("GSSimMapIo.volume_edge");
         volume_edge_stock(&mut io, &mut node, &info, entering);
     }
     #[func]
     fn teleport(&self, mut io: Obj, node: Obj, info: AnyDictionary) {
+        crate::calls::hit("GSSimMapIo.teleport");
         if let Ok(volume) = node.get("volume").try_to::<Obj>() {
             let entity = node.get("entity").try_to::<Obj>().ok();
             teleport(&mut io, &volume, entity.as_ref(), &info);

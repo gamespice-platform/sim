@@ -68,6 +68,7 @@ impl GSSimZzCarryWatch {
     /// `zz_weight_modifiers` as read: name to [weight factor, limit factor, limit addition], each per stack.
     #[func]
     fn modifiers_of(text: GString) -> VarDictionary {
+        crate::calls::hit("GSSimZzCarryWatch.modifiers_of");
         let mut out = VarDictionary::new();
         for (name, row) in specs(&text.to_string()) {
             out.set(name.as_str(), &varray![row[0], row[1], row[2]]);
@@ -78,11 +79,13 @@ impl GSSimZzCarryWatch {
     /// A comma-separated setting as numbers; what is none is left out.
     #[func]
     fn floats_of(text: GString) -> PackedFloat32Array {
+        crate::calls::hit("GSSimZzCarryWatch.floats_of");
         parse(&text.to_string())
     }
 
     #[func]
     fn weight_scale(controller: Obj, scale: f64) {
+        crate::calls::hit("GSSimZzCarryWatch.weight_scale");
         crate::zz_modifiers::ZzModifiers::default().weight(&controller, scale)
     }
 

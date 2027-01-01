@@ -596,11 +596,13 @@ impl GSSimMapPropBatch {
     /// Helpers used by static scene merges and the shadow proxy builder.
     #[func]
     fn plain(&self, node: Gd<Node>) -> bool {
+        crate::calls::hit("GSSimMapPropBatch.plain");
         plain(&node)
     }
 
     #[func]
     fn collect(&self, node: Gd<Node3D>, xf: Transform3D) -> VarArray {
+        crate::calls::hit("GSSimMapPropBatch.collect");
         let mut collected = Vec::new();
         collect(node, xf, &mut collected);
         collected
@@ -611,6 +613,7 @@ impl GSSimMapPropBatch {
 
     #[func]
     fn small(&self, mesh: Gd<Mesh>, mut known: VarDictionary, most: i64) -> bool {
+        crate::calls::hit("GSSimMapPropBatch.small");
         let tris = known
             .get(&mesh)
             .and_then(|v| v.try_to::<i64>().ok())
@@ -624,36 +627,43 @@ impl GSSimMapPropBatch {
 
     #[func]
     fn material(&self, mi: Gd<MeshInstance3D>, surface: i32) -> Option<Gd<Material>> {
+        crate::calls::hit("GSSimMapPropBatch.material");
         material(&mi, surface)
     }
 
     #[func]
     fn arrays(&self, mesh: Gd<Mesh>, surface: i32) -> VarArray {
+        crate::calls::hit("GSSimMapPropBatch.arrays");
         arrays(&mesh, surface)
     }
 
     #[func]
     fn format(&self, mesh: Gd<Mesh>, surface: i32) -> i64 {
+        crate::calls::hit("GSSimMapPropBatch.format");
         format(&mesh, surface, &arrays(&mesh, surface)) as i64
     }
 
     #[func]
     fn fade_bucket(&self, end: f64) -> i64 {
+        crate::calls::hit("GSSimMapPropBatch.fade_bucket");
         fade_bucket(end)
     }
 
     #[func]
     fn fade_like(&self, mut node: Gd<GeometryInstance3D>, rows: AnyArray, centre: Vector3) {
+        crate::calls::hit("GSSimMapPropBatch.fade_like");
         fade(node.upcast_mut(), &parts(rows), centre);
     }
 
     #[func]
     fn chunk(&self, rows: AnyArray) -> Option<Gd<MeshInstance3D>> {
+        crate::calls::hit("GSSimMapPropBatch.chunk");
         chunk(&parts(rows))
     }
 
     #[func]
     fn instance_transforms(&self, rows: AnyArray, centre: Vector3) -> Array<Transform3D> {
+        crate::calls::hit("GSSimMapPropBatch.instance_transforms");
         parts(rows)
             .into_iter()
             .map(|p| p.relative(centre))
@@ -662,6 +672,7 @@ impl GSSimMapPropBatch {
 
     #[func]
     fn flipped(&self, mut indices: PackedInt32Array) -> PackedInt32Array {
+        crate::calls::hit("GSSimMapPropBatch.flipped");
         flip(indices.as_mut_slice());
         indices
     }

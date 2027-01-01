@@ -155,6 +155,7 @@ impl GSSimDropClock {
     /// How far [param body] would fall from where it is, at most [param depth], past every other weapon.
     #[func]
     fn fall_of(&mut self, body: Gd<RigidBody3D>, depth: f64) -> f64 {
+        crate::calls::hit("GSSimDropClock.fall_of");
         let at = body.get_global_transform();
         let mut posed = Posed {
             tests: self.tests(),

@@ -195,11 +195,13 @@ impl GSSimMapVis {
 
     #[func]
     fn show_item(&self, item: VarDictionary, show: bool, cast: bool) {
+        crate::calls::hit("GSSimMapVis.show_item");
         shown(item, show, cast);
     }
 
     #[func]
     fn light_added(&self, node: Gd<Node>, view: Gd<Node>) {
+        crate::calls::hit("GSSimMapVis.light_added");
         let Ok(light) = node.try_cast::<Light3D>() else {
             return;
         };
@@ -213,6 +215,7 @@ impl GSSimMapVis {
 
     #[func]
     fn light_removed(&self, node: Gd<Node>, view: Gd<Node>) {
+        crate::calls::hit("GSSimMapVis.light_removed");
         let Ok(light) = node.try_cast::<Light3D>() else {
             return;
         };

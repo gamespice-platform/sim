@@ -191,18 +191,22 @@ pub struct GSSimFigureStrike {
 impl GSSimFigureStrike {
     #[func]
     fn flinch_figure(mut figure: Figure) {
+        crate::calls::hit("GSSimFigureStrike.flinch_figure");
         flinch_stock(&mut figure);
     }
     #[func]
     fn swing_figure(mut figure: Figure, which: StringName) {
+        crate::calls::hit("GSSimFigureStrike.swing_figure");
         swing(&mut figure, which)
     }
     #[func]
     fn release_figure(mut figure: Figure) {
+        crate::calls::hit("GSSimFigureStrike.release_figure");
         release(&mut figure)
     }
     #[func]
     fn begin_figure(mut figure: Figure, which: GString, entry: f64) {
+        crate::calls::hit("GSSimFigureStrike.begin_figure");
         let _entered = crate::stock::entered(&figure, "_begin_strike");
         start(&mut figure, &which.to_string(), entry, true)
     }

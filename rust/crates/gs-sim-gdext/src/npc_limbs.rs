@@ -220,6 +220,7 @@ impl GSSimNpcLimbs {
 
     #[func]
     fn rest_points(path: GString) -> VarDictionary {
+        crate::calls::hit("GSSimNpcLimbs.rest_points");
         rest_points(&path)
     }
 
@@ -231,6 +232,7 @@ impl GSSimNpcLimbs {
         damage: f64,
         impulse: Vector3,
     ) -> StringName {
+        crate::calls::hit("GSSimNpcLimbs.hit_limb");
         hit(&mut limbs, &key, point, damage, impulse)
     }
 

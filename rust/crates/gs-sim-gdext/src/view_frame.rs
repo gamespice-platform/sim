@@ -1287,6 +1287,7 @@ pub struct GSSimViewModelFrame {
 impl GSSimViewModelFrame {
     #[func]
     fn aw_scope_environment(mut script: Obj, camera: Option<Gd<Camera3D>>) -> Variant {
+        crate::calls::hit("GSSimViewModelFrame.aw_scope_environment");
         scope_environment(&mut script, camera)
     }
 

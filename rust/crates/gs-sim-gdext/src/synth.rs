@@ -140,6 +140,7 @@ impl GSSimSynthEntry {
     /// Names what to bake; nothing is baked here.
     #[func]
     fn describe(&mut self, stock: GString, recipe: PackedFloat64Array, salt: i64, rate: i64) {
+        crate::calls::hit("GSSimSynthEntry.describe");
         self.stock = stock;
         self.recipe = recipe;
         self.salt = salt;
@@ -149,6 +150,7 @@ impl GSSimSynthEntry {
     /// The baked stream, finishing the bake now if the frames have not.
     #[func]
     fn resolve(&mut self) -> Option<Gd<AudioStream>> {
+        crate::calls::hit("GSSimSynthEntry.resolve");
         self.advance(None);
         self.stream.clone()
     }
@@ -156,6 +158,7 @@ impl GSSimSynthEntry {
     /// True once baked.
     #[func]
     fn is_baked(&self) -> bool {
+        crate::calls::hit("GSSimSynthEntry.is_baked");
         self.stream.is_some()
     }
 }

@@ -383,6 +383,7 @@ impl GSSimWinnerRevealNode {
     /// The largest font size up to `base` at which the label's text fits in `width`.
     #[func]
     fn fit_font(label: Gd<Label>, base: i32, width: f32) -> i32 {
+        crate::calls::hit("GSSimWinnerRevealNode.fit_font");
         fit(&label, base, width)
     }
     #[func(gd_self)]

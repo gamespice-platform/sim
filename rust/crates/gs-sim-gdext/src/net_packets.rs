@@ -486,12 +486,14 @@ fn passed_over(registry: &Gd<Object>, from: &Variant, id: &Variant) -> bool {
 impl GSSimNetPackets {
     #[func]
     fn write_body(&self, message: Gd<Object>, mut writer: Gd<GSSimNetWriter>) {
+        crate::calls::hit("GSSimNetPackets.write_body");
         let width = arena(&message, 0).map_or(5, |(_, _, width)| width);
         write_arena(&message, &mut writer.bind_mut(), width);
     }
 
     #[func]
     fn read_body(&self, mut message: Gd<Object>, mut reader: Gd<GSSimNetReader>, limit: i64) {
+        crate::calls::hit("GSSimNetPackets.read_body");
         let width = arena(&message, 0).map_or(5, |(_, _, width)| width);
         reader
             .bind_mut()

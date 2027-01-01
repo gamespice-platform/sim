@@ -627,12 +627,14 @@ fn seat(net: &mut Gd<Object>, vehicle: &Gd<Object>, vehicles: &Gd<Object>, prese
 impl GSSimVehicleWire {
     #[func]
     fn vehicle_for(pads: Gd<Object>, pad_id: GString) -> Option<Gd<Object>> {
+        crate::calls::hit("GSSimVehicleWire.vehicle_for");
         let _entered = crate::stock::entered(&pads, "vehicle_of");
         pad_vehicle(pads, pad_id.to_variant(), false)
     }
 
     #[func]
     fn mount_rows(mounts: Gd<Object>, net: Gd<Object>, pull: bool) {
+        crate::calls::hit("GSSimVehicleWire.mount_rows");
         mount_state(mounts, &net, pull, false);
     }
 
@@ -804,6 +806,7 @@ impl GSSimVehicleWire {
     /// Presents the last vehicle snapshot and keeps the client's seat and mount tables in step.
     #[func]
     pub(crate) fn mirror(mut net: Gd<Object>, owner: Gd<Object>) {
+        crate::calls::hit("GSSimVehicleWire.mirror");
         let Some(vehicles) = object(&owner, "bridge")
             .and_then(|bridge| object(&bridge, "game"))
             .and_then(|game| object(&game, "vehicles"))

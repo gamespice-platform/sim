@@ -428,28 +428,33 @@ impl GSSimAnimDrive {
 
     #[func]
     fn play(&self, mut sink: Script, clip: Option<Script>, elapsed: f64) {
+        crate::calls::hit("GSSimAnimDrive.play");
         if let Some(clip) = clip {
             sinks::play(&mut sink, &clip, elapsed)
         }
     }
     #[func]
     fn advance_to(&self, mut sink: Script, clip: Option<Script>, elapsed: f64) {
+        crate::calls::hit("GSSimAnimDrive.advance_to");
         if let Some(clip) = clip {
             sinks::advance(&mut sink, &clip, elapsed)
         }
     }
     #[func]
     fn set_facing(&self, mut driver: Script, angle: f64) {
+        crate::calls::hit("GSSimAnimDrive.set_facing");
         if !is_equal_approx(angle, read(&driver, &"_facing".into())) {
             sinks::facing(&mut driver, angle)
         }
     }
     #[func]
     fn turn(&self, mut visual: Script, angle: f64) {
+        crate::calls::hit("GSSimAnimDrive.turn");
         sinks::turn(&mut visual, angle)
     }
     #[func]
     fn draw(&self, mut visual: Script) {
+        crate::calls::hit("GSSimAnimDrive.draw");
         sinks::draw(&mut visual)
     }
 }

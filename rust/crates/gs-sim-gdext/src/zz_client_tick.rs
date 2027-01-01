@@ -652,6 +652,7 @@ impl INode for GSSimZzClientNode {
 impl GSSimZzClientNode {
     #[func]
     fn _release_shove(&mut self) {
+        crate::calls::hit("GSSimZzClientNode._release_shove");
         self.to_gd().set("_shoving", &false.to_variant());
     }
 
@@ -667,30 +668,35 @@ impl GSSimZzClientNode {
     ))]
     #[func]
     fn _step_slot(&mut self, step: i64) {
+        crate::calls::hit("GSSimZzClientNode._step_slot");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         input::step_slot(&mut client, step, true);
     }
     #[func]
     fn _stamp(&mut self, mut command: Gd<Object>) {
+        crate::calls::hit("GSSimZzClientNode._stamp");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         stamp(&mut client, &mut command);
     }
     #[func]
     fn _actions(&mut self) -> i64 {
+        crate::calls::hit("GSSimZzClientNode._actions");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         actions(&mut client)
     }
     #[func]
     fn _aim_sent(&mut self) -> bool {
+        crate::calls::hit("GSSimZzClientNode._aim_sent");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         aim_sent(&mut client)
     }
     #[func]
     fn _aim_allowed(&mut self) -> bool {
+        crate::calls::hit("GSSimZzClientNode._aim_allowed");
         let _entered = crate::stock::entered(&self.to_gd(), "_aim_allowed");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
@@ -698,16 +704,19 @@ impl GSSimZzClientNode {
     }
     #[func]
     fn _flinch_sampler(&mut self) -> Variant {
+        crate::calls::hit("GSSimZzClientNode._flinch_sampler");
         flinch_sampler(&self.to_gd().upcast())
     }
 
     #[func]
     fn _flinch_camera(&mut self) -> Variant {
+        crate::calls::hit("GSSimZzClientNode._flinch_camera");
         self.to_gd().get("camera")
     }
 
     #[func]
     fn _covered(&mut self) -> bool {
+        crate::calls::hit("GSSimZzClientNode._covered");
         let _entered = crate::stock::entered(&self.to_gd(), "_covered");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();

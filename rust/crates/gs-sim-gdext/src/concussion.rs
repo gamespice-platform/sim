@@ -106,10 +106,12 @@ impl GSSimConcussion {
         rules: Option<Gd<Object>>,
         mask: i64,
     ) -> f64 {
+        crate::calls::hit("GSSimConcussion.blast_at");
         blast(&mut stun, at, eye, world, rules, mask)
     }
     #[func]
     fn clear_stun(mut stun: Gd<Object>) {
+        crate::calls::hit("GSSimConcussion.clear_stun");
         clear_stun(&mut stun);
     }
 }

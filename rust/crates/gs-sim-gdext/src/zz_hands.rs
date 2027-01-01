@@ -299,12 +299,14 @@ impl GSSimZzHands {
         mut rules: Gd<Object>,
         default_id: StringName,
     ) -> i64 {
+        crate::calls::hit("GSSimZzHands.downed_slot");
         arsenal
             .as_mut()
             .map_or(0, |arsenal| downed_slot(arsenal, &mut rules, default_id))
     }
     #[func]
     fn cycle_slot(mut arsenal: Gd<Object>, tick: i64) -> bool {
+        crate::calls::hit("GSSimZzHands.cycle_slot");
         cycle(&mut arsenal, tick)
     }
     #[func]

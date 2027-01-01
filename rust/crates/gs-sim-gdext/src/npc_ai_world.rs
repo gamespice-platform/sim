@@ -186,6 +186,7 @@ impl GSSimNpcSounds {
         owner: StringName,
         extent: f64,
     ) -> i64 {
+        crate::calls::hit("GSSimNpcSounds.emit");
         push_sound(
             &mut sounds,
             class,

@@ -89,11 +89,13 @@ pub struct GSSimMapPress {
 impl GSSimMapPress {
     #[func]
     fn build_parts(model: Gd<Node3D>) -> Array<Aabb> {
+        crate::calls::hit("GSSimMapPress.build_parts");
         parts(&model)
     }
 
     #[func]
     fn count(&mut self, model: Option<Gd<Node3D>>, info: AnyDictionary) -> i64 {
+        crate::calls::hit("GSSimMapPress.count");
         let id = field(&info, "id");
         if !self.in_part(model, &info) {
             self.steps.remove(&id);
@@ -106,6 +108,7 @@ impl GSSimMapPress {
 
     #[func]
     fn may_hurt(&mut self, io: Obj, id: Variant) -> bool {
+        crate::calls::hit("GSSimMapPress.may_hurt");
         let now = whole(&io.get("now"));
         let period = (HURT_PERIOD * whole(&io.get("rate")) as f64).round() as i64;
         let last = self.hurt_at.get(&id).map_or(-1_000_000, |v| whole(&v));
@@ -118,6 +121,7 @@ impl GSSimMapPress {
 
     #[func]
     fn forget(&mut self, id: Variant) {
+        crate::calls::hit("GSSimMapPress.forget");
         self.steps.remove(&id);
         self.hurt_at.remove(&id);
     }

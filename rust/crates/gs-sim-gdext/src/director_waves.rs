@@ -284,17 +284,20 @@ impl GSSimDirectorWaves {
     /// `GSNpcDirectorWaves.tick`: `waves` moved on by `delta` with `living` enemies up and `players` in the team.
     #[func]
     fn enter(mut waves: Gd<Object>, stage: i64, index: i64) {
+        crate::calls::hit("GSSimDirectorWaves.enter");
         let _entered = crate::stock::entered(&waves, "_enter");
         KEYS.with(|k| enter(k, &mut waves, stage, index));
     }
 
     #[func]
     fn start(mut waves: Gd<Object>, index: i64) {
+        crate::calls::hit("GSSimDirectorWaves.start");
         KEYS.with(|k| start(k, &mut waves, index));
     }
 
     #[func]
     fn end(mut waves: Gd<Object>, overtime: bool) {
+        crate::calls::hit("GSSimDirectorWaves.end");
         let _entered = crate::stock::entered(&waves, "_end_horde");
         KEYS.with(|k| end(k, &mut waves, overtime));
     }

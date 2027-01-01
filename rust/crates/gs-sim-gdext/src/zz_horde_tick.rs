@@ -1219,6 +1219,7 @@ impl GSSimZzHordeTick {
 
     #[func]
     fn pick_crowd(mut horde: Obj) {
+        crate::calls::hit("GSSimZzHordeTick.pick_crowd");
         stock_crowd(&mut horde);
     }
 

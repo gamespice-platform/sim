@@ -811,6 +811,7 @@ impl GSSimShotFrame {
     /// A muzzle flash alone, [param size] times the stock one, as a shot of [param class] draws it.
     #[func]
     fn flash(mut fx: Gd<Node3D>, muzzle: Transform3D, size: f64, class: StringName) {
+        crate::calls::hit("GSSimShotFrame.flash");
         let Some(mut crowd) = Self::crowd(&mut fx) else {
             return;
         };

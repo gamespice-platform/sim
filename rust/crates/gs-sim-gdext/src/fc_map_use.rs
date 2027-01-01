@@ -195,18 +195,22 @@ pub(crate) fn near(fc: &Obj, id: i64, node: &Obj) -> bool {
 impl GSSimMapIo {
     #[func]
     fn fc_aim(&self, fc: Obj, from: Vector3, dir: Vector3, id: i64) -> VarDictionary {
+        crate::calls::hit("GSSimMapIo.fc_aim");
         aimed(&fc, from, dir, id)
     }
     #[func]
     fn fc_press(&self, fc: Obj, player: Obj, id: i64) -> bool {
+        crate::calls::hit("GSSimMapIo.fc_press");
         press_stock(&fc, &player, id)
     }
     #[func]
     fn fc_release(&self, fc: Obj, id: i64) {
+        crate::calls::hit("GSSimMapIo.fc_release");
         release_stock(&fc, id)
     }
     #[func]
     fn fc_near(&self, fc: Obj, id: i64, node: Obj) -> bool {
+        crate::calls::hit("GSSimMapIo.fc_near");
         near(&fc, id, &node)
     }
 }

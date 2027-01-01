@@ -84,6 +84,7 @@ impl INode for GSSimNetManagerNode {
 impl GSSimNetManagerNode {
     #[func]
     fn get_send_fn(&self) -> Callable {
+        crate::calls::hit("GSSimNetManagerNode.get_send_fn");
         let owner = self.to_gd();
         if object(&owner.clone().upcast(), "latency")
             .is_some_and(|latency| number(&latency, "_effective") > 0.0)
@@ -96,6 +97,7 @@ impl GSSimNetManagerNode {
 
     #[func]
     fn set_send_fn(&mut self, value: Callable) {
+        crate::calls::hit("GSSimNetManagerNode.set_send_fn");
         if value != self.to_gd().callable("_delayed_send") {
             self.send_fn = value;
         }

@@ -382,24 +382,29 @@ pub(crate) fn hurt_left(damage: &mut Obj, id: i64, amount: f64, by: &StringName)
 impl GSSimPropsRuntime {
     #[func]
     fn rebuild(&self, mut cache: Obj, props: AnyDictionary) {
+        crate::calls::hit("GSSimPropsRuntime.rebuild");
         rebuild(&mut cache, props)
     }
     #[func]
     fn remove_prop(&self, mut spawner: Obj, id: i64, reason: StringName) -> bool {
+        crate::calls::hit("GSSimPropsRuntime.remove_prop");
         remove(&mut spawner, id, reason)
     }
     #[func]
     fn impact(&self, mut damage: Obj, id: i64, speed: f64, by: StringName) -> bool {
+        crate::calls::hit("GSSimPropsRuntime.impact");
         impact_native(&mut damage, id, Some(speed), &by)
     }
     /// The health left, or why it was refused (below 0): `GSPropDamage._refused` words it.
     #[func]
     fn hurt(&self, mut damage: Obj, id: i64, amount: f64, by: StringName) -> f64 {
+        crate::calls::hit("GSSimPropsRuntime.hurt");
         hurt_native(&mut damage, id, amount, &by)
     }
     /// 0, or why it was refused.
     #[func]
     fn break_now(&self, mut damage: Obj, id: i64, by: StringName) -> i64 {
+        crate::calls::hit("GSSimPropsRuntime.break_now");
         match breakable(&damage, id, &by) {
             Ok(prop) => {
                 finish(&mut damage, &prop, &by);
@@ -410,6 +415,7 @@ impl GSSimPropsRuntime {
     }
     #[func]
     fn break_prop(&self, mut damage: Obj, prop: Obj, by: StringName) {
+        crate::calls::hit("GSSimPropsRuntime.break_prop");
         broken(&mut damage, &prop, &by)
     }
 }
