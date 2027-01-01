@@ -73,7 +73,9 @@ pub(in crate::gs_weapon) fn bounds(root: &Model, weapon: &Model) -> Aabb {
     let mut pending = vec![(root.clone().upcast::<Node>(), local)];
     let mut bounds = None;
     while let Some((node, at)) = pending.pop() {
-        if let Ok(mesh) = node.clone().try_cast::<MeshInstance3D>() {
+        if let Ok(mesh) = node.clone().try_cast::<MeshInstance3D>()
+            && mesh.get_mesh().is_some()
+        {
             let box_ = at * mesh.get_aabb();
             bounds = Some(bounds.map_or(box_, |previous: Aabb| previous.merge(box_)));
         }

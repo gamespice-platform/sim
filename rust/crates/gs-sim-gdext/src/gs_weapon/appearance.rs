@@ -38,10 +38,15 @@ fn keys(value: &Variant) -> VarArray {
         let Some(row) = values(&row).filter(|row| row.len() == 3) else {
             return VarArray::new();
         };
-        let (Some(pos), Some(turn)) = (vector(&row.at(1)), vector(&row.at(2))) else {
+        let listed = |i| values(&row.at(i)).and_then(|_| vector(&row.at(i)));
+        let (Some(pos), Some(turn)) = (listed(1), listed(2)) else {
             return VarArray::new();
         };
         keys.push(&varray![crate::game_frame::float(&row.at(0)), pos, turn].to_variant());
+    }
+    // One key is no movement: the scripts keep the table's own keys then.
+    if keys.len() < 2 {
+        return VarArray::new();
     }
     keys
 }
