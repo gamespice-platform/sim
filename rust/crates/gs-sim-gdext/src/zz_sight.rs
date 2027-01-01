@@ -13,7 +13,8 @@ use gs_sim_seek::godot_string_hash;
 struct Scene {
     threat: Gd<GSSimBotThreat>,
     grid: Gd<GSSimCrowdGrid>,
-    zombies: AnyArray,
+    /// The spawner's `_npcs`: instance id to zombie.
+    zombies: VarDictionary,
     senses: Option<Gd<Object>>,
     sight: f64,
     calm_radius: f64,
@@ -46,7 +47,10 @@ impl Scene {
         Some(Self {
             threat: horde.get("threat_native").try_to().ok()?,
             grid: horde.get("crowd").try_to().ok()?,
-            zombies: horde.get("_crowd_npcs").try_to().ok()?,
+            zombies: object(horde.get("spawner"))?
+                .get("_npcs")
+                .try_to()
+                .ok()?,
             senses: object(horde.get("senses")),
             sight,
             calm_radius,
@@ -67,7 +71,8 @@ impl Scene {
         };
         let seen = ranked.into_iter().find_map(|(row, at, height)| {
             // One gone since the grid was built is passed over.
-            let npc = object(self.zombies.get(row as usize)?).filter(lives)?;
+            let id = self.grid.bind().grid.id_of(row);
+            let npc = object(self.zombies.get(id)?).filter(lives)?;
             sees(&npc, eye, at, height).then_some(npc)
         });
         Some((seen, calm))

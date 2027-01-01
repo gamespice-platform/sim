@@ -2,7 +2,7 @@
 use super::{GSSimPhClient, Obj, flag, num, obj, spectating, whole};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
-use godot::classes::{Node3D, Script};
+use godot::classes::Node3D;
 use godot::prelude::*;
 static CLIENT: Stock = Stock::new(
     "ph_client.gd",
@@ -144,22 +144,12 @@ impl GSSimPhClient {
         } else {
             crate::prophunt::world::player::held(&player.clone().upcast())
         };
-        let text = id.to_string().to_lowercase();
-        let Ok(class) = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd") else {
-            return StringName::default();
-        };
-        let Some(table) = class.get_script_constant_map().get("_WEAPON_GEAR") else {
-            return StringName::default();
-        };
-        for (kind, words) in table.to::<VarDictionary>().iter_shared() {
-            let names = words.stringify().to_string();
-            if text
-                .split('_')
-                .any(|word| names.split_whitespace().any(|name| name == word))
-            {
-                return kind.to();
-            }
+        #[cfg(feature = "audio")]
+        return crate::port_gs_audio::gear_of_weapon(&id.to_string());
+        #[cfg(not(feature = "audio"))]
+        {
+            let _: StringName = id;
+            StringName::default()
         }
-        StringName::default()
     }
 }

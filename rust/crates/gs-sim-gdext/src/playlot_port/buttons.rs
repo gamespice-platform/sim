@@ -1,6 +1,4 @@
 //! What the local player's fire, alternate and reload buttons do, the hits the server confirms, and the hands on the gun.
-use std::cell::OnceCell;
-
 use godot::classes::{Node3D, PhysicsDirectSpaceState3D, Script};
 use godot::prelude::*;
 
@@ -22,10 +20,6 @@ static RIG: Stock = Stock::new("gs_weapon_rig.gd", &[]);
 static OLD_RIG: Stock = Stock::new("zee_weapon_rig.gd", &[]);
 static VIEW: Stock = Stock::new("zee_view_model.gd", &["equipped", "aim_fraction"]);
 
-thread_local! {
-    /// `GSAudioStock._WEAPON_GEAR` in its own order: a gear class and the words that name it.
-    static GEAR: OnceCell<Vec<(StringName, Vec<String>)>> = const { OnceCell::new() };
-}
 
 /// The live weapon rig `player` carries.
 fn rig_of(player: &Obj) -> Option<Obj> {
@@ -160,37 +154,15 @@ fn pull(client: &mut Obj, player: &Obj) {
     }
 }
 
-fn gear_words() -> Option<Vec<(StringName, Vec<String>)>> {
-    let stock = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd").ok()?;
-    let table = stock
-        .get_script_constant_map()
-        .get("_WEAPON_GEAR")?
-        .try_to::<VarDictionary>()
-        .ok()?;
-    Some(
-        table
-            .iter_shared()
-            .map(|(kind, words)| {
-                let words = words.to_string();
-                (kind.to(), words.split(' ').map(str::to_owned).collect())
-            })
-            .collect(),
-    )
-}
-
 /// `GSAudioStock.gear_of_weapon`: the first class one of the id's words names.
 fn gear_of_weapon(id: &str) -> StringName {
-    let id = id.to_lowercase();
-    GEAR.with(|gear| {
-        gear.get_or_init(|| gear_words().unwrap_or_default())
-            .iter()
-            .find(|(_, known)| {
-                id.split('_')
-                    .any(|word| !word.is_empty() && known.iter().any(|k| k == word))
-            })
-            .map(|(kind, _)| kind.clone())
-            .unwrap_or_default()
-    })
+    #[cfg(feature = "audio")]
+    return crate::port_gs_audio::gear_of_weapon(id);
+    #[cfg(not(feature = "audio"))]
+    {
+        let _ = id;
+        StringName::default()
+    }
 }
 
 /// The red burst on a body the presentation ray never met. An older zee has no `play_body_hit`.

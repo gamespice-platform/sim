@@ -1,9 +1,8 @@
 //! What a runner has in hand, asked as each audible step plays.
 
 use godot::builtin::AnyArray;
-use godot::classes::{Node, Script};
+use godot::classes::Node;
 use godot::prelude::*;
-use godot::tools::try_load;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -29,11 +28,11 @@ fn known(player: &mut Obj, id: &StringName) -> (i64, StringName) {
         .ok()
         .and_then(|mut all| all.call("get_def", vslice![*id]).try_to::<Obj>().ok())
         .map_or(-1, |def| num(&def, "slot"));
-    let gear = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd")
-        .ok()
-        .map(|mut stock| stock.call("gear_of_weapon", vslice![*id]).stringify())
-        .unwrap_or_default();
-    let found = (slot, StringName::from(&gear));
+    #[cfg(feature = "audio")]
+    let gear = crate::port_gs_audio::gear_of_weapon(&id.to_string());
+    #[cfg(not(feature = "audio"))]
+    let gear = StringName::default();
+    let found = (slot, gear);
     KNOWN.with_borrow_mut(|k| k.insert(id.clone(), found.clone()));
     found
 }

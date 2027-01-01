@@ -1,9 +1,7 @@
 //! What the weapons and the hit sounds of Zombie Zone ask about a survivor: whether an idle gun may rest, what is in
 //! hand, and whether that is a blade; the gear a step rattles; and where a map's ground ends.
 
-use std::cell::OnceCell;
-
-use godot::{classes::Script, prelude::*};
+use godot::prelude::*;
 
 use crate::{
     game_frame::{num, obj},
@@ -29,43 +27,16 @@ const BLADES: [&str; 8] = [
     "double_axe",
 ];
 
-thread_local! {
-    /// `GSAudioStock._WEAPON_GEAR` in its own order: a gear class and the words that name it.
-    static GEAR: OnceCell<Vec<(StringName, Vec<String>)>> = const { OnceCell::new() };
-}
-
-fn gear_words() -> Option<Vec<(StringName, Vec<String>)>> {
-    let stock = try_load::<Script>("res://addons/gs_audio/core/gs_audio_stock.gd").ok()?;
-    let table = stock
-        .get_script_constant_map()
-        .get("_WEAPON_GEAR")?
-        .try_to::<VarDictionary>()
-        .ok()?;
-    let words = |words: Variant| {
-        let words = words.stringify().to_string();
-        words.split(' ').map(str::to_owned).collect()
-    };
-    Some(
-        table
-            .iter_shared()
-            .map(|(kind, known)| (StringName::from(&kind.stringify()), words(known)))
-            .collect(),
-    )
-}
 
 /// `GSAudioStock.gear_of_weapon`: the first class one of the id's words names, empty for none.
 fn gear_of_weapon(id: &str) -> StringName {
-    let id = id.to_lowercase();
-    GEAR.with(|gear| {
-        gear.get_or_init(|| gear_words().unwrap_or_default())
-            .iter()
-            .find(|(_, known)| {
-                id.split('_')
-                    .any(|word| !word.is_empty() && known.iter().any(|k| k == word))
-            })
-            .map(|(kind, _)| kind.clone())
-            .unwrap_or_default()
-    })
+    #[cfg(feature = "audio")]
+    return crate::port_gs_audio::gear_of_weapon(id);
+    #[cfg(not(feature = "audio"))]
+    {
+        let _ = id;
+        StringName::default()
+    }
 }
 
 /// `ZzPlayer.held_id`: the weapon in the hands of the world's rig, empty with none.

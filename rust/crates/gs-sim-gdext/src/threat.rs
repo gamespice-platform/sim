@@ -50,9 +50,9 @@ pub(crate) fn smoke(senses: Option<Gd<Object>>) -> Vec<Smoke> {
         .iter_shared()
         .filter_map(|b| {
             let b: VarDictionary = b.try_to().ok()?;
-            let until: f64 = b.get("until")?.try_to().ok()?;
+            let until: f64 = b.get("until")?.try_to_relaxed().ok()?;
             let centre: Vector3 = b.get("center")?.try_to().ok()?;
-            let radius: f64 = b.get("radius")?.try_to().ok()?;
+            let radius: f64 = b.get("radius")?.try_to_relaxed().ok()?;
             (now < until).then_some((centre, radius))
         })
         .collect()
