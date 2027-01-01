@@ -772,18 +772,22 @@ impl GSSimBrowserQuery {
     }
     #[func(gd_self)]
     fn _send_challenge_request(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_send_challenge_request");
         send(&mut this.upcast(), Protocol::Dqp, false)
     }
     #[func(gd_self)]
     fn _send_query(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_send_query");
         send(&mut this.upcast(), Protocol::Dqp, true)
     }
     #[func(gd_self)]
     fn _send_info(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_send_info");
         send(&mut this.upcast(), Protocol::A2s, false)
     }
     #[func(gd_self)]
     fn _send_players(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_send_players");
         send(&mut this.upcast(), Protocol::A2s, true)
     }
     #[func(gd_self)]
