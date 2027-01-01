@@ -116,7 +116,7 @@ fn silhouette(tex: &Gd<Texture2D>, tint: Color) -> Option<Gd<Texture2D>> {
     let image = godot::classes::Image::create_from_data(
         image.get_width(),
         image.get_height(),
-        false,
+        image.has_mipmaps(),
         Format::RGBA8,
         &pixels,
     )?;

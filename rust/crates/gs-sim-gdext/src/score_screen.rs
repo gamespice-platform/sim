@@ -302,13 +302,19 @@ fn refresh(screen: &mut Obj) {
         }
     }
     let callback = screen.get("row_fn").to::<Callable>();
-    if !callback.is_valid() {
-        return;
-    }
-    let Ok(raw) = callback
-        .callv(&varray![])
-        .try_to::<godot::builtin::AnyArray>()
-    else {
+    let raw = if callback.is_valid() {
+        callback
+            .callv(&varray![])
+            .try_to::<godot::builtin::AnyArray>()
+            .ok()
+    } else {
+        None
+    };
+    let Some(raw) = raw else {
+        // No new rows: the columns set above still have to be drawn.
+        if !columns.is_empty() && stock && TABLE.own(&table) & 32 == 0 {
+            rebuild(&mut table);
+        }
         return;
     };
     let mut rows = Array::<VarDictionary>::new();
@@ -364,6 +370,7 @@ impl IControl for GSSimScreenNode {
 impl GSSimScreenNode {
     #[func(gd_self)]
     fn refresh_scoreboard(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "refresh");
         refresh(&mut this.upcast());
     }
 }

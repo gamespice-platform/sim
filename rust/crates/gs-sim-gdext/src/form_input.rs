@@ -305,7 +305,15 @@ fn commit(view: &mut Gd<Control>, value: f64, hooks: u32) {
         } else {
             value
         };
-        ((x * 1e7 + 0.5).floor() / 1e7).clamp(min, max)
+        let x = (x / 1e-7 + 0.5).floor() * 1e-7;
+        // The engine's clampf, which accepts a reversed range; f64::clamp panics on one.
+        if x < min {
+            min
+        } else if x > max {
+            max
+        } else {
+            x
+        }
     };
     let old = view.get("value").to::<f64>();
     if (old - snapped).abs() < 0.00001 * snapped.abs().max(1.) {
