@@ -205,7 +205,7 @@ impl Paint {
         } else {
             tokens
                 .as_ref()
-                .and_then(|t| t.get("table_font").try_to::<Gd<Font>>().ok())
+                .and_then(|t| t.clone().call("table_font", &[]).try_to::<Gd<Font>>().ok())
         }
         .or_else(|| canvas.get_theme_default_font());
         let px = tokens
