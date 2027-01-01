@@ -116,6 +116,7 @@ impl GSSimAirdriftNav {
     /// left. True while there is more.
     #[func]
     fn step(mut planner: Gd<Object>, budget_usec: i64) -> bool {
+        let _entered = crate::stock::entered(&planner, "step");
         crate::calls::hit("GSSimAirdriftNav.step");
         step(&mut planner, budget_usec)
     }
