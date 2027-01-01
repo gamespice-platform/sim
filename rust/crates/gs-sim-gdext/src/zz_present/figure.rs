@@ -18,7 +18,7 @@ const AIM_LIMIT: f64 = 1.15;
 /// `ZeeWeaponNet.KIND_SWING`.
 const SWING: i64 = 2;
 
-/// Whether a survivor's shot shoulders the gun here or in a class of its own.
+/// The figures whose shot shoulders the gun. A class above adds its own `_kicked`; its `super` is the empty base.
 static KICK: Stock = Stock::new("zz_figure.gd", &["_kicked"]);
 
 /// A shot shoulders the gun for a moment (the carry's aim stance): nobody fires from the hip-low ready.
@@ -330,7 +330,7 @@ impl GSSimZzPresent {
         } else {
             figure.call("fired", &[times.to_variant(), kind.to_variant()]);
         }
-        if drawn && times > 0 && kind != SWING && KICK.extends(figure) && KICK.own(figure) == 0 {
+        if drawn && times > 0 && kind != SWING && KICK.extends(figure) {
             shoulder(figure);
         }
     }
