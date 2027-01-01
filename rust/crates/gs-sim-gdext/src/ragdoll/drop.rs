@@ -148,11 +148,12 @@ impl GSSimRagdollBodies {
     }
 
     #[func]
-    fn expire_prop(&self, yard: Option<Gd<Node3D>>, body: Option<Gd<RigidBody3D>>) {
-        let Some(mut body) = body.filter(|b| b.is_instance_valid()) else {
+    fn expire_prop(&self, yard: Variant, body: Variant) {
+        // The cap frees old props before their timer fires, so both may be gone by now.
+        let Ok(mut body) = body.try_to::<Gd<RigidBody3D>>() else {
             return;
         };
-        if let Some(yard) = yard {
+        if let Ok(yard) = yard.try_to::<Gd<Node3D>>() {
             let mut props = yard.get("_props").to::<AnyArray>();
             if let Some(index) = props
                 .iter_shared()

@@ -333,11 +333,15 @@ impl GSSimRagdollBodies {
         {
             return;
         }
-        land(
-            &mut body,
-            rb.get_global_position(),
-            (speed / 4.).clamp(0.3, 1.),
-        );
+        let at = rb.get_global_position();
+        let strength = (speed / 4.).clamp(0.3, 1.);
+        // `_land` is a hook: a body script that overrides it hears the landing first.
+        let node = body.clone().upcast::<Node>();
+        if BODY.extends(&node) && BODY.own(&node) & (1 << 2) != 0 {
+            body.call("_land", vslice![at, strength]);
+        } else {
+            land(&mut body, at, strength);
+        }
     }
     #[func]
     fn become_jointed(&self, mut body: Body) {
