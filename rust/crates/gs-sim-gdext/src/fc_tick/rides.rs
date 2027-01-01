@@ -353,14 +353,15 @@ fn encode_state(from: &Variant) -> Variant {
         }
         let Some(name) = property
             .get("name")
-            .and_then(|v| v.try_to::<StringName>().ok())
+            // A String in the engine's list, which a strict read as a StringName refuses.
+            .and_then(|v| v.try_to_relaxed::<GString>().ok())
         else {
             continue;
         };
         if name.to_string().starts_with('_') {
             continue;
         }
-        let value = state.get(&name);
+        let value = state.get(&StringName::from(&name));
         let plain = if let Ok(v) = value.try_to::<Vector3>() {
             varray![v.x, v.y, v.z].to_variant()
         } else if let Ok(v) = value.try_to::<StringName>() {

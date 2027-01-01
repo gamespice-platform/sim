@@ -22,7 +22,8 @@ pub(super) fn copy(source: &Mesh) -> Mesh {
     for property in source.get_property_list().iter_shared() {
         let name = property
             .get("name")
-            .and_then(|v| v.try_to::<StringName>().ok())
+            // The list names properties with Strings, which a strict read as a StringName refuses.
+            .and_then(|v| v.try_to_relaxed::<StringName>().ok())
             .unwrap_or_default();
         if name.to_string().starts_with("instance_shader_parameters/") {
             out.set(&name, &source.get(&name));

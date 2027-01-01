@@ -315,7 +315,8 @@ fn clear(input: &mut Obj) {
                         if usage & 4096 == 0 || !matches!(kind, 0 | 24) {
                             return None;
                         }
-                        prop.get("name")?.try_to().ok()
+                        // The list names properties with Strings, which a strict read as a StringName refuses.
+                        prop.get("name")?.try_to_relaxed::<StringName>().ok()
                     })
                     .collect()
             })
