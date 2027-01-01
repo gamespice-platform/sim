@@ -465,7 +465,7 @@ impl IControl for GSSimFormSliderNode {
 }
 
 #[derive(GodotClass)]
-#[class(base=godot::classes::MarginContainer,init)]
+#[class(base=MarginContainer,init)]
 pub struct GSSimFormRowNode {
     base: Base<godot::classes::MarginContainer>,
 }
@@ -522,7 +522,7 @@ impl GSSimFormRowNode {
 }
 
 #[derive(GodotClass)]
-#[class(base=godot::classes::PanelContainer,init)]
+#[class(base=PanelContainer,init)]
 pub struct GSSimFormGroupNode {
     base: Base<godot::classes::PanelContainer>,
 }
