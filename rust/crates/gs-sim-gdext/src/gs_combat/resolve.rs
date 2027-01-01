@@ -223,6 +223,7 @@ thread_local! {
 }
 
 static MANAGERS: Stock = Stock::new("gs_combat_manager.gd", &["resolve_shot"]);
+static SETS: Stock = Stock::new("gs_hitbox_set.gd", &["contains_point", "overlaps_sphere"]);
 static TRACES: Stock = Stock::new("gs_trace_physics.gd", &["_world_ray"]);
 static TRACERS: Stock = Stock::new(
     "gs_pellet_tracer.gd",
@@ -1157,9 +1158,12 @@ impl Desk {
             let near = f64::from(vector(bounds.centre).distance_to(flight.origin)) <= bounds.radius;
             let mut node = self.bodies.nodes[at].clone();
             let holds = near
-                && node
-                    .call(&k.contains_point, &[flight.origin.to_variant()])
-                    .booleanize();
+                && if SETS.extends(&node) && SETS.own(&node) == 0 {
+                    super::trace::GSSimCombatTrace::set_overlaps(node.clone(), flight.origin, 0.0)
+                } else {
+                    node.call(&k.contains_point, &[flight.origin.to_variant()])
+                        .booleanize()
+                };
             if !everywhere && !holds {
                 continue;
             }

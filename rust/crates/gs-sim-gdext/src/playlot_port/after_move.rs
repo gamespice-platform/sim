@@ -37,6 +37,15 @@ const BOX_CARRY: u32 = 2;
 const TOY_LAUNCH: u32 = 1;
 const TOY_CARRY: u32 = 2 | 4;
 
+/// How fast a toy turns: its row in the swings, or its own variable when it swings itself.
+fn spin_of(toy: &Gd<Object>) -> Vector3 {
+    let row = toy.get("_row").try_to::<i64>().unwrap_or(-1);
+    match toy.get("_swings").try_to::<Gd<crate::toy_swings::GSSimToySwings>>() {
+        Ok(swings) if row >= 0 => swings.bind().spin_of(row),
+        _ => super::vector(toy, "_spin"),
+    }
+}
+
 /// What the after-move reads of a `GSFpsState`, off its packed columns.
 pub(crate) struct Feet {
     pub(crate) at: Vector3,
@@ -204,7 +213,7 @@ fn toy_carry(toy: &Gd<Object>, feet: Vector3, delta: f64) -> Option<Vector3> {
     let body = child(toy, "body")?.try_cast::<Node3D>().ok()?;
     let spin = if flag(toy, "authoritative") {
         let basis = toy.clone().try_cast::<Node3D>().ok()?.get_global_basis();
-        basis * super::vector(toy, "_spin")
+        basis * spin_of(toy)
     } else {
         super::vector(toy, "_shown_spin")
     };

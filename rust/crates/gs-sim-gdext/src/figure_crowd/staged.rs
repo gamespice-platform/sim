@@ -612,11 +612,19 @@ fn mind_done(
     }
     let up =
         field::<i64>(f, &b._step_slot).and_then(|slot| this.clone().bind_mut().up(slot as i32));
-    let up = up
-        .or_else(|| call(f, &n._skeleton_up, &[]).try_to().ok())
-        .unwrap_or(Vector3::UP);
+    let up = up.or_else(|| skeleton_up(f, n)).unwrap_or(Vector3::UP);
     put(f, &b._st_up, up);
     Some(true)
+}
+
+/// Up in the skeleton's space, for a figure outside the list (`_skeleton_up`).
+fn skeleton_up(f: &mut Script, n: &Names) -> Option<Vector3> {
+    static UP: crate::stock::Stock = crate::stock::Stock::new("gs_humanoid_figure_clips.gd", &["_skeleton_up"]);
+    if UP.extends(f) && UP.own(f) == 0 {
+        let up = pose::space(f).basis.inverse() * Vector3::UP;
+        return Some(up.try_normalized().unwrap_or(Vector3::ZERO));
+    }
+    call(f, &n._skeleton_up, &[]).try_to().ok()
 }
 
 /// `_step_shut` for a figure in the list's slot, without the call into its script.

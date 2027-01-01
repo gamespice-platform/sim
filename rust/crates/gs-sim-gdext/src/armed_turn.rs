@@ -123,7 +123,6 @@ names!(Names {
     io,
     io_log,
     is_alive,
-    key_for_id,
     lethal,
     map,
     max_range,
@@ -669,7 +668,7 @@ fn told(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj) {
             if by_shot {
                 tell_damage(k, progress, &damage);
             } else if let Some(mut entities) = alive::<Object>(game, &k.entities) {
-                let id = entities.call(&k.key_for_id, &[victim.to_variant()]);
+                let id = crate::gs_entity::key_for_id(&mut entities, victim).to_variant();
                 if read_dict(game, &k.players).contains_key(&id) {
                     let with = [shooter.get(&k.player_id), id, damage.to_variant()];
                     progress.call(&k.report_hit, &with);

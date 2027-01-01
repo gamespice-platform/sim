@@ -262,7 +262,7 @@ impl GSSimCombatTrace {
 
     /// `GSHitboxSet.overlaps_sphere`; `contains_point` with no radius.
     #[func]
-    fn set_overlaps(set: Gd<Node3D>, centre: Vector3, radius: f64) -> bool {
+    pub(super) fn set_overlaps(set: Gd<Node3D>, centre: Vector3, radius: f64) -> bool {
         crate::calls::hit("GSSimCombatTrace.set_overlaps");
         KEYS.with(|k| {
             let mut bodies = one(k, set);

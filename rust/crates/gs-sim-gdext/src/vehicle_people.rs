@@ -557,7 +557,7 @@ impl GSSimVehiclePilot {
 }
 
 /// The autopilot of a game's own may answer its command itself.
-static PILOT: Stock = Stock::new("gs_vehicle_driver.gd", &["drive", "drive_from"]);
+static PILOT: Stock = Stock::new("gs_vehicle_driver.gd", &["drive", "drive_from", "_blank"]);
 
 names!(PilotKeys {
     waypoint_radius,
@@ -611,7 +611,7 @@ fn pilot_drive(pilot: &mut Gd<Object>, vehicle: Option<&Gd<Object>>, delta: f64)
     let (Some(vehicle), Some(node)) = (vehicle, node) else {
         return PILOT_KEYS.with(|k| {
             pilot.set(&k.state, &IDLE.to_variant());
-            pilot.call(&k.blank, &[])
+            blank_command(pilot, k)
         });
     };
     let at = node.get_global_transform();
@@ -624,6 +624,20 @@ fn pilot_drive(pilot: &mut Gd<Object>, vehicle: Option<&Gd<Object>>, delta: f64)
         );
     }
     pilot_from(pilot, at.origin, [forward, right, velocity], delta)
+}
+
+/// A fresh `GSVehicleCommand`, of the class the last one was; a driver's own `_blank` is asked for each.
+fn blank_command(pilot: &mut Gd<Object>, k: &PilotKeys) -> Variant {
+    if PILOT.extends(pilot)
+        && PILOT.own(pilot) & 4 == 0
+        && let Some(last) = alive::<Object>(pilot, &k.last_command)
+        && let Some(script) = last.get_script()
+    {
+        let mut made = godot::classes::RefCounted::new_gd();
+        made.set_script(&script);
+        return made.to_variant();
+    }
+    pilot.call(&k.blank, &[])
 }
 
 /// The decision, the driver's timers and a fresh command (a caller may keep several).
@@ -676,7 +690,7 @@ fn pilot_from(
         if d.state == REVERSING && was != REVERSING {
             pilot.call(&k.log_stuck, vslice![position]);
         }
-        let command = pilot.call(&k.blank, &[]);
+        let command = blank_command(pilot, k);
         if let Ok(mut command) = command.try_to::<Gd<Object>>() {
             let safe = |v: f64, low: f64| if v.is_finite() { v.clamp(low, 1.0) } else { 0.0 };
             command.set(&k.throttle, &safe(s.throttle, -1.0).to_variant());

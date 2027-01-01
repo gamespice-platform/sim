@@ -523,6 +523,13 @@ fn dead(w: &Known, brain: &mut Obj, now: f64, clock_on: bool, script: &mut Obj) 
     Some(intent)
 }
 
+/// Writes a goal's property only where it differs: its setter is a script's.
+fn moved<T: FromGodot + ToGodot + PartialEq + Default>(goal: &mut Obj, name: &StringName, value: T) {
+    if read::<T>(goal, name) != value {
+        write(goal, name, value);
+    }
+}
+
 /// Takes the plan `r` (`GSSimBotMind`'s job record) into the bot's `GSBotGoal`. The mind has all of
 /// it already, so the seat does not hear of it.
 fn jobbed(w: &Known, brain: &mut Obj, r: &[f64], objective: Option<&mut Obj>) {
@@ -542,14 +549,14 @@ fn jobbed(w: &Known, brain: &mut Obj, r: &[f64], objective: Option<&mut Obj>) {
     if let Some(kind) = w.kinds.get(r[1] as usize) {
         write(&mut g, &k.kind, kind.clone());
     }
-    write(&mut g, &k.urgent, r[2] != 0.0);
-    write(&mut g, &k.dest, v(3));
-    write(&mut g, &k.anchor, v(6));
-    write(&mut g, &k.leash, r[9]);
-    write(&mut g, &k.face, v(10));
+    moved(&mut g, &k.urgent, r[2] != 0.0);
+    moved(&mut g, &k.dest, v(3));
+    moved(&mut g, &k.anchor, v(6));
+    moved(&mut g, &k.leash, r[9]);
+    moved(&mut g, &k.face, v(10));
     write(&mut g, &k.free_until, r[13]);
     write(&mut g, &k.hold_until, r[14]);
-    write(&mut g, &k.next, r[15]);
+    moved(&mut g, &k.next, r[15]);
     g.set(&k.row_seat, &seat);
     brain.set(&k.row_dest, &g.get(&k.dest));
     brain.set(&k.row_face, &g.get(&k.face));

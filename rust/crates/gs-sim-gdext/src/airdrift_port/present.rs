@@ -206,11 +206,14 @@ fn look(k: &Keys, camera: &Gd<Node3D>, pitch: f64, delta: f64) {
         let length: f64 = read(&arm, &k.spring_length);
         let wanted: f64 = read(camera, &k.third_person_distance);
         let blend = 1.0 - 0.5_f64.powf(delta.max(0.0) / ARM_RETURN_HALF_LIFE);
-        write(
-            &mut arm,
-            &k.spring_length,
-            length + (wanted - length) * blend,
-        );
+        // The boom's setter is a script's: only while the length is moving.
+        if (wanted - length).abs() > 1e-6 {
+            write(
+                &mut arm,
+                &k.spring_length,
+                length + (wanted - length) * blend,
+            );
+        }
     }
 }
 
