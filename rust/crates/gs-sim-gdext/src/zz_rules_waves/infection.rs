@@ -156,10 +156,12 @@ pub(super) fn strike(infection: &mut Obj) {
 impl GSSimZzWaves {
     #[func]
     fn strike(mut infection: Obj) {
+        let _entered = crate::stock::entered(&infection, "_strike");
         strike(&mut infection)
     }
     #[func]
     fn turn(mut infection: Obj, mut player: Obj) {
+        let _entered = crate::stock::entered(&infection, "turn");
         turn(&mut infection, &mut player)
     }
 }

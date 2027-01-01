@@ -65,6 +65,14 @@ pub(crate) fn entered(of: &Gd<impl GodotClass>, hook: &'static str) -> Entered {
     Entered(ENTERED.replace(Some((of.instance_id().to_i64(), hook))))
 }
 
+/// Whether `hook` of the object with this instance id is [`entered`], for a gate that does not ask [`Stock::own`].
+#[allow(dead_code)]
+pub(crate) fn is_entered(id: i64, hook: &str) -> bool {
+    ENTERED
+        .get()
+        .is_some_and(|(of, name)| of == id && name == hook)
+}
+
 /// The hooks of one stock script. `file` is its file name: a class that extends it further is compared with it.
 pub(crate) struct Stock {
     file: &'static str,

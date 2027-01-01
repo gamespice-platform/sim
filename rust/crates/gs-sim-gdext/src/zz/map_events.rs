@@ -429,6 +429,7 @@ pub(crate) fn decide(game: &mut Obj, won: bool, why: &GString) {
 impl GSSimZzTick {
     #[func]
     fn decide(mut game: Obj, won: bool, why: GString) {
+        let _entered = crate::stock::entered(&game, "_decide");
         decide(&mut game, won, &why)
     }
 }
@@ -537,6 +538,7 @@ impl GSSimZzTick {
     }
     #[func]
     fn spawn_map_object(mut objects: Obj, object: i64, at: Vector3) -> i64 {
+        let _entered = crate::stock::entered(&objects, "spawn");
         spawn_object(&mut objects, object, at)
     }
     #[func(gd_self)]

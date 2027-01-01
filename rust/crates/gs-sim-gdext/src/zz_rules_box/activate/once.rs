@@ -279,8 +279,8 @@ fn horde(boxes: &Obj, game: &Obj, id: &StringName) {
     feature = "npc_ai_think"
 ))]
 fn ambush(boxes: &Obj, game: &Obj, id: &StringName, point: Vector3) {
-    use crate::zz_horde_tick::{GSSimZzHordeTick, spawns};
-    let Some(horde) = obj(game, "horde") else {
+    use crate::zz_horde_tick::spawns;
+    let Some(mut horde) = obj(game, "horde") else {
         return;
     };
     let Some(packs) = spawns::packs(&horde) else {
@@ -315,13 +315,7 @@ fn ambush(boxes: &Obj, game: &Obj, id: &StringName, point: Vector3) {
         }
         let which = count(boxes, id, "kind", 0, kinds.len() as i64 - 1)
             .rem_euclid(kinds.len() as i64) as usize;
-        GSSimZzHordeTick::spawn_special(
-            horde.clone(),
-            kinds[which].clone(),
-            spot,
-            StringName::from("special"),
-            false,
-        );
+        spawns::special_at(&mut horde, kinds[which].clone(), spot, "special");
     }
 }
 

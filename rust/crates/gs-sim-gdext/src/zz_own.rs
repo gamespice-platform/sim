@@ -25,7 +25,8 @@ fn object(of: Variant) -> Option<Gd<Object>> {
 }
 
 /// Whether `of`'s script says one of `methods` again over the script it extends (the method listed more than once),
-/// or is not GDScript. A script's methods do not change while it is loaded.
+/// or is not GDScript. A script's methods do not change while it is loaded. A method of `of` that is
+/// [`crate::stock::entered`] does not count.
 pub fn says_again(of: &Gd<Object>, methods: &[&'static str]) -> bool {
     let Some(script) = of.get_script() else {
         return false;
@@ -34,7 +35,11 @@ pub fn says_again(of: &Gd<Object>, methods: &[&'static str]) -> bool {
         return true;
     }
     let id = script.instance_id().to_i64();
+    let own = of.instance_id().to_i64();
     methods.iter().any(|&method| {
+        if crate::stock::is_entered(own, method) {
+            return false;
+        }
         if let Some(known) = AGAIN.with(|a| a.borrow().get(&(id, method)).copied()) {
             return known;
         }

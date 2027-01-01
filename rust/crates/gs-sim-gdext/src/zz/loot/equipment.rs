@@ -118,19 +118,23 @@ pub(crate) fn equip(game: &mut Obj, player: &mut Obj, fresh: bool) {
 impl GSSimZzTick {
     #[func]
     fn equip_player(mut game: Obj, mut player: Obj, fresh: bool) {
+        let _entered = crate::stock::entered(&game, "_equip");
         equip(&mut game, &mut player, fresh);
     }
     #[func]
     fn disarm_player(mut game: Obj, mut player: Obj) {
+        let _entered = crate::stock::entered(&game, "_disarm");
         disarm(&mut game, &mut player);
     }
     #[func]
     fn arm_player(mut game: Obj, mut player: Obj, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&game, "arm");
         let id = pickup::resolve(&game, id);
         pickup::give(&mut game, &mut player, &id)
     }
     #[func]
     fn draw_weapon(mut game: Obj, player: Obj, id: StringName) {
+        let _entered = crate::stock::entered(&game, "_draw");
         let id = pickup::resolve(&game, id);
         pickup::select(&mut game, &player, &id);
     }

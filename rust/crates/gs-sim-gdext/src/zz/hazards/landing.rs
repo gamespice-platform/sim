@@ -395,10 +395,12 @@ pub(super) fn land(
 impl GSSimZombieHazards {
     #[func]
     fn lure_at(mut horde: Obj, at: Vector3, seconds: f64, radius: f64) {
+        let _entered = crate::stock::entered(&horde, "lure");
         lure(&mut horde, at, seconds, radius);
     }
     #[func]
     fn bile_at(mut horde: Obj, at: Vector3, seconds: f64, radius: f64) {
+        let _entered = crate::stock::entered(&horde, "bile_at");
         bile(&mut horde, at, seconds, radius);
     }
     #[func]
@@ -412,6 +414,7 @@ impl GSSimZombieHazards {
         owner: i64,
         height: f64,
     ) -> i64 {
+        let _entered = crate::stock::entered(&hazards, "add");
         add(
             &mut hazards,
             kind,

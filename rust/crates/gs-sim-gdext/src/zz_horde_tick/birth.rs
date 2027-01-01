@@ -367,6 +367,7 @@ pub(super) fn spawned(horde: &mut Obj, npc: &mut Obj) {
 impl GSSimZzHordeTick {
     #[func]
     fn register_threat(mut horde: Obj, npc: Obj) {
+        let _entered = crate::stock::entered(&horde, "_register_threat");
         threat(&mut horde, &npc)
     }
     #[func]

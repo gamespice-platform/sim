@@ -405,14 +405,17 @@ impl GSSimZzInventoryPreviewNode {
     }
     #[func(gd_self)]
     fn refresh_menu(_this: Gd<Self>, mut menu: Obj) {
+        let _entered = crate::stock::entered(&menu, "refresh");
         refresh(&mut menu)
     }
     #[func]
     fn inventory_state(mut client: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&client, "_inventory_state");
         state(&mut client)
     }
     #[func]
     fn inventory_fit(mut client: Obj, id: StringName, code: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&client, "_fitting_of");
         fit(&mut client, &id, code)
     }
 }

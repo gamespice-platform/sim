@@ -477,18 +477,22 @@ pub(crate) fn wave(horde: &mut Obj, size: i64) -> i64 {
 impl GSSimZzHordeTick {
     #[func]
     fn mob_size(mut horde: Obj) -> i64 {
+        let _entered = crate::stock::entered(&horde, "_mob_size");
         mob_size(&mut horde)
     }
     #[func]
     fn spawn_mob(mut horde: Obj, size: i64, target: StringName) -> i64 {
+        let _entered = crate::stock::entered(&horde, "spawn_mob");
         mob(&mut horde, size, &target)
     }
     #[func]
     fn spawn_wave(mut horde: Obj, size: i64) -> i64 {
+        let _entered = crate::stock::entered(&horde, "spawn_wave");
         wave(&mut horde, size)
     }
     #[func]
     fn wave_origin(mut horde: Obj) -> Vector3 {
+        let _entered = crate::stock::entered(&horde, "_wave_origin");
         origin(&mut horde)
     }
     /// Whether a zombie at `point` could walk to any survivor. A graph cut by a shut gate is two pieces, and a mob spawned
@@ -506,6 +510,7 @@ impl GSSimZzHordeTick {
         ahead: bool,
         around: StringName,
     ) -> Vector3 {
+        let _entered = crate::stock::entered(&horde, "_spawn_point");
         point(&mut horde, near, far, ahead, &around)
     }
 }

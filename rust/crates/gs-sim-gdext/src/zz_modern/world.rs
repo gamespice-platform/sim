@@ -491,6 +491,7 @@ impl GSSimModernWorld {
 
     #[func]
     fn play_use(world: Gd<Node3D>) {
+        let _entered = crate::stock::entered(&world, "play_use");
         super::shot::remote(world);
     }
 

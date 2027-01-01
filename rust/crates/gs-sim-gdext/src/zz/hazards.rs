@@ -841,6 +841,7 @@ impl GSSimZombieHazards {
         survivor_scale: f64,
         walled: bool,
     ) {
+        let _entered = crate::stock::entered(&game, "explode");
         explode(
             &mut game,
             at,
@@ -855,6 +856,7 @@ impl GSSimZombieHazards {
 
     #[func]
     fn go_off(mut grenades: Obj, id: i64, g: Obj, def: Obj) {
+        let _entered = crate::stock::entered(&grenades, "_go_off");
         detonate(&mut grenades, id.to_variant(), g, def.to_variant());
     }
 

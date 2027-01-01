@@ -189,6 +189,7 @@ pub(crate) fn play(
 impl GSSimZzMusic {
     #[func]
     fn prepare(mut audio: Obj, kind: StringName) {
+        let _entered = crate::stock::entered(&audio, "prepare_hit_cue");
         prepare(&mut audio, &kind)
     }
     #[func]
@@ -197,6 +198,7 @@ impl GSSimZzMusic {
     }
     #[func]
     fn cue(mut audio: Obj, kind: StringName, key: StringName) -> StringName {
+        let _entered = crate::stock::entered(&audio, "cue");
         cue(&mut audio, &kind, &key)
     }
     #[func]
@@ -208,6 +210,12 @@ impl GSSimZzMusic {
         volume: f64,
         voice: bool,
     ) -> i64 {
+        let hook = if voice {
+            "special_voice"
+        } else {
+            "cue_at"
+        };
+        let _entered = crate::stock::entered(&audio, hook);
         play(&mut audio, &kind, &key, point, volume, voice)
     }
 }

@@ -164,10 +164,12 @@ impl GSSimZzCarryWatch {
     }
     #[func]
     fn state_json(mut layer: Obj, player: Obj) -> GString {
+        let _entered = crate::stock::entered(&layer, "state_json");
         state_json(&mut layer, &player)
     }
     #[func]
     fn drop_overweight(mut game: Obj, player: Obj, id: StringName) {
+        let _entered = crate::stock::entered(&game, "_too_heavy");
         drop_overweight(&mut game, &player, &id);
     }
 }

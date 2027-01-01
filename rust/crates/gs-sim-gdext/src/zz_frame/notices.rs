@@ -1,6 +1,6 @@
 //! Client notices shared by the authoritative local world and the network bridge.
 use super::{GSSimZzFrame, Obj, obj, pins};
-use crate::{zz_asks::dict, zz_tick::int};
+use crate::{zz_asks::dict, zz_own::says_again, zz_tick::int};
 use godot::prelude::*;
 
 pub(crate) fn play(client: &Obj, id: &str) {
@@ -302,8 +302,17 @@ impl GSSimZzFrame {
                         .map_or_else(|| GString::from(&kind), |v| v.stringify())
                 },
             );
-            Self::box_banner(hud.clone(), message.clone(), GString::new(), colour);
-            Self::box_notice(hud, title, GString::from(&name(&client, id)), colour);
+            let opener = GString::from(&name(&client, id));
+            if says_again(&hud, &["box_banner"]) {
+                hud.call("box_banner", vslice![message, GString::new(), colour]);
+            } else {
+                Self::box_banner(hud.clone(), message.clone(), GString::new(), colour);
+            }
+            if says_again(&hud, &["box_notice"]) {
+                hud.call("box_notice", vslice![title, opener, colour]);
+            } else {
+                Self::box_notice(hud, title, opener, colour);
+            }
         }
         if let (Some(view), Some(who)) = (
             obj(&client, "world_view").and_then(|v| v.try_cast::<godot::classes::Node3D>().ok()),

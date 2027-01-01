@@ -338,6 +338,7 @@ pub(crate) fn take(loot: &mut Obj, id: i64, player: &mut Obj) {
 impl GSSimZzTick {
     #[func]
     fn take_loot(mut loot: Obj, id: i64, mut player: Obj) {
+        let _entered = crate::stock::entered(&loot, "use");
         take(&mut loot, id, &mut player);
     }
     #[func]

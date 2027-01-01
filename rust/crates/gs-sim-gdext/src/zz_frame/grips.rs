@@ -146,6 +146,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn medieval_grip(mut item: Obj, anchor: Gd<Node3D>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&item, "grip");
         medieval(&mut item, &anchor)
     }
 

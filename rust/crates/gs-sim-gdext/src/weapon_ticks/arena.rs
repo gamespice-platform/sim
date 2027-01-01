@@ -314,35 +314,43 @@ pub struct GSSimArenaWeaponLayer {
 impl GSSimArenaWeaponLayer {
     #[func(gd_self)]
     fn tick(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "tick");
         tick(&mut this.upcast())
     }
     #[func(gd_self)]
     fn throw_for(this: Gd<Self>, player_id: StringName) -> i64 {
+        let _entered = crate::stock::entered(&this, "throw_for");
         throw(&mut this.upcast(), &player_id)
     }
     #[func(gd_self)]
     fn drop_dead(this: Gd<Self>, player_id: StringName) {
+        let _entered = crate::stock::entered(&this, "drop_dead");
         drop_dead(&mut this.upcast(), &player_id);
     }
     #[func(gd_self)]
     fn clear(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "clear");
         clear(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _may_carry(this: Gd<Self>, player: Obj) -> bool {
+        let _entered = crate::stock::entered(&this, "_may_carry");
         let mut layer = this.upcast();
         obj(&layer, "game").is_some_and(|game| may_carry(&mut layer, &game, &player))
     }
     #[func(gd_self)]
     fn _take_gun(this: Gd<Self>, player: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&this, "_take_gun");
         take(&mut this.upcast(), &player)
     }
     #[func(gd_self)]
     fn _held(this: Gd<Self>, player: Obj) -> Array<StringName> {
+        let _entered = crate::stock::entered(&this, "_held");
         held(&mut this.upcast(), &player)
     }
     #[func(gd_self)]
     fn _entity(this: Gd<Self>, player_id: StringName) -> i64 {
+        let _entered = crate::stock::entered(&this, "_entity");
         let mut layer = this.upcast();
         obj(&layer, "game").map_or(0, |game| entity(&mut layer, &game, &player_id))
     }

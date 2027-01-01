@@ -357,21 +357,25 @@ impl GSSimZombieHazards {
 
     #[func]
     fn hurt_game(mut game: Obj, player: Obj, amount: f64, owner: i64, kind: StringName) {
+        let _entered = crate::stock::entered(&game, "hazard_damage");
         hazard_damage(&mut game, &player, amount, owner, &kind.to_variant());
     }
 
     #[func]
     fn burn_game(mut game: Obj, npc: Obj, amount: f64) {
+        let _entered = crate::stock::entered(&game, "burn_zombie");
         burn_zombie(&mut game, &npc, amount);
     }
 
     #[func]
     fn knock_game(mut game: Obj, victim: StringName, from: Vector3, amount: f64, owner: i64) {
+        let _entered = crate::stock::entered(&game, "knock_survivor");
         knock(&mut game, &victim.to_variant(), from, amount, owner);
     }
 
     #[func]
     fn goo_game(mut game: Obj, victim: StringName, amount: f64, owner: i64) {
+        let _entered = crate::stock::entered(&game, "goo_hit");
         goo(&mut game, &victim.to_variant(), amount, owner);
     }
 }

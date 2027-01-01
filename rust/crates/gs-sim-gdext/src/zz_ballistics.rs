@@ -120,6 +120,7 @@ impl GSSimZzBallistics {
     }
     #[func]
     fn trace(mut host: Gd<Node>, bullets: Gd<Object>) {
+        let _entered = crate::stock::entered(&host, "_trace");
         trace(&mut host, &bullets)
     }
 

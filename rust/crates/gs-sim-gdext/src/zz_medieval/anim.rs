@@ -339,22 +339,27 @@ pub struct GSSimMedievalAnim {}
 impl GSSimMedievalAnim {
     #[func]
     fn block(mut anim: Gd<Object>, on: bool) {
+        let _entered = crate::stock::entered(&anim, "set_blocking");
         controls::block(&mut anim, on);
     }
     #[func]
     fn draw(mut anim: Gd<Object>, fraction: f64) {
+        let _entered = crate::stock::entered(&anim, "set_draw");
         controls::draw(&mut anim, fraction);
     }
     #[func]
     fn reload(mut anim: Gd<Object>, on: bool, duration: f64) {
+        let _entered = crate::stock::entered(&anim, "set_reloading");
         controls::reload(&mut anim, on, duration);
     }
     #[func]
     fn loose(mut anim: Gd<Object>) {
+        let _entered = crate::stock::entered(&anim, "loose");
         controls::loose(&mut anim);
     }
     #[func]
     fn swing(mut anim: Gd<Object>, style: i64, duration: f64) -> i64 {
+        let _entered = crate::stock::entered(&anim, "start_use");
         controls::swing(&mut anim, style, duration)
     }
     #[func]

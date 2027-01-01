@@ -220,12 +220,14 @@ impl GSSimZzFrame {
         kind: StringName,
         lens: bool,
     ) {
+        let _entered = crate::stock::entered(&view, "pin");
         if let Some(victim) = victim {
             pin(&mut view, victim, holder, &kind, lens);
         }
     }
     #[func]
     fn view_unpin(mut view: Obj, victim: Option<Gd<Node3D>>) {
+        let _entered = crate::stock::entered(&view, "unpin");
         if let Some(victim) = victim {
             unpin(&mut view, &victim);
         }

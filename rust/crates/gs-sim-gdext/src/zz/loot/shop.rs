@@ -671,20 +671,24 @@ pub(crate) fn buy(shop: &mut Obj, player: &mut Obj, id: &GString) -> bool {
 impl GSSimZzTick {
     #[func]
     fn shop_items(mut shop: Obj) -> VarArray {
+        let _entered = crate::stock::entered(&shop, "items");
         obj(&shop, "game").map_or_else(VarArray::new, |game| items(&mut shop, &game))
     }
     #[func]
     fn shop_enabled(mut shop: Obj) -> bool {
+        let _entered = crate::stock::entered(&shop, "menu_enabled");
         obj(&shop, "game").is_some_and(|game| enabled(&mut shop, &game))
     }
     #[func]
     fn shop_radius(mut shop: Obj) -> f64 {
+        let _entered = crate::stock::entered(&shop, "radius");
         let block =
             obj(&shop, "game").map_or_else(VarDictionary::new, |game| block(&mut shop, &game));
         radius(&mut shop, &block)
     }
     #[func]
     fn shop_multiplier(mut shop: Obj) -> f64 {
+        let _entered = crate::stock::entered(&shop, "multiplier");
         let Some(game) = obj(&shop, "game") else {
             return 1.;
         };
@@ -693,14 +697,17 @@ impl GSSimZzTick {
     }
     #[func]
     fn shop_reach(mut shop: Obj, player: Obj) -> bool {
+        let _entered = crate::stock::entered(&shop, "in_reach");
         obj(&shop, "game").is_some_and(|game| reach(&mut shop, &game, &player))
     }
     #[func]
     fn shop_buy(mut shop: Obj, player: Option<Obj>, id: GString) -> bool {
+        let _entered = crate::stock::entered(&shop, "buy");
         player.is_some_and(|mut player| buy(&mut shop, &mut player, &id))
     }
     #[func]
     fn shop_state(mut shop: Obj) -> GString {
+        let _entered = crate::stock::entered(&shop, "state_json");
         state(&mut shop)
     }
 }

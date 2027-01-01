@@ -489,6 +489,7 @@ impl GSSimZzMechanics {
         class: GString,
         index: i64,
     ) {
+        let _entered = crate::stock::entered(&owner, "apply_copy");
         apply(
             &mut owner,
             id,
@@ -501,14 +502,17 @@ impl GSSimZzMechanics {
     }
     #[func]
     fn drop_copy(mut owner: Obj, id: i64, tell: bool) {
+        let _entered = crate::stock::entered(&owner, "_drop_copy");
         drop_copy(&mut owner, id, tell);
     }
     #[func]
     fn map_copy(mut map: Obj, id: i64, model: i64, offset: Vector3, alive: bool, index: i64) {
+        let _entered = crate::stock::entered(&map, "apply_copy");
         map_copy(&mut map, id, model, offset, alive, index)
     }
     #[func]
     fn copy_index(mut owner: Obj, id: i64) -> i64 {
+        let _entered = crate::stock::entered(&owner, "copy_mover_index");
         copy_index(&mut owner, id)
     }
     #[func]

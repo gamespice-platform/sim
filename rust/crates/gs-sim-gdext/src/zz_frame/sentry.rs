@@ -41,6 +41,7 @@ fn tracer(view: &mut Obj, from: Vector3, to: Vector3) {
 impl GSSimZzFrame {
     #[func]
     fn sentry_placed(id: i64, at: Vector3, yaw: f64, seconds: f64, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "add_turret");
         if !VIEW.extends(&view) || VIEW.own(&view) & 1 != 0 {
             view.call("add_turret", vslice![id, at, yaw, seconds]);
             return;
@@ -99,6 +100,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn sentry_fired(id: i64, target: Vector3, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "fire_turret");
         if VIEW.own(&view) & 2 != 0 {
             view.call("fire_turret", vslice![id, target]);
             return;
@@ -112,6 +114,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn sentry_ended(id: i64, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "remove_turret");
         if VIEW.own(&view) & 4 != 0 {
             view.call("remove_turret", vslice![id]);
             return;

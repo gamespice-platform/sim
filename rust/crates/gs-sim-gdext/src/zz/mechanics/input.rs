@@ -394,10 +394,12 @@ impl GSSimZzMechanics {
     #[cfg(feature = "movers")]
     #[func]
     fn copy_door(mut owner: Obj, node: Obj, input: GString, actor: Variant) -> bool {
+        let _entered = crate::stock::entered(&owner, "_copy_door_input");
         copy_door(&mut owner, &node, &input.to_string(), &actor)
     }
     #[func]
     fn input(mut owner: Obj, entity: i64, name: GString, param: GString, tick: i64) {
+        let _entered = crate::stock::entered(&owner, "_apply_input");
         apply(
             &mut owner,
             entity,

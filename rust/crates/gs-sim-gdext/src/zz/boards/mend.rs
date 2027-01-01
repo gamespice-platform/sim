@@ -281,6 +281,7 @@ pub(crate) fn repair(game: &mut Obj, index: i64, mut by: Option<Obj>) -> bool {
 impl GSSimZzTick {
     #[func]
     fn mend_barricade(mut game: Obj, index: i64, by: Option<Obj>) -> bool {
+        let _entered = crate::stock::entered(&game, "mend_barricade");
         repair(&mut game, index, by)
     }
 }

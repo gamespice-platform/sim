@@ -184,6 +184,7 @@ fn set_weapon(world: &mut World, id: &StringName) {
 impl GSSimModernWorld {
     #[func]
     fn equip(mut world: World, id: StringName) {
+        let _entered = crate::stock::entered(&world, "set_weapon");
         set_weapon(&mut world, &id);
     }
 

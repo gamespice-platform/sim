@@ -433,6 +433,7 @@ fn detect(field: &mut Obj, game: &Obj) {
 impl GSSimZzSmallTicks {
     #[func]
     fn warm_sky(mut field: Obj) {
+        let _entered = crate::stock::entered(&field, "warm");
         if let Some(game) = obj(&field, "game")
             && let Some(map) = obj(&game, "map")
         {
@@ -442,6 +443,7 @@ impl GSSimZzSmallTicks {
 
     #[func]
     fn detect_sky(mut field: Obj, complete: bool) {
+        let _entered = crate::stock::entered(&field, "_detect");
         let Some(game) = obj(&field, "game") else {
             return;
         };
@@ -460,6 +462,7 @@ impl GSSimZzSmallTicks {
 
     #[func]
     fn sky_sight(mut field: Obj, from: Vector3, to: Vector3) -> Vector3 {
+        let _entered = crate::stock::entered(&field, "sight");
         let Some(game) = obj(&field, "game") else {
             return Vector3::INF;
         };

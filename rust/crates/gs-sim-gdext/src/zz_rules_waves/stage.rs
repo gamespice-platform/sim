@@ -364,6 +364,7 @@ impl GSSimZzWaves {
     }
     #[func]
     fn restock(mut survival: Obj) -> i64 {
+        let _entered = crate::stock::entered(&survival, "restock");
         restock(&mut survival)
     }
 }

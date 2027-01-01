@@ -369,6 +369,7 @@ impl GSSimModernPose {
     }
     #[func]
     fn weapon(mut pose: Gd<Object>, id: StringName) {
+        let _entered = crate::stock::entered(&pose, "set_weapon");
         if let Some(mut source) = super::equip::art::source() {
             set_weapon(&mut pose, &id, &mut source);
         }

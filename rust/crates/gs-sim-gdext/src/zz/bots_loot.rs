@@ -165,10 +165,7 @@ impl Drive {
             let want = mode_for(rule, f64::from(gap), &names);
             if let Some(mode) = want.and_then(|want| MODES.iter().position(|name| *name == want)) {
                 #[cfg(feature = "weapon")]
-                crate::gs_weapon::turn::GSSimArsenalTurn::set_fire_mode(
-                    arsenal.clone(),
-                    mode as i64,
-                );
+                crate::gs_weapon::turn::switch_fire_mode(&arsenal, mode as i64);
                 #[cfg(not(feature = "weapon"))]
                 arsenal.call("set_fire_mode", &[(mode as i64).to_variant()]);
             }

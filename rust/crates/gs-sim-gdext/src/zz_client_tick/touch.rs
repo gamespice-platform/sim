@@ -217,10 +217,12 @@ impl GSSimZzTouch {
 
     #[func]
     fn held(mut touch: Obj, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&touch, "is_held");
         held(&mut touch, &id)
     }
     #[func]
     fn takes(mut touch: Obj, event: Gd<InputEvent>) -> bool {
+        let _entered = crate::stock::entered(&touch, "takes");
         takes(&mut touch, &event)
     }
     #[func]

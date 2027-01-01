@@ -324,6 +324,7 @@ fn close(client: &mut Obj) {
 impl GSSimZzInventoryPreviewNode {
     #[func]
     fn saved_fittings(mut client: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&client, "_saved_fittings");
         saved(&mut client)
     }
     #[func]
@@ -336,6 +337,7 @@ impl GSSimZzInventoryPreviewNode {
     }
     #[func]
     fn wear_fittings(mut client: Obj) {
+        let _entered = crate::stock::entered(&client, "_wear_fittings");
         wear(&mut client)
     }
     #[func]

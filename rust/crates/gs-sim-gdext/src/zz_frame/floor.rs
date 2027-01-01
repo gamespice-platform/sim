@@ -405,6 +405,36 @@ pub(super) fn sound(client: &Obj, kind: &StringName, item: &StringName, own: boo
     }
 }
 
+/// Shows the price of loot `id`: a view's own `set_loot_price` is asked first.
+fn priced(id: i64, price: i64, mut view: Obj) {
+    if VIEW.own(&view) & 4 != 0 {
+        view.call("set_loot_price", vslice![id, price]);
+        return;
+    }
+    if price <= 0 {
+        return;
+    }
+    let Some(mut node) = dict(&view, "_loot")
+        .get(id)
+        .and_then(|v| v.try_to::<Gd<Node3D>>().ok())
+    else {
+        return;
+    };
+    node.set_meta("price", &price.to_variant());
+    let mut tag = Label3D::new_alloc();
+    tag.set_text(&price.to_string());
+    tag.set("billboard", &1i64.to_variant());
+    tag.set("no_depth_test", &true.to_variant());
+    tag.set("ignore_occlusion_culling", &true.to_variant());
+    tag.set("fixed_size", &true.to_variant());
+    tag.set_pixel_size(0.0007);
+    tag.set_font_size(40);
+    tag.set_outline_size(12);
+    tag.set_modulate(Color::from_rgb(1., 0.85, 0.3));
+    tag.set_position(Vector3::UP * 0.7);
+    node.add_child(&tag);
+}
+
 #[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
@@ -416,10 +446,12 @@ impl GSSimZzFrame {
         at: Vector3,
         colour: Color,
     ) {
+        let _entered = crate::stock::entered(&view, "add_loot");
         item(&mut view, id, kind, weapon, at, colour);
     }
     #[func]
     fn remove_floor_item(mut view: Obj, id: i64) {
+        let _entered = crate::stock::entered(&view, "remove_loot");
         remove(&mut view, id);
     }
     #[func]
@@ -457,37 +489,13 @@ impl GSSimZzFrame {
             .map_or(Color::from_rgb(0.8, 0.6, 0.25), |v| v.to());
         item(&mut view, id, kind, weapon, at, colour);
         if local {
-            Self::floor_price(id, price, view);
+            priced(id, price, view);
         }
     }
     #[func]
-    fn floor_price(id: i64, price: i64, mut view: Obj) {
-        if VIEW.own(&view) & 4 != 0 {
-            view.call("set_loot_price", vslice![id, price]);
-            return;
-        }
-        if price <= 0 {
-            return;
-        }
-        let Some(mut node) = dict(&view, "_loot")
-            .get(id)
-            .and_then(|v| v.try_to::<Gd<Node3D>>().ok())
-        else {
-            return;
-        };
-        node.set_meta("price", &price.to_variant());
-        let mut tag = Label3D::new_alloc();
-        tag.set_text(&price.to_string());
-        tag.set("billboard", &1i64.to_variant());
-        tag.set("no_depth_test", &true.to_variant());
-        tag.set("ignore_occlusion_culling", &true.to_variant());
-        tag.set("fixed_size", &true.to_variant());
-        tag.set_pixel_size(0.0007);
-        tag.set_font_size(40);
-        tag.set_outline_size(12);
-        tag.set_modulate(Color::from_rgb(1., 0.85, 0.3));
-        tag.set_position(Vector3::UP * 0.7);
-        node.add_child(&tag);
+    fn floor_price(id: i64, price: i64, view: Obj) {
+        let _entered = crate::stock::entered(&view, "set_loot_price");
+        priced(id, price, view);
     }
     #[func]
     fn floor_removed(id: i64, _by: StringName, mut view: Obj) {
@@ -520,6 +528,7 @@ impl GSSimZzFrame {
     }
     #[func]
     fn floor_moved(rows: godot::builtin::AnyArray, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "move_loot_many");
         if VIEW.own(&view) & 8 != 0 {
             view.call("move_loot_many", vslice![rows]);
             return;

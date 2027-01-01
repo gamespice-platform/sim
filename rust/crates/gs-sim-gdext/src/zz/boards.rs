@@ -317,22 +317,27 @@ pub(super) fn clear(game: &mut Obj, from: Vector3, to: Vector3) -> bool {
 impl GSSimZzTick {
     #[func]
     fn bash_barricade(mut game: Obj, id: GString, amount: f64) {
+        let _entered = crate::stock::entered(&game, "bash_barricade");
         hit(&mut game, &id, amount)
     }
     #[func]
     fn show_barricade(mut map: Obj, id: GString, intact: bool, fraction: f64) {
+        let _entered = crate::stock::entered(&map, "set_barricade");
         show(&mut map, &id, intact, fraction)
     }
     #[func]
     fn tell_barricades(mut game: Obj) {
+        let _entered = crate::stock::entered(&game, "_tell_horde_barricades");
         tell(&mut game)
     }
     #[func]
     fn bash(mut horde: Obj, id: GString, npc: Obj, delta: f64) {
+        let _entered = crate::stock::entered(&horde, "bash");
         bash(&mut horde, &id, &npc, delta)
     }
     #[func]
     fn melee(mut horde: Obj, npc: Obj, victim: StringName, amount: f64) {
+        let _entered = crate::stock::entered(&horde, "melee");
         melee(&mut horde, &npc, &victim, amount)
     }
 }

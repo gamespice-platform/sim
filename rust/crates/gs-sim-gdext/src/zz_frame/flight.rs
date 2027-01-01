@@ -65,6 +65,7 @@ fn thrown(kind: &str) -> (Color, f32) {
 impl GSSimZzFrame {
     #[func]
     fn hazard_throw(id: i64, kind: StringName, from: Vector3, velocity: Vector3, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "throw");
         if !VIEW.extends(&view) || VIEW.own(&view) & 1 != 0 {
             view.call("throw", vslice![id, kind, from, velocity]);
             return;
@@ -97,6 +98,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn hazard_bounce(id: i64, at: Vector3, velocity: Vector3, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "bounce");
         if VIEW.own(&view) & 4 != 0 {
             view.call("bounce", vslice![id, at, velocity]);
             return;
@@ -108,6 +110,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn hazard_land(id: i64, kind: StringName, at: Vector3, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "land");
         if VIEW.own(&view) & 2 != 0 {
             view.call("land", vslice![id, kind, at]);
             return;
@@ -124,6 +127,7 @@ impl GSSimZzFrame {
 
     #[func]
     fn hazard_blast(at: Vector3, radius: f64, kind: StringName, mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "blast");
         if VIEW.own(&view) & 8 != 0 {
             view.call("blast", vslice![at, radius, kind]);
             return;

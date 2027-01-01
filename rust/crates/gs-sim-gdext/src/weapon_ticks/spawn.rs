@@ -569,6 +569,31 @@ pub(crate) fn dead(
     spawn(drops, state, origin, velocity, owner, &rules, Vector3::ZERO)
 }
 
+/// A drop the server told of: a class's own `_make` is asked first.
+pub(super) fn mirrored(
+    drops: &mut Obj,
+    id: i64,
+    state: VarDictionary,
+    at: Transform3D,
+    velocity: Vector3,
+    life: f64,
+    team: i64,
+) {
+    make(
+        drops,
+        Item {
+            id,
+            state,
+            at,
+            velocity,
+            owner: 0,
+            life,
+            delay: 0.0,
+            team,
+        },
+    );
+}
+
 #[godot_api(secondary)]
 impl GSSimWeaponTicks {
     #[func]
@@ -581,11 +606,12 @@ impl GSSimWeaponTicks {
         rules: Option<Obj>,
         face: Vector3,
     ) -> i64 {
+        let _entered = crate::stock::entered(&drops, "spawn");
         let rules = rules.unwrap_or_else(|| drops.get("rules").to());
         spawn(&mut drops, state, origin, velocity, owner, &rules, face)
     }
     #[func]
-    pub(super) fn make_drop(
+    fn make_drop(
         mut drops: Obj,
         id: i64,
         state: VarDictionary,
@@ -596,6 +622,7 @@ impl GSSimWeaponTicks {
         delay: f64,
         team: i64,
     ) {
+        let _entered = crate::stock::entered(&drops, "_make");
         make(
             &mut drops,
             Item {
@@ -620,6 +647,7 @@ impl GSSimWeaponTicks {
         source: Option<Obj>,
         inherit: Vector3,
     ) -> i64 {
+        let _entered = crate::stock::entered(&drops, "throw");
         throw(
             &mut drops,
             arsenal,
@@ -639,6 +667,7 @@ impl GSSimWeaponTicks {
         owner: i64,
         source: Option<Obj>,
     ) -> i64 {
+        let _entered = crate::stock::entered(&drops, "drop_dead");
         dead(
             &mut drops,
             arsenal,
@@ -658,11 +687,13 @@ impl GSSimWeaponTicks {
         taker: i64,
         rules: Option<Obj>,
     ) {
+        let _entered = crate::stock::entered(&drops, "_put_out");
         let rules = rules.unwrap_or_else(|| drops.get("rules").to());
         put_out(&mut drops, state, lay, at, aim, taker, &rules)
     }
     #[func]
     fn build_drop(mut drops: Obj, weapon: StringName, at: Transform3D) -> VarArray {
+        let _entered = crate::stock::entered(&drops, "_build");
         let (body, size) = build(&mut drops, &weapon, at);
         varray![&body, size]
     }

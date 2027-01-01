@@ -227,6 +227,7 @@ pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
 impl GSSimZzHordeTick {
     #[func]
     fn rescue_stuck(mut horde: Obj, npc: Obj, act: VarArray) {
+        let _entered = crate::stock::entered(&horde, "_rescue_if_stuck");
         apply(&mut horde, &npc, act)
     }
 }

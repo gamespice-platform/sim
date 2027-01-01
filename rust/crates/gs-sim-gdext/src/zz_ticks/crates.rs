@@ -275,6 +275,7 @@ impl GSSimZzTicks {
         damage: f64,
         owner: i64,
     ) -> i64 {
+        let _entered = crate::stock::entered(&crates, "bomb");
         bomb(&mut crates, at, velocity, fuse, radius, damage, owner)
     }
 

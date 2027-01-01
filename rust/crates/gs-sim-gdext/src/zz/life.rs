@@ -651,11 +651,13 @@ impl GSSimZzTick {
         why: StringName,
         damage: Option<Obj>,
     ) {
+        let _entered = crate::stock::entered(&game, "_die");
         die(&mut game, &mut player, by, why, damage);
     }
 
     #[func]
     fn revive(&self, mut game: Obj, player: Option<Obj>, by: Option<Obj>) {
+        let _entered = crate::stock::entered(&game, "_revive");
         if let Some(mut player) = player {
             revive(&mut game, &mut player, by);
         }
@@ -663,11 +665,13 @@ impl GSSimZzTick {
 
     #[func]
     fn rescue(&self, mut game: Obj, player: Option<Obj>) -> bool {
+        let _entered = crate::stock::entered(&game, "rescue");
         player.is_some_and(|mut player| rescue(&mut game, &mut player))
     }
 
     #[func]
     fn cancel_use(&self, mut game: Obj, mut player: Obj) {
+        let _entered = crate::stock::entered(&game, "cancel_use");
         cancel(&mut game, &mut player);
     }
 

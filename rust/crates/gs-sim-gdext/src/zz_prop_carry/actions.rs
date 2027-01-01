@@ -481,10 +481,12 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
 impl GSSimZzPropCarry {
     #[func]
     fn throw_from_game(mut game: Obj, player: Obj) {
+        let _entered = crate::stock::entered(&game, "_throw_prop");
         throw_prop(&mut game, &player);
     }
     #[func]
     fn begin_use_in_game(mut game: Obj, mut player: Obj) {
+        let _entered = crate::stock::entered(&game, "_begin_use");
         begin_use(&mut game, &mut player);
     }
 }

@@ -162,10 +162,12 @@ pub(in crate::zz) fn dropped(drops: &Obj) -> Option<Vec<(Variant, Vector3)>> {
 impl GSSimZzBots {
     #[func]
     fn weapon_facts(mut owner: Obj, id: StringName) -> VarDictionary {
+        let _entered = crate::stock::entered(&owner, "_weapon_facts");
         facts(&mut owner, &id.to_variant())
     }
     #[func]
     fn primary_slots(mut owner: Obj) -> PackedInt64Array {
+        let _entered = crate::stock::entered(&owner, "_primary_slots");
         primary(&mut owner)
     }
 }

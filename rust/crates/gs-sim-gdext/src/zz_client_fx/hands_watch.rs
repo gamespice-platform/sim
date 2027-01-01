@@ -591,10 +591,12 @@ impl GSSimZzHandsWatch {
     }
     #[func]
     fn fired(mut node: Obj, who: Obj, kind: i64) {
+        let _entered = crate::stock::entered(&node, "used_by");
         report(&mut node, &who, kind)
     }
     #[func]
     fn click(mut node: Obj, who: Obj) {
+        let _entered = crate::stock::entered(&node, "dry");
         dry(&mut node, &who)
     }
     #[func]

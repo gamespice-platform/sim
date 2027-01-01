@@ -265,14 +265,17 @@ impl GSSimZombieView {
 
     #[func]
     fn draw_flags(mut owner: Gd<Node3D>, bits: i64) {
+        let _entered = crate::stock::entered(&owner, "_draw_flags");
         flags(true, &mut owner, bits)
     }
     #[func]
     fn trail(mut owner: Gd<Node3D>, at: Vector3) {
+        let _entered = crate::stock::entered(&owner, "_trail");
         trail(true, &mut owner, at)
     }
     #[func]
     fn fall_event(mut owner: Gd<Node3D>, reaction: StringName, push: Vector3, seed: i64) {
+        let _entered = crate::stock::entered(&owner, "die");
         if let Ok(view) = owner.get("_core").try_to::<Gd<Self>>() {
             fall(true, &mut owner, &view, reaction, push, seed);
         }

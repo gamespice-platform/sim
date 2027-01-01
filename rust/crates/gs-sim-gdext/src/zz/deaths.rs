@@ -289,6 +289,7 @@ impl GSSimZzTick {
 
     #[func]
     fn player_reaction(&self, mut game: Obj, player: Obj, damage: Option<Obj>) -> Variant {
+        let _entered = crate::stock::entered(&game, "decide_death");
         player_reaction(&mut game, &player, damage.as_ref())
     }
 
@@ -309,16 +310,19 @@ impl GSSimZzTick {
 
     #[func]
     fn bile_survivor(&self, mut game: Obj, victim: StringName, seconds: f64, owner: i64) {
+        let _entered = crate::stock::entered(&game, "bile_survivor");
         bile_survivor(&mut game, &victim, seconds, owner);
     }
 
     #[func]
     fn bile_on(mut horde: Obj, victim: StringName, seconds: f64) {
+        let _entered = crate::stock::entered(&horde, "bile_on");
         bile_on(&mut horde, &victim, seconds);
     }
 
     #[func]
     fn blast(mut horde: Obj, at: Vector3, radius: f64) {
+        let _entered = crate::stock::entered(&horde, "blast");
         landing::blast(&mut horde, at, radius);
     }
 }

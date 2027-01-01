@@ -402,6 +402,7 @@ fn played_out(view: &Gd<Node3D>) -> bool {
 impl GSSimZombieViews {
     #[func]
     fn flinch_from(mut view: Gd<Node3D>, code: i64, health: i64) {
+        let _entered = crate::stock::entered(&view, "flinch_from");
         flinch(&mut view, code, health, true)
     }
 

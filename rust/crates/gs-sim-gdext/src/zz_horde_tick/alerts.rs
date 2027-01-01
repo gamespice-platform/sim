@@ -83,12 +83,14 @@ pub(crate) fn scream(horde: &mut Obj, source: &Obj, victim: &StringName, size: i
 impl GSSimZzHordeTick {
     #[func]
     fn spread_alert(mut horde: Obj, source: Option<Obj>, who: StringName, noise: Vector3) {
+        let _entered = crate::stock::entered(&horde, "spread_alert");
         if let Some(source) = source {
             spread(&mut horde, &source, &who, noise)
         }
     }
     #[func]
     fn scream(mut horde: Obj, source: Option<Obj>, victim: StringName, size: i64) -> i64 {
+        let _entered = crate::stock::entered(&horde, "scream");
         source.map_or(0, |source| scream(&mut horde, &source, &victim, size))
     }
 }

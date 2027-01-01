@@ -146,10 +146,12 @@ impl GSSimZzHolds {
     }
     #[func]
     fn lost(mut possession: Gd<Object>, player: StringName) {
+        let _entered = crate::stock::entered(&possession, "_body_lost");
         body_lost(&mut possession, &player.to_variant())
     }
     #[func]
     fn release_hold(mut possession: Gd<Object>, player: StringName) {
+        let _entered = crate::stock::entered(&possession, "release");
         release(&mut possession, &player.to_variant())
     }
     /// Keeps the slowed survivors of [param slowed] (id to the game time it ends) slowed until then. [param game] is

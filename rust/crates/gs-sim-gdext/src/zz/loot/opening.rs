@@ -307,11 +307,13 @@ fn run(boxes: &mut Obj, actions: &VarArray, ctx: &VarDictionary) {
 impl GSSimZzTick {
     #[func]
     fn open_box(mut boxes: Obj, id: StringName, player: Obj, at: Vector3, bonus: bool) {
+        let _entered = crate::stock::entered(&boxes, "open");
         open(&mut boxes, id, &player, at, bonus);
     }
 
     #[func]
     fn box_actions(mut boxes: Obj, actions: VarArray, ctx: VarDictionary) {
+        let _entered = crate::stock::entered(&boxes, "run");
         run(&mut boxes, &actions, &ctx);
     }
 }

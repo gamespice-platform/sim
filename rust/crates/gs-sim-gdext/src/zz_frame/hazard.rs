@@ -252,6 +252,29 @@ impl GSSimZzFrame {
     }
 }
 
+/// Takes hazard `id` off the map: a view's own `remove_hazard` is asked first.
+fn removed(id: i64, mut view: Obj) {
+    if VIEW.own(&view) & 2 != 0 {
+        view.call("remove_hazard", vslice![id]);
+        return;
+    }
+    let node = dict(&view, "_hazards")
+        .remove(id)
+        .and_then(|v| v.try_to::<Gd<Node3D>>().ok());
+    if let Some(mut scene) = floor::scene(&view) {
+        scene.bind_mut().settle(id);
+    }
+    if let Some(mut node) = node
+        && node.is_instance_valid()
+    {
+        if VIEW.own(&view) & 4 != 0 {
+            view.call("_on_hazard_gone", vslice![node]);
+        } else {
+            retire(&mut node);
+        }
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimZzFrame {
     #[func]
@@ -264,11 +287,12 @@ impl GSSimZzFrame {
         height: f64,
         mut view: Obj,
     ) {
+        let _entered = crate::stock::entered(&view, "add_hazard");
         if !VIEW.extends(&view) || VIEW.own(&view) & 1 != 0 {
             view.call("add_hazard", vslice![id, kind, at, radius, seconds, height]);
             return;
         }
-        Self::area_removed(id, view.clone());
+        removed(id, view.clone());
         let Some(mut scene) = floor::scene(&view) else {
             return;
         };
@@ -320,25 +344,8 @@ impl GSSimZzFrame {
     }
 
     #[func]
-    fn area_removed(id: i64, mut view: Obj) {
-        if VIEW.own(&view) & 2 != 0 {
-            view.call("remove_hazard", vslice![id]);
-            return;
-        }
-        let node = dict(&view, "_hazards")
-            .remove(id)
-            .and_then(|v| v.try_to::<Gd<Node3D>>().ok());
-        if let Some(mut scene) = floor::scene(&view) {
-            scene.bind_mut().settle(id);
-        }
-        if let Some(mut node) = node
-            && node.is_instance_valid()
-        {
-            if VIEW.own(&view) & 4 != 0 {
-                view.call("_on_hazard_gone", vslice![node]);
-            } else {
-                retire(&mut node);
-            }
-        }
+    fn area_removed(id: i64, view: Obj) {
+        let _entered = crate::stock::entered(&view, "remove_hazard");
+        removed(id, view);
     }
 }

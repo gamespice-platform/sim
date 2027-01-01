@@ -125,14 +125,17 @@ pub(crate) fn decided(owner: &mut Obj, won: bool) {
 impl GSSimZzMechanics {
     #[func]
     fn wave_changed(mut owner: Obj, number: i64, ended: bool) {
+        let _entered = crate::stock::entered(&owner, "wave_changed");
         wave(&mut owner, number, ended)
     }
     #[func]
     fn announcer_off(mut owner: Obj) -> bool {
+        let _entered = crate::stock::entered(&owner, "announcer_off");
         silent(&mut owner)
     }
     #[func]
     fn round_decided(mut owner: Obj, won: bool) {
+        let _entered = crate::stock::entered(&owner, "round_decided");
         decided(&mut owner, won)
     }
 }

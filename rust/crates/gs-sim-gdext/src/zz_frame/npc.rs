@@ -297,10 +297,12 @@ impl GSSimZzFrame {
         variant: i64,
         body: Option<Gd<Node3D>>,
     ) {
+        let _entered = crate::stock::entered(&world, "add_zombie");
         enter(&mut world, key, kind, variant, body);
     }
     #[func]
     fn zombie_leave(mut world: Obj, key: i64, killed: bool, body: Option<Gd<Node3D>>) {
+        let _entered = crate::stock::entered(&world, "remove_zombie");
         leave(&mut world, key, killed, body);
     }
     #[func]

@@ -280,6 +280,7 @@ pub(super) fn tidy(wcull: &mut Obj, npcs: &[Obj]) -> i64 {
 impl GSSimZzHordeTick {
     #[func]
     fn tidy_far(mut watch: Obj, npcs: AnyArray) -> i64 {
+        let _entered = crate::stock::entered(&watch, "tidy_far");
         let npcs = rows(&npcs.to_variant())
             .iter()
             .filter_map(as_obj)

@@ -78,10 +78,6 @@ impl GSSimZzFrame {
 
     #[func]
     pub(super) fn box_banner(mut hud: Obj, title: GString, message: GString, colour: Color) {
-        if crate::zz_own::says_again(&hud, &["box_banner"]) {
-            hud.call("box_banner", vslice![title, message, colour]);
-            return;
-        }
         let Some(mut label) = obj(&hud, "_banner").and_then(|n| n.try_cast::<Label>().ok()) else {
             return;
         };
@@ -95,10 +91,6 @@ impl GSSimZzFrame {
 
     #[func]
     pub(super) fn box_notice(mut hud: Obj, title: GString, who: GString, colour: Color) {
-        if crate::zz_own::says_again(&hud, &["box_notice"]) {
-            hud.call("box_notice", vslice![title, who, colour]);
-            return;
-        }
         let Some(mut root) =
             obj(&hud, "_root").and_then(|n| n.try_cast::<godot::classes::Node>().ok())
         else {
@@ -124,17 +116,17 @@ impl GSSimZzFrame {
             hud.set("_toasts", &toasts.to_variant());
             toasts.upcast()
         };
-        if let Ok(toasts) = toasts.try_cast::<VBoxContainer>() {
-            Self::toast(toasts, title, who, colour);
+        if let Ok(mut toasts) = toasts.try_cast::<VBoxContainer>() {
+            if crate::zz_own::says_again(&toasts.clone().upcast(), &["make_toast"]) {
+                toasts.call("make_toast", vslice![title, who, colour]);
+            } else {
+                Self::toast(toasts, title, who, colour);
+            }
         }
     }
 
     #[func]
     fn toast(mut toasts: Gd<VBoxContainer>, title: GString, who: GString, colour: Color) {
-        if crate::zz_own::says_again(&toasts.clone().upcast(), &["make_toast"]) {
-            toasts.call("make_toast", vslice![title, who, colour]);
-            return;
-        }
         let mut panel = PanelContainer::new_alloc();
         panel.set("mouse_filter", &2i64.to_variant());
         panel.set("size_flags_horizontal", &8i64.to_variant());

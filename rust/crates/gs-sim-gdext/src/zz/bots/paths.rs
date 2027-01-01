@@ -306,6 +306,7 @@ pub(in crate::zz) fn escape(
 impl GSSimZzBots {
     #[func]
     fn spawn_post(mut owner: Obj, seat: i64) -> Vector3 {
+        let _entered = crate::stock::entered(&owner, "_spawn_post");
         post(&mut owner, seat)
     }
     #[func]
@@ -314,10 +315,12 @@ impl GSSimZzBots {
     }
     #[func]
     fn nav_ready(mut owner: Obj) -> bool {
+        let _entered = crate::stock::entered(&owner, "_nav_ready");
         ready(&mut owner)
     }
     #[func]
     fn route(mut owner: Obj, from: Vector3, to: Vector3, partial: bool, horizon: i64) -> VarArray {
+        let _entered = crate::stock::entered(&owner, "_route");
         let (path, short) = route(&mut owner, from, to, partial, horizon);
         varray![&path, short]
     }

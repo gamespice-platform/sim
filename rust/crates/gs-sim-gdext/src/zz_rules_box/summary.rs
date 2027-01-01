@@ -133,11 +133,13 @@ pub(crate) fn damage(
 impl GSSimZzBoxRules {
     #[func]
     fn effects_summary(mut boxes: Obj) -> VarArray {
+        let _entered = crate::stock::entered(&boxes, "effects_summary");
         summary(&mut boxes)
     }
 
     #[func]
     fn damage_scale(mut boxes: Obj, player_id: StringName) -> f64 {
+        let _entered = crate::stock::entered(&boxes, "damage_scale_for");
         scale(&mut boxes, &player_id)
     }
 
@@ -149,6 +151,7 @@ impl GSSimZzBoxRules {
         amount: f64,
         by: StringName,
     ) -> f64 {
+        let _entered = crate::stock::entered(&boxes, "zombie_damage");
         damage(&mut boxes, &kind, maximum, amount, &by)
     }
 }

@@ -465,6 +465,7 @@ impl GSSimZzTick {
     }
     #[func]
     fn water_boxes(mut game: Obj) -> Array<Aabb> {
+        let _entered = crate::stock::entered(&game, "_water_boxes");
         water_boxes(&mut game)
     }
     #[func]

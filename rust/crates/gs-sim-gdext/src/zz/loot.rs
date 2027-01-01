@@ -833,26 +833,32 @@ impl GSSimZzTick {
         life: f64,
         price: i64,
     ) -> i64 {
+        let _entered = crate::stock::entered(&loot, "add");
         add(&mut loot, kind, item, at, life, price)
     }
     #[func]
     fn remove_loot(mut loot: Obj, id: i64, by: StringName) {
+        let _entered = crate::stock::entered(&loot, "remove");
         remove(&mut loot, id, by);
     }
     #[func]
     fn drop_loot(mut drops: Obj, kind: StringName, at: Vector3) -> Array<i64> {
+        let _entered = crate::stock::entered(&drops, "on_kill");
         on_kill(&mut drops, &kind, at)
     }
     #[func]
     fn drop_box(mut boxes: Obj, id: StringName, at: Vector3) -> i64 {
+        let _entered = crate::stock::entered(&boxes, "drop");
         drop_box(&mut boxes, &id, at)
     }
     #[func]
     fn maybe_drop(mut boxes: Obj, kind: StringName, at: Vector3) {
+        let _entered = crate::stock::entered(&boxes, "maybe_drop");
         maybe_drop(&mut boxes, &kind, at);
     }
     #[func]
     fn box_weight(mut boxes: Obj, id: StringName, source: StringName) -> f64 {
+        let _entered = crate::stock::entered(&boxes, "_drop_weight");
         drop_weight(&mut boxes, &id, &source)
     }
 
@@ -863,11 +869,13 @@ impl GSSimZzTick {
 
     #[func]
     fn box_use(mut boxes: Obj, row: AnyDictionary) -> bool {
+        let _entered = crate::stock::entered(&boxes, "_has_use");
         useful(&mut boxes, &row)
     }
 
     #[func]
     fn random_box(mut boxes: Obj, source: StringName, mut rng: Rng) -> StringName {
+        let _entered = crate::stock::entered(&boxes, "random_type");
         random_type(&mut boxes, &source, &mut rng)
     }
 }

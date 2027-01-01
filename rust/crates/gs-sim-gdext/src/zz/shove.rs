@@ -219,6 +219,7 @@ pub(crate) fn held(game: &Obj, player: &mut Obj, shove_pressed: bool, fire_press
 impl GSSimZzTick {
     #[func]
     fn shove(mut game: Obj, mut player: Obj) {
+        let _entered = crate::stock::entered(&game, "_shove");
         shove(&mut game, &mut player);
     }
 
@@ -237,6 +238,7 @@ impl GSSimZzTick {
 
     #[func]
     fn pin_shove(mut pins: Obj, victim: StringName) -> bool {
+        let _entered = crate::stock::entered(&pins, "shoved");
         free(&mut pins, &victim.to_variant())
     }
 }

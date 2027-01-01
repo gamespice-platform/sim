@@ -648,18 +648,22 @@ pub(crate) fn activate(
 impl GSSimZzTick {
     #[func]
     fn find_effect(mut boxes: Obj, effect: StringName, who: StringName) -> VarDictionary {
+        let _entered = crate::stock::entered(&boxes, "_find");
         find(&mut boxes, &effect, &who)
     }
     #[func]
     fn box_number(boxes: Obj, id: StringName, key: GString, low: f64, high: f64) -> f64 {
+        let _entered = crate::stock::entered(&boxes, "number");
         number(&boxes, &id, &key.to_string(), low, high)
     }
     #[func]
     fn box_count(boxes: Obj, id: StringName, key: GString, low: i64, high: i64) -> i64 {
+        let _entered = crate::stock::entered(&boxes, "count");
         count(&boxes, &id, &key.to_string(), low, high)
     }
     #[func]
     fn effect_duration(mut boxes: Obj, id: StringName, effect: StringName) -> f64 {
+        let _entered = crate::stock::entered(&boxes, "roll_duration");
         let Some(config) = obj(&boxes, "game").and_then(|g| obj(&g, "config")) else {
             return 0.;
         };
@@ -676,6 +680,7 @@ impl GSSimZzTick {
         id: StringName,
         ctx: VarDictionary,
     ) -> VarDictionary {
+        let _entered = crate::stock::entered(&boxes, "activate");
         activate(&mut boxes, &effect, &id, &ctx)
     }
 }

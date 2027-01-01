@@ -567,6 +567,7 @@ impl GSSimZzTicks {
 
     #[func]
     fn stock_shelf(mut spawners: Obj, id: StringName, slot: i64) {
+        let _entered = crate::stock::entered(&spawners, "_stock");
         stock(&mut spawners, &id, slot);
     }
 }

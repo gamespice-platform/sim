@@ -153,6 +153,7 @@ pub(super) fn make(owner: &mut Obj, who: &Obj) -> Option<VarDictionary> {
 impl GSSimZzBots {
     #[func]
     fn memory_for(mut owner: Obj, who: Obj) -> VarDictionary {
+        let _entered = crate::stock::entered(&owner, "_memory");
         make(&mut owner, &who).unwrap_or_default()
     }
 }

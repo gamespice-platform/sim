@@ -937,12 +937,14 @@ impl GSSimZzBots {
 impl GSSimZzBots {
     #[func]
     fn stock_ray(mut owner: Gd<Object>) -> Option<Gd<GSSimSightRay>> {
+        let _entered = crate::stock::entered(&owner, "_stock_ray");
         let game = object(owner.get("game"))?;
         stock_ray(&mut owner, &game)
     }
 
     #[func]
     fn look(mut owner: Gd<Object>, team: AnyArray) {
+        let _entered = crate::stock::entered(&owner, "_look");
         let Some(game) = object(owner.get("game")) else {
             return;
         };
@@ -972,6 +974,7 @@ impl GSSimZzBots {
 
     #[func]
     fn sees_from(mut owner: Gd<Object>, flashed: bool, eye: Vector3, at: Vector3) -> bool {
+        let _entered = crate::stock::entered(&owner, "_sees_from");
         let Some(game) = object(owner.get("game")) else {
             return false;
         };

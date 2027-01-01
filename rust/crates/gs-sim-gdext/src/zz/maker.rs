@@ -305,6 +305,7 @@ impl GSSimZzTick {
 
     #[func]
     fn maker_gone(mut mechanics: Obj, maker: i64) {
+        let _entered = crate::stock::entered(&mechanics, "maker_child_gone");
         gone(&mut mechanics, maker);
     }
     #[func]

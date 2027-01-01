@@ -272,10 +272,12 @@ pub(crate) fn round(boxes: &mut Obj) {
 impl GSSimZzBoxRules {
     #[func]
     fn end_effects(mut boxes: Obj, gone: VarArray) {
+        let _entered = crate::stock::entered(&boxes, "_end");
         end(&mut boxes, gone)
     }
     #[func]
     fn end_round(mut boxes: Obj) {
+        let _entered = crate::stock::entered(&boxes, "end_round");
         round(&mut boxes)
     }
 }

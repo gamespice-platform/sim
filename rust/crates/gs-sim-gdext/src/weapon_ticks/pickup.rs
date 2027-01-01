@@ -636,6 +636,7 @@ impl GSSimWeaponTicks {
         source: Option<Obj>,
         team: i64,
     ) -> VarDictionary {
+        let _entered = crate::stock::entered(&drops, "prompt_for");
         prompt(&mut drops, arsenal, at, aim, &source.to_variant(), team)
     }
     #[func]
@@ -648,6 +649,7 @@ impl GSSimWeaponTicks {
         source: Option<Obj>,
         held: bool,
     ) -> i64 {
+        let _entered = crate::stock::entered(&drops, "use");
         use_key(
             &mut drops,
             arsenal,
@@ -666,10 +668,12 @@ impl GSSimWeaponTicks {
         taker: i64,
         source: Option<Obj>,
     ) -> i64 {
+        let _entered = crate::stock::entered(&drops, "take_for");
         take_for(&mut drops, arsenal, at, taker, &source.to_variant())
     }
     #[func]
     fn take_near(mut drops: Obj, arsenal: Option<Obj>, at: Vector3, taker: i64, rules: Obj) -> i64 {
+        let _entered = crate::stock::entered(&drops, "_take_near");
         if !drops.get("is_authority").booleanize() {
             return 0;
         }

@@ -249,11 +249,13 @@ impl GSSimZzBoxRules {
 
     #[func]
     fn team_damage(mut game: Obj, mut damage: Obj) {
+        let _entered = crate::stock::entered(&game, "_team_damage_hit");
         team_hit(&mut game, &mut damage);
     }
 
     #[func]
     fn playtime(mut game: Obj, player: Obj) -> f64 {
+        let _entered = crate::stock::entered(&game, "_playtime_of");
         playtime(&mut game, &player)
     }
 }

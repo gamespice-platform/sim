@@ -320,6 +320,7 @@ impl GSSimZzTick {
     }
     #[func]
     fn flush_progress(mut progress: Obj, id: StringName) {
+        let _entered = crate::stock::entered(&progress, "flush_playtime");
         flush(&mut progress, &id.to_variant())
     }
     #[func]

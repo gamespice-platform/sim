@@ -160,6 +160,7 @@ pub struct GSSimModernView {}
 impl GSSimModernView {
     #[func]
     fn show_weapon(view: Gd<Node3D>, id: StringName, draw: bool) {
+        let _entered = crate::stock::entered(&view, "show_weapon");
         super::equip::build::show(view, id, draw);
     }
 
@@ -182,6 +183,7 @@ impl GSSimModernView {
 
     #[func]
     fn switched(&self, from: i64, to: i64, view: Gd<Node3D>) {
+        let _entered = crate::stock::entered(&view, "_on_switched");
         super::equip::changed(view, Some((from, to)));
     }
     #[func]
@@ -191,6 +193,7 @@ impl GSSimModernView {
 
     #[func]
     fn shot(view: Gd<Node3D>, strength: f64, yaw: f64) {
+        let _entered = crate::stock::entered(&view, "play_shot");
         super::shot::local(view, strength, yaw);
     }
     #[func]

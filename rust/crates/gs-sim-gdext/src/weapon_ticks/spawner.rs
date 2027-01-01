@@ -404,6 +404,7 @@ pub(super) fn schedule(spawner: &mut Obj, site: &Variant, slot: &VarDictionary) 
 impl GSSimWeaponTicks {
     #[func]
     pub(crate) fn spawner_roll(mut spawner: Obj, id: StringName, index: i64) -> VarDictionary {
+        let _entered = crate::stock::entered(&spawner, "roll");
         let Some(site) = spawner
             .get("_sites")
             .to::<VarDictionary>()
@@ -429,14 +430,17 @@ impl GSSimWeaponTicks {
     }
     #[func]
     fn spawner_remove(mut spawner: Obj, instance: i64, taker: StringName) {
+        let _entered = crate::stock::entered(&spawner, "_remove");
         remove(&mut spawner, instance, &taker)
     }
     #[func]
     fn spawner_schedule(mut spawner: Obj, site: Obj, slot: VarDictionary) {
+        let _entered = crate::stock::entered(&spawner, "_schedule");
         schedule(&mut spawner, &site.to_variant(), &slot)
     }
     #[func]
     fn spawner_event(mut spawner: Obj, instance: i64) -> VarArray {
+        let _entered = crate::stock::entered(&spawner, "_spawn_event");
         spawn_event(&mut spawner, instance)
     }
 }

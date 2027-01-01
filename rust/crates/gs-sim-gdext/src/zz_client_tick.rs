@@ -691,6 +691,7 @@ impl GSSimZzClientNode {
     }
     #[func]
     fn _aim_allowed(&mut self) -> bool {
+        let _entered = crate::stock::entered(&self.to_gd(), "_aim_allowed");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         aim_allowed(&mut client)
@@ -707,6 +708,7 @@ impl GSSimZzClientNode {
 
     #[func]
     fn _covered(&mut self) -> bool {
+        let _entered = crate::stock::entered(&self.to_gd(), "_covered");
         let mut client = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         covered(&mut client)

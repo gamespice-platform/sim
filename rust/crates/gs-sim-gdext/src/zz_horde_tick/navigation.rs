@@ -316,10 +316,12 @@ pub(super) fn plan(horde: &mut Obj) {
 impl GSSimZzHordeTick {
     #[func]
     fn poll_nav(mut horde: Obj) {
+        let _entered = crate::stock::entered(&horde, "_poll_nav");
         poll(&mut horde);
     }
     #[func]
     fn plan_notes(mut horde: Obj) {
+        let _entered = crate::stock::entered(&horde, "_plan_notes");
         plan(&mut horde);
     }
 }

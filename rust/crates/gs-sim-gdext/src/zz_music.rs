@@ -201,19 +201,23 @@ impl GSSimZzMusic {
     }
     #[func]
     fn brute(mut audio: Obj, on: bool) {
+        let _entered = crate::stock::entered(&audio, "brute_layer");
         brute(&mut audio, on)
     }
     #[func]
     fn duck(mut audio: Obj, holder: StringName, seconds: f64) {
+        let _entered = crate::stock::entered(&audio, "_duck_music");
         duck(&mut audio, &holder, seconds)
     }
     #[func]
     fn defib(mut audio: Obj, id: StringName, point: Vector3) -> i64 {
+        let _entered = crate::stock::entered(&audio, "defib");
         defib(&mut audio, &id, point)
     }
     /// `audio` is the `ZzAudio` that holds the fade.
     #[func]
     fn advance(mut audio: Gd<Object>, delta: f64) {
+        let _entered = crate::stock::entered(&audio, "advance_music");
         crate::calls::hit("GSSimZzMusic.advance");
         advance(&mut audio, delta);
     }

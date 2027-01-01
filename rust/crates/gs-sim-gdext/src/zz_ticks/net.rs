@@ -627,6 +627,7 @@ impl GSSimZzNetworkNode {
 
     #[func(gd_self)]
     fn _clock_body(this: Gd<Self>) -> PackedByteArray {
+        let _entered = crate::stock::entered(&this, "_clock_body");
         clock_body(&mut this.upcast())
     }
 

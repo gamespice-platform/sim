@@ -1,5 +1,5 @@
 //! Client-side drop updates and the authoritative join snapshot.
-use super::{GSSimWeaponTicks, Obj, drops};
+use super::{Obj, drops};
 use crate::runtime_nodes::GSSimWeaponDropsNode;
 use crate::stock::Stock;
 use godot::prelude::*;
@@ -85,7 +85,7 @@ pub(crate) fn apply(
         }
         return;
     }
-    GSSimWeaponTicks::make_drop(host.clone(), id, state, at, velocity, 0, life, 0., team);
+    super::spawn::mirrored(host, id, state, at, velocity, life, team);
     if rest {
         settled(host, id, at);
     }

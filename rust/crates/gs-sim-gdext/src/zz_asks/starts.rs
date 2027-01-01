@@ -330,6 +330,7 @@ pub(crate) fn named(map: &mut Obj, name: &GString) -> Option<Gd<Node3D>> {
 impl GSSimZzTick {
     #[func]
     fn map_start(mut map: Obj, side: GString, seat: i64) -> VarArray {
+        let _entered = crate::stock::entered(&map, "spawn");
         let (at, yaw) = start(&mut map, &side, seat);
         varray![at, yaw]
     }
@@ -345,6 +346,7 @@ impl GSSimZzTick {
     }
     #[func]
     fn map_clear(mut map: Obj, at: Vector3) -> Vector3 {
+        let _entered = crate::stock::entered(&map, "clear_spot");
         clear(&mut map, at)
     }
     #[func]
@@ -354,10 +356,12 @@ impl GSSimZzTick {
     }
     #[func]
     fn spawn_entities(mut mechanics: Obj) -> AnyArray {
+        let _entered = crate::stock::entered(&mechanics, "spawn_entities");
         points(&mut mechanics)
     }
     #[func]
     fn named_node(mut map: Obj, name: GString) -> Option<Gd<Node3D>> {
+        let _entered = crate::stock::entered(&map, "moving_node_named");
         named(&mut map, &name)
     }
     #[cfg(all(

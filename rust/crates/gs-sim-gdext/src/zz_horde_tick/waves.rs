@@ -206,14 +206,17 @@ pub(crate) fn pace(horde: &mut Obj, active: bool, waves: bool, survival: bool) {
 impl GSSimZzHordeTick {
     #[func]
     fn send_map_commons(mut horde: Obj) -> i64 {
+        let _entered = crate::stock::entered(&horde, "send_map_commons");
         send(&mut horde)
     }
     #[func]
     fn stragglers(mut horde: Obj, far: f64) -> i64 {
+        let _entered = crate::stock::entered(&horde, "clear_wave_stragglers");
         stragglers(&mut horde, far)
     }
     #[func]
     fn dawn(mut horde: Obj, far: f64) -> i64 {
+        let _entered = crate::stock::entered(&horde, "dawn");
         dawn(&mut horde, far)
     }
     #[func]

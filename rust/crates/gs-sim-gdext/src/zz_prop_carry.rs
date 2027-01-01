@@ -268,6 +268,7 @@ impl GSSimZzPropCarry {
         direction: Vector3,
         mask: i64,
     ) -> i64 {
+        let _entered = crate::stock::entered(&carry, "pick_up");
         box_.map_or(-1, |node| {
             pick_up(&mut carry, &node, &id.to_variant(), eye, direction, mask)
         })
@@ -275,6 +276,7 @@ impl GSSimZzPropCarry {
 
     #[func]
     fn put(mut carry: Obj, box_: Option<Obj>, id: StringName) -> i64 {
+        let _entered = crate::stock::entered(&carry, "put_down");
         put_down(&mut carry, box_.as_ref(), &id.to_variant())
     }
 
@@ -286,6 +288,7 @@ impl GSSimZzPropCarry {
         direction: Vector3,
         scale: f64,
     ) -> i64 {
+        let _entered = crate::stock::entered(&carry, "throw_held");
         throw_held(&mut carry, &box_, &id.to_variant(), direction, scale)
     }
 

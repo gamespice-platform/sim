@@ -127,6 +127,7 @@ pub(super) fn make(client: &mut Obj, shared: bool) {
 impl GSSimZzFrame {
     #[func]
     fn make_view_arms(&self, mut client: Obj) {
+        let _entered = crate::stock::entered(&client, "_make_view_arms");
         make(&mut client, self.s.shared_fit);
     }
     #[func]

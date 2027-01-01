@@ -271,6 +271,11 @@ enum Kind {
     Brute,
 }
 
+/// A special at `at`: a horde's own `spawn_special` is asked first.
+pub(crate) fn special_at(horde: &mut Obj, id: StringName, at: Vector3, owner: &str) {
+    spawn(horde, Kind::Special, id, at, StringName::from(owner));
+}
+
 fn spawn(
     horde: &mut Obj,
     role: Kind,
@@ -443,24 +448,33 @@ impl GSSimZzHordeTick {
     }
     #[func]
     fn send_special(mut horde: Obj) {
+        let _entered = crate::stock::entered(&horde, "_send_special");
         send_special(&mut horde)
     }
     #[func]
     fn send_brute(mut horde: Obj) {
+        let _entered = crate::stock::entered(&horde, "_send_brute");
         send_brute(&mut horde)
     }
     #[func]
     fn wave_special(mut survival: Obj, mut horde: Obj) {
+        let _entered = crate::stock::entered(&survival, "_send_special");
         wave_special(&mut survival, &mut horde)
     }
     #[func]
-    pub(crate) fn spawn_special(
+    fn spawn_special(
         mut horde: Obj,
         id: StringName,
         at: Vector3,
         owner: StringName,
         boss: bool,
     ) -> Option<Obj> {
+        let hook = if boss {
+            "spawn_pack_boss"
+        } else {
+            "spawn_special"
+        };
+        let _entered = crate::stock::entered(&horde, hook);
         spawn(
             &mut horde,
             if boss { Kind::PackBoss } else { Kind::Special },
@@ -471,6 +485,7 @@ impl GSSimZzHordeTick {
     }
     #[func]
     fn spawn_brute(mut horde: Obj, at: Vector3, owner: StringName) -> Option<Obj> {
+        let _entered = crate::stock::entered(&horde, "spawn_brute");
         spawn(
             &mut horde,
             Kind::Brute,

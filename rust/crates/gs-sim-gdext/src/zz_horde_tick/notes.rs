@@ -174,14 +174,17 @@ pub(super) fn narrow(horde: &mut Obj, budget: i64) -> bool {
 impl GSSimZzHordeTick {
     #[func]
     fn mark_narrow(mut horde: Obj, budget: i64) -> bool {
+        let _entered = crate::stock::entered(&horde, "_mark_narrow");
         narrow(&mut horde, budget)
     }
     #[func]
     fn notes_tick(mut notes: Obj) -> bool {
+        let _entered = crate::stock::entered(&notes, "tick");
         super::advance_notes(&mut notes)
     }
     #[func]
     fn land_plan(mut notes: Obj) -> i64 {
+        let _entered = crate::stock::entered(&notes, "land_plan");
         super::land_plan(&mut notes)
     }
 }
