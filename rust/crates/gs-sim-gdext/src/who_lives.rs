@@ -36,7 +36,7 @@ fn plain(stock: &Stock, player: &Gd<Object>) -> bool {
 
 /// `player.is_alive()`.
 pub(crate) fn lives(player: &Gd<impl Inherits<Object>>) -> bool {
-    let player: &Gd<Object> = player.upcast_ref();
+    let player = &player.clone().upcast::<Object>();
     KEYS.with(|k| {
         let health = |without: bool| {
             held::<Object>(player, &k.health).map_or(without, |h| read::<bool>(&h, &k.alive))
