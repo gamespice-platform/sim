@@ -130,7 +130,13 @@ fn turn(controls: &mut Obj, sampler: &mut Obj, yaw: f64, pitch: f64) {
         controls.call("_turn", vslice![yaw, pitch]);
         return;
     }
-    let heading = (num(sampler, "yaw") + yaw + 180.).rem_euclid(360.) - 180.;
+    let turned = num(sampler, "yaw") + yaw;
+    let wrapped = turned - 360. * ((turned + 180.) / 360.).floor();
+    let heading = if (wrapped - 180.).abs() < 0.0018 {
+        -180.
+    } else {
+        wrapped
+    };
     let Some(tunables) = obj(sampler, "tunables") else {
         return;
     };
