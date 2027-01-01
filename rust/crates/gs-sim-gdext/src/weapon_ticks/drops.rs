@@ -676,6 +676,7 @@ impl GSSimWeaponTicks {
     /// Puts drop [param id] to rest where it lies now.
     #[func]
     fn rest_drop(mut drops: Obj, id: i64) {
+        let _entered = crate::stock::entered(&drops, "_rest");
         if let Some((mut data, mut body)) = entry(&drops, id) {
             rest(&mut drops, id, &mut data, &mut body);
         }
@@ -683,6 +684,7 @@ impl GSSimWeaponTicks {
     /// Lets drop [param id] move again.
     #[func]
     fn wake_drop(mut drops: Obj, id: i64) {
+        let _entered = crate::stock::entered(&drops, "_wake");
         if let Some((mut data, mut body)) = entry(&drops, id) {
             wake(&mut drops, id, &mut data, &mut body);
         }
