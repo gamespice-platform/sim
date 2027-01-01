@@ -124,7 +124,13 @@ fn changed(bridge: &mut Obj, id: i64) {
         return;
     };
     let row = row.to::<VarDictionary>();
-    let body = row.at("body").to::<Gd<godot::classes::RigidBody3D>>();
+    // A body freed since the last tick, or none at all: nothing to tell.
+    let Some(body) = row
+        .get("body")
+        .and_then(|body| body.try_to::<Gd<godot::classes::RigidBody3D>>().ok())
+    else {
+        return;
+    };
     publish(
         bridge,
         id,
