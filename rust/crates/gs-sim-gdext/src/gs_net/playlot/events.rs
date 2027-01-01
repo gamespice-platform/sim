@@ -384,7 +384,7 @@ impl GSSimPlaylotNet {
         let fx = int(&told.call("get", &["fx".to_variant()]));
         let seconds = told
             .call("get", &["seconds".to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or_default();
         broadcast(&bridge, 19, &wire::detonate(serial, at, radius, fx, seconds));
     }

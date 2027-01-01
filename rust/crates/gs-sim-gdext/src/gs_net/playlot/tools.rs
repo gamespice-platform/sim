@@ -473,10 +473,12 @@ pub(super) fn arm(
 impl GSSimPlaylotNet {
     #[func(gd_self)]
     fn _charge(this: Gd<Self>, id: StringName, thing_id: StringName) -> Variant {
+        let _entered = crate::stock::entered(&this, "_charge");
         payment(&this.upcast(), &id.to_variant(), &thing_id, false)
     }
     #[func(gd_self)]
     fn _may_charge(this: Gd<Self>, id: StringName, thing_id: StringName) -> Variant {
+        let _entered = crate::stock::entered(&this, "_may_charge");
         payment(&this.upcast(), &id.to_variant(), &thing_id, true)
     }
     #[func(gd_self)]
