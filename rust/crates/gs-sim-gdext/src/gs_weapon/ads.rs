@@ -450,20 +450,43 @@ pub(crate) fn aim_row(rules: &Obj, id: &StringName) -> Variant {
     stock_aim_row(rules, id)
 }
 
+/// What an overriding script answers for one number of a row. `hook` counts in the pack's list; the
+/// other family's list holds the same names two places earlier.
+fn asked(rules: &Obj, hook: u32, name: &str, id: &StringName) -> Option<Variant> {
+    custom(rules, 1 << hook, 1 << (hook - 2)).then(|| {
+        let args = [id.to_variant(), 0.0f64.to_variant()];
+        // Only the aim time asks for a second number: the art's own.
+        rules.clone().call(name, &args[..1 + usize::from(hook == 9)])
+    })
+}
+fn asked_number(rules: &Obj, hook: u32, name: &str, id: &StringName) -> Option<f64> {
+    asked(rules, hook, name, id).map(|v| crate::game_frame::float(&v))
+}
 pub(super) fn stock_aim_row(rules: &Obj, id: &StringName) -> Variant {
     let mut rules = rules.clone();
     rows(&mut rules, id, "_aim_rows", |rules| {
-        let enabled = rule(rules, id, "enabled").booleanize();
+        let enabled = asked(rules, 8, "enabled_for", id)
+            .unwrap_or_else(|| rule(rules, id, "enabled"))
+            .booleanize();
+        let wall_shot = asked(rules, 15, "wall_shot_for", id)
+            .unwrap_or_else(|| rule(rules, id, "wall_shot"))
+            .booleanize();
         let stance = |key: &str| if enabled { number(rules, id, key) } else { 1.0 };
         let values = PackedFloat64Array::from([
             i64::from(enabled) as f64,
-            number(rules, id, "aim_time").max(0.0),
-            stance("move_speed_multiplier"),
-            stance("spread_multiplier"),
-            number(rules, id, "recoil_multiplier"),
-            number(rules, id, "quickscope_fire_min"),
-            number(rules, id, "view_scale"),
-            i64::from(rule(rules, id, "wall_shot").booleanize()) as f64,
+            asked_number(rules, 9, "aim_time_for", id)
+                .unwrap_or_else(|| number(rules, id, "aim_time").max(0.0)),
+            asked_number(rules, 10, "move_speed_for", id)
+                .unwrap_or_else(|| stance("move_speed_multiplier")),
+            asked_number(rules, 11, "spread_for", id)
+                .unwrap_or_else(|| stance("spread_multiplier")),
+            asked_number(rules, 12, "recoil_for", id)
+                .unwrap_or_else(|| number(rules, id, "recoil_multiplier")),
+            asked_number(rules, 14, "quickscope_fire_min_for", id)
+                .unwrap_or_else(|| number(rules, id, "quickscope_fire_min")),
+            asked_number(rules, 13, "view_scale_for", id)
+                .unwrap_or_else(|| number(rules, id, "view_scale")),
+            i64::from(wall_shot) as f64,
         ]);
         let mut row = VarArray::new();
         row.push(&values.to_variant());
@@ -483,15 +506,21 @@ pub(super) fn stock_view_row(rules: &Obj, id: &StringName) -> Variant {
     let mut rules = rules.clone();
     rows(&mut rules, id, "_view_rows", |rules| {
         let values = PackedFloat64Array::from([
-            number(rules, id, "aim_time").max(0.0),
-            number(rules, id, "sway_multiplier"),
-            number(rules, id, "scope_fade_start"),
+            asked_number(rules, 9, "aim_time_for", id)
+                .unwrap_or_else(|| number(rules, id, "aim_time").max(0.0)),
+            asked_number(rules, 16, "sway_for", id)
+                .unwrap_or_else(|| number(rules, id, "sway_multiplier")),
+            asked_number(rules, 17, "scope_fade_start_for", id)
+                .unwrap_or_else(|| number(rules, id, "scope_fade_start")),
         ]);
         let mut out = VarArray::new();
         out.push(&values.to_variant());
         out.push(&strafe(rules, id));
         if zee(rules) {
-            out.push(&rule(rules, id, "enabled"))
+            out.push(
+                &asked(rules, 8, "enabled_for", id)
+                    .unwrap_or_else(|| rule(rules, id, "enabled")),
+            )
         }
         out.to_variant()
     })
