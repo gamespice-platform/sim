@@ -112,17 +112,17 @@ fn bind(owner: &mut Obj, walking: bool) -> Option<Gd<GSSimAudioSteps>> {
     owner.set("_native", &native.to_variant());
     let surf = !walking && SURF.extends(owner);
     let custom = if surf { SURF.own(owner) } else { 0 };
-    let mut bound = native.bind_mut();
+    // Bound call by call: an overridden `_bind_surf` or `_bind_curve` sets the same object up.
     if walking {
         if hooks & 192 == 0 {
-            bound.ground.set_stock(owner.clone());
+            native.bind_mut().ground.set_stock(owner.clone());
         }
         if hooks & 32 != 0 {
             owner.call("_bind_surf", &[]);
         } else {
             let mut rules = obj(owner, "surf_rules");
             let ask = rules.as_mut().map_or_else(Variant::nil, probe);
-            bound.steps_setup(rules, ask);
+            native.bind_mut().steps_setup(rules, ask);
         }
     } else {
         if if surf {
@@ -132,20 +132,23 @@ fn bind(owner: &mut Obj, walking: bool) -> Option<Gd<GSSimAudioSteps>> {
         } {
             owner.call("_bind_curve", &[]);
         } else if surf {
-            surf_curve(owner, &mut bound, custom);
+            surf_curve(owner, &mut native.bind_mut(), custom);
         } else {
-            bound.slide_setup(None, Variant::nil(), if hooks & 256 == 0 { 1 } else { 0 });
+            native
+                .bind_mut()
+                .slide_setup(None, Variant::nil(), if hooks & 256 == 0 { 1 } else { 0 });
         }
         if if surf {
             custom & 3 == 0
         } else {
             hooks & 192 == 0
         } {
+            let fixed = owner.get("_voice_surface").to::<StringName>();
+            let mut bound = native.bind_mut();
             bound.ground.set_stock(owner.clone());
-            bound.fixed = Some(owner.get("_voice_surface").to::<StringName>());
+            bound.fixed = Some(fixed);
         }
     }
-    drop(bound);
     Some(native)
 }
 

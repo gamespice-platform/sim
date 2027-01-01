@@ -888,7 +888,9 @@ impl INode for GSSimGameModuleNode {
     fn physics_process(&mut self, delta: f64) {
         let module = self.to_gd().upcast::<Object>();
         if MODULE.extends(&module) {
-            GSSimGameFrame::module(self.frame.clone(), module, delta);
+            let frame = self.frame.clone();
+            let _free = self.base_mut();
+            GSSimGameFrame::module(frame, module, delta);
         }
     }
 }
@@ -905,6 +907,7 @@ impl INode for GSSimGameClientNode {
     fn input(&mut self, event: Gd<godot::classes::InputEvent>) {
         let node = self.to_gd().upcast::<Node>();
         let mut client = node.clone().upcast::<Object>();
+        let _free = self.base_mut();
         if CLIENT.extends(&client)
             && pointer::input(&mut client, event)
             && let Some(mut viewport) = node.get_viewport()
@@ -914,6 +917,7 @@ impl INode for GSSimGameClientNode {
     }
     fn unhandled_input(&mut self, event: Gd<godot::classes::InputEvent>) {
         let mut client = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
         if CLIENT.extends(&client) {
             pointer::click(&mut client, event);
         }
@@ -921,7 +925,9 @@ impl INode for GSSimGameClientNode {
     fn process(&mut self, _delta: f64) {
         let client = self.to_gd().upcast::<Object>();
         if CLIENT.extends(&client) {
-            GSSimGameFrame::client(self.frame.clone(), client);
+            let frame = self.frame.clone();
+            let _free = self.base_mut();
+            GSSimGameFrame::client(frame, client);
         }
     }
 }

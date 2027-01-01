@@ -216,6 +216,8 @@ fn prepare(world: &mut Obj, supplied: Option<AnyArray>) -> Option<Senses> {
                 scan.load_eyes(read(world, &k.handed_eyes));
                 scan.load_positions(read(world, &k.handed_positions));
             } else {
+                // A game's own `contacts` may ask these senses.
+                drop(scan);
                 let all = supplied.unwrap_or_else(|| {
                     world
                         .call("contacts", &[])
@@ -224,6 +226,7 @@ fn prepare(world: &mut Obj, supplied: Option<AnyArray>) -> Option<Senses> {
                 });
                 let rows = GSSimBotLists::bodies(all);
                 world.set(&k.sensed, &rows.at(0));
+                scan = senses.bind_mut();
                 scan.load_contacts(
                     rows.at(1).to(),
                     rows.at(2).to(),

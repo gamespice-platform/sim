@@ -348,6 +348,9 @@ fn group(nav: &mut Obj, data: &Obj, items: &[Obj], workers: usize) {
             &mut memo,
         );
     }
+    // A subclass's own leg test may prepare the search or the line again.
+    drop(binding);
+    drop(native);
     if scripted {
         // A subclass answers its own legs: on this thread, after the searches.
         let mut memo = nav

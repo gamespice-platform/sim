@@ -352,10 +352,13 @@ impl INode for GSSimPhClient {
         crate::game_input::hunt::input(host, event, crate::game_input::hunt::Game::Prop);
     }
     fn physics_process(&mut self, delta: f64) {
-        input(&mut self.to_gd().upcast(), delta);
+        let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        input(&mut host, delta);
     }
     fn process(&mut self, delta: f64) {
         let mut host = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
         if let Some(mut touch) = obj(&host, "touch") {
             let blocked = covered(&mut host)
                 || crate::game_frame::GSSimGameFrame::platform_blocked(&host);
