@@ -274,4 +274,19 @@ impl GSSimBusesTick {
             KEYS.with(|k| settle(k, &mut player, &mut state));
         }
     }
+
+    /// The same as a controller's `simulated` handler, bound to the player it moves. A player's class with its own
+    /// `_on_simulated` is asked instead.
+    #[func]
+    fn moved(&self, tick: i64, state: Option<Gd<Object>>, player: Option<Gd<Object>>) {
+        crate::calls::hit("GSSimBusesTick.moved");
+        let (Some(mut player), Some(mut state)) = (player, state) else {
+            return;
+        };
+        if PLAYERS.own(&player) & 2 != 0 {
+            player.call("_on_simulated", vslice![tick, state]);
+        } else {
+            KEYS.with(|k| settle(k, &mut player, &mut state));
+        }
+    }
 }
