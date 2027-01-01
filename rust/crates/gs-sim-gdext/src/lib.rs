@@ -153,6 +153,7 @@ mod crowd;
 mod crowd_look;
 #[cfg(feature = "crowd")]
 mod crowd_step;
+mod damage_gates;
 #[cfg(feature = "timer")]
 mod deadlines;
 #[cfg(feature = "figure")]
