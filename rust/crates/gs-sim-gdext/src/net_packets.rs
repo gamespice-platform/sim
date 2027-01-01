@@ -828,7 +828,8 @@ impl GSSimNetPackets {
         // A short body may come from an older sender. Validate the message as it stands.
         if let Some(valid) = validation(&obj, &mut result, true) {
             if !field(&valid, "ok").booleanize() {
-                return valid;
+                let said = format!("Message '{kind}' failed validation.");
+                return valid.call("wrap", &[said.to_variant()]);
             }
         } else {
             static MESSAGE: Stock = Stock::new("gs_net_message.gd", &["_validate", "validate"]);

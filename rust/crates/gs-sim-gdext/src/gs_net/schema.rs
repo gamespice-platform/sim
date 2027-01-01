@@ -247,6 +247,18 @@ fn compare(
         };
         if !error.is_nil() {
             refused.call("set", &[peer.to_variant(), error.clone()]);
+            if let Some(mut logger) = obj(registry, "_registry_log") {
+                let why = error.call("get", &["message".to_variant()]);
+                let detail = error.call("get", &["detail".to_variant()]);
+                logger.call(
+                    "warn",
+                    vslice![
+                        "net.msg",
+                        "peer's message schema refused",
+                        vdict! {"peer"=>peer,"why"=>&why,"detail"=>&detail}
+                    ],
+                );
+            }
             registry.emit_signal("peer_refused", &[peer.to_variant(), error.clone()]);
             return result.call("failure", &[error]);
         }

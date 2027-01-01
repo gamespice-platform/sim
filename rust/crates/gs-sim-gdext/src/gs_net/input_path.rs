@@ -479,11 +479,13 @@ impl GSSimNetInput {
     }
     #[func(gd_self)]
     fn neutral_copy(this: Gd<Self>, tick: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "neutralised");
         neutralised(&mut this.upcast(), tick)
     }
 
     #[func(gd_self)]
     fn neutral_body(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_neutralise");
         clear(&mut this.upcast());
     }
 
