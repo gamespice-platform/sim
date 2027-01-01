@@ -38,7 +38,7 @@ fn field(row: &AnyDictionary, name: &str) -> Variant {
     row.get(name).unwrap_or_default()
 }
 fn number(row: &AnyDictionary, key: &str, or: i64) -> i64 {
-    row.get(key).and_then(|v| v.try_to().ok()).unwrap_or(or)
+    row.get(key).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or)
 }
 fn value(row: &AnyDictionary, key: &str, or: f64) -> f64 {
     row.get(key).map_or(or, |v| crate::game_frame::float(&v))

@@ -299,5 +299,5 @@ impl Eye {
 }
 
 fn part<T: FromGodot>(of: &VarDictionary, name: &str) -> Option<T> {
-    of.get(name)?.try_to().ok()
+    of.get(name)?.try_to_relaxed().ok()
 }

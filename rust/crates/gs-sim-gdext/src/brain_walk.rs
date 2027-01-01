@@ -35,7 +35,7 @@ struct World {
 }
 
 fn field<T: FromGodot>(d: &VarDictionary, key: &str) -> Option<T> {
-    d.get(key).and_then(|v| v.try_to::<T>().ok())
+    d.get(key).and_then(|v| v.try_to_relaxed::<T>().ok())
 }
 
 impl GSSimBotMind {

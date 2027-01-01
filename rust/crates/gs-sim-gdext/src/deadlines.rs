@@ -186,10 +186,10 @@ impl GSSimDeadlines {
 /// What `row` (a Dictionary or an Object) holds under `key`, as a time.
 fn time(row: &Variant, key: &GString) -> Option<f64> {
     if let Ok(row) = row.try_to::<VarDictionary>() {
-        return row.get(key)?.try_to().ok();
+        return row.get(key)?.try_to_relaxed().ok();
     }
     let row = row.try_to::<Gd<Object>>().ok()?;
-    row.get(&StringName::from(key)).try_to().ok()
+    row.get(&StringName::from(key)).try_to_relaxed().ok()
 }
 
 /// Whether `row`'s time (under `key`, plus what it holds under `plus` unless that is empty) has come at `now`; a

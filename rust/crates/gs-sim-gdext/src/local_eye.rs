@@ -204,7 +204,7 @@ fn eye_at(
 }
 
 fn ask<T: FromGodot>(of: &mut Gd<Object>, name: &StringName, args: &[Variant]) -> Option<T> {
-    of.call(name, args).try_to().ok()
+    of.call(name, args).try_to_relaxed().ok()
 }
 
 fn to_vec3(v: Vector3) -> Vec3 {

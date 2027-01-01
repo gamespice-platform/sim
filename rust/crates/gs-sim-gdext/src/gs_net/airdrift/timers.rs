@@ -97,7 +97,7 @@ fn notice(bridge: &Obj, id: i64, message: &str, everyone: bool) {
     }
 }
 fn micros(v: Option<Variant>) -> i64 {
-    (v.and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.) * 1_000_000.)
+    (v.and_then(|v| v.try_to_relaxed::<f64>().ok()).unwrap_or(0.) * 1_000_000.)
         .round()
         .max(0.) as i64
 }

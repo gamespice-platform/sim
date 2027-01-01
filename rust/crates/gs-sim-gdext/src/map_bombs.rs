@@ -52,7 +52,7 @@ pub struct GSSimMapBombs {
 
 fn field<T: FromGodot>(info: &AnyDictionary, key: &str) -> Option<T> {
     info.get(&key.to_variant())
-        .and_then(|v| v.try_to::<T>().ok())
+        .and_then(|v| v.try_to_relaxed::<T>().ok())
 }
 
 /// A server's bot by its number, or a player marked as one.

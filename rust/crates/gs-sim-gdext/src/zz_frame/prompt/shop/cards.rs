@@ -26,7 +26,7 @@ fn text(item: &VarDictionary, key: &str) -> GString {
 
 fn price(item: &VarDictionary) -> i64 {
     item.get("price")
-        .and_then(|v| v.try_to().ok())
+        .and_then(|v| v.try_to_relaxed().ok())
         .unwrap_or_default()
 }
 

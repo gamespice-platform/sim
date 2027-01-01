@@ -151,7 +151,7 @@ fn number(value: &Variant) -> f64 {
 /// A row's value of the type the script writes, or the default.
 fn cell<T: FromGodot + Default>(row: &AnyDictionary, name: &StringName) -> T {
     row.get(name)
-        .and_then(|v| v.try_to().ok())
+        .and_then(|v| v.try_to_relaxed().ok())
         .unwrap_or_default()
 }
 

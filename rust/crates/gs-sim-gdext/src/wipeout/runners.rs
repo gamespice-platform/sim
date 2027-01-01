@@ -135,7 +135,7 @@ impl Keys {
 const NO_BASE: i64 = -2_147_483_648;
 
 fn read<T: FromGodot>(d: &AnyDictionary, key: &Variant) -> Option<T> {
-    d.get(key)?.try_to::<T>().ok()
+    d.get(key)?.try_to_relaxed::<T>().ok()
 }
 
 /// A number of a document, whichever of the two number types it was written as.

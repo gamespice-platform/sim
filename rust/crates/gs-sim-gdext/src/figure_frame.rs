@@ -135,7 +135,7 @@ pub(crate) fn toward(from: f64, to: f64, by: f64) -> f64 {
 }
 
 fn told<T: FromGodot>(motion: &AnyDictionary, key: &StringName) -> Option<T> {
-    motion.get(key).and_then(|v| v.try_to().ok())
+    motion.get(key).and_then(|v| v.try_to_relaxed().ok())
 }
 
 #[godot_api(secondary)]

@@ -32,7 +32,7 @@ fn point(row: &VarDictionary, field: &str) -> Vector3 {
     row.get_or_nil(field).try_to().unwrap_or_default()
 }
 fn number(row: &VarDictionary, field: &str) -> i64 {
-    row.get_or_nil(field).try_to().unwrap_or_default()
+    row.get_or_nil(field).try_to_relaxed().unwrap_or_default()
 }
 
 #[derive(GodotClass)]

@@ -30,7 +30,7 @@ pub(super) fn gv(v: Vec3) -> Vector3 {
 
 /// One value of a script dictionary, or `None` where it is missing or of another type.
 pub(super) fn val<T: FromGodot>(from: &AnyDictionary, key: &str) -> Option<T> {
-    from.get(&key.to_variant())?.try_to::<T>().ok()
+    from.get(&key.to_variant())?.try_to_relaxed::<T>().ok()
 }
 
 macro_rules! names {

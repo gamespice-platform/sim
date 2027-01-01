@@ -20,7 +20,7 @@ static MOVER: Stock = Stock::new(
 static IO: Stock = Stock::new("gs_map_io.gd", &["carry_body", "move_body", "damage"]);
 
 fn whole(value: &Variant) -> i64 {
-    value.try_to().unwrap_or_default()
+    value.try_to_relaxed().unwrap_or_default()
 }
 
 fn field(info: &AnyDictionary, key: &str) -> Variant {

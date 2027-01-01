@@ -118,7 +118,7 @@ impl Keys {
 type Obj = Gd<Object>;
 
 fn read<T: FromGodot>(d: &AnyDictionary, key: &Variant) -> Option<T> {
-    d.get(key)?.try_to::<T>().ok()
+    d.get(key)?.try_to_relaxed::<T>().ok()
 }
 
 /// What the course says this tick, read once for the whole roster.
@@ -167,7 +167,7 @@ impl Course {
 
     /// One of the course's own script rules.
     fn ask<T: FromGodot>(&self, rule: &StringName, args: &[Variant]) -> Option<T> {
-        self.stage.clone().call(rule, args).try_to().ok()
+        self.stage.clone().call(rule, args).try_to_relaxed().ok()
     }
 }
 

@@ -26,7 +26,7 @@ fn table(path: &'static str, key: &str) -> Option<VarDictionary> {
 
 fn as_id(info: &VarDictionary, key: &str) -> i64 {
     info.get(key)
-        .and_then(|v| v.try_to().ok())
+        .and_then(|v| v.try_to_relaxed().ok())
         .unwrap_or_default()
 }
 

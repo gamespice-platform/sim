@@ -210,7 +210,7 @@ fn passes(keys: &Keys, player: &Obj, level: &Obj) -> Array<Rid> {
 
 pub(super) fn part<T: FromGodot + Default>(of: &VarDictionary, key: &str) -> T {
     of.get(key)
-        .and_then(|v| v.try_to::<T>().ok())
+        .and_then(|v| v.try_to_relaxed::<T>().ok())
         .unwrap_or_default()
 }
 

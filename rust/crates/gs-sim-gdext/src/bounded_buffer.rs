@@ -31,7 +31,7 @@ fn cost(owner: &Obj, item: &Variant) -> i64 {
     let measure = owner.get("weigher").to::<Callable>();
     measure
         .call(std::slice::from_ref(item))
-        .try_to()
+        .try_to_relaxed()
         .unwrap_or_default()
 }
 
