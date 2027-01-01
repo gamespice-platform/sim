@@ -74,7 +74,10 @@ fn history(previous: &mut Obj, state: &Obj, mods: &Array<Vector2i>) {
         previous.call("copy_from", &[state.to_variant()]);
         return;
     }
-    previous.set("_f", &state.get("_f"));
+    // Through the typed value: a packed array in a Variant is shared, and the two rows must part.
+    if let Ok(row) = state.get("_f").try_to::<PackedFloat64Array>() {
+        previous.set("_f", &row.to_variant());
+    }
     stale(previous);
     for key in [
         "pitch",

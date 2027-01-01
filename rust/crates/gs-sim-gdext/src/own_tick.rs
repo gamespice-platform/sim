@@ -42,7 +42,7 @@ names! {
     fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
     weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
     // The controller, its state and its commands.
-    state, motor, body, hulls_fn, hull_world, set_hull_world, tunables, current_command, previous_position, has_external_velocity,
+    state, motor, body, hulls_fn, hull_world, set_hull_world, tunables, current_command, has_external_velocity,
     begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
     stand_height, crouch_height, radius, buttons, slot, sprinting, sprint_can_shoot,
     // The arsenal.
@@ -438,8 +438,7 @@ impl GSSimOwnTick {
         let yaw: f64 = crate::fps_state::field(&state, "yaw")?;
         put(p, &k._tick_start, crate::fps_state::field::<Vector3>(&state, "position")?);
         put(p, &k._yaw_before_tick, yaw);
-        let two_back = controller.call(&k.previous_position, &[]);
-        p.set(&k._position_two_back, &two_back);
+        put(p, &k._position_two_back, crate::fps_state::previous_position(&controller)?);
         let mut ladder: Gd<Object> = field(p, &k.ladder)?;
         put(&mut ladder, &k.now, tick);
         let stick: Vector2 = field(movement, &self.stick)?;

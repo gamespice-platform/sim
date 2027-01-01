@@ -41,7 +41,7 @@ const DRIVE_REMOTE: i64 = 2;
 
 names!(Keys {
     drive, tick_rate, state, previous = "_previous_state", back = "_position_two_back", accumulator = "_accumulator",
-    clock = "render_clock", render_alpha, position, crouch_fraction, copy_from, duplicate_state,
+    clock = "render_clock", render_alpha, position, crouch_fraction,
 });
 
 thread_local! {
@@ -99,15 +99,11 @@ impl GSSimFpsDraw {
             };
             let mut out = match kept {
                 Some(mut b) => {
-                    b.call(&k.copy_from, &[state.to_variant()]);
+                    crate::fps_state::copy_into(&mut b, &state);
                     b
                 }
                 None => {
-                    let made = state
-                        .clone()
-                        .call(&k.duplicate_state, &[])
-                        .try_to::<Gd<Object>>()
-                        .ok()?;
+                    let made = crate::fps_state::duplicate(&state)?;
                     if reuse {
                         *self.buffer.borrow_mut() = Some(made.clone());
                     }

@@ -17,7 +17,7 @@ names! {
     // Its controller, motor and states.
     state, motor, tunables, _f, tick, position, yaw, pitch, max_slope_angle, step_height,
     // What stays a script's own.
-    render_state, previous_position, duplicate_state, eye_height, note_landing,
+    render_state, eye_height, note_landing,
 }
 
 #[derive(GodotClass)]
@@ -41,14 +41,14 @@ impl GSSimLocalEye {
         let mut controller: Gd<Object> = field(&player, &k.controller)?;
         let state: Gd<Object> = field(&controller, &k.state)?;
         let alpha: f64 = field(&player, &k.drawn_alpha)?;
-        let before: Vector3 = ask(&mut controller, &k.previous_position, &[])?;
+        let before: Vector3 = crate::fps_state::previous_position(&controller)?;
         let mut drawn = self.drawn_state(&player, &mut controller, &state, alpha, before)?;
 
         let look = player.get(&k.view_now).try_to::<Vector2>().ok();
         let offset: Vector3 = field(&player, &k.drawn_offset)?;
         if look.is_some() || offset != Vector3::ZERO {
             if drawn == state {
-                drawn = ask(&mut drawn, &k.duplicate_state, &[])?;
+                drawn = crate::fps_state::duplicate(&drawn)?;
             }
             let at: Vector3 = field(&drawn, &k.position)?;
             put(&mut drawn, &k.position, at + offset);

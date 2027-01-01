@@ -183,26 +183,7 @@ pub(crate) fn single(sim: &Variant, state: &Variant, command: &Variant) -> Varia
 }
 
 fn copy_state(from: &Obj) -> Option<Obj> {
-    let mut script = from.get_script()?;
-    let mut state = script.call("new", &[]).try_to::<Obj>().ok()?;
-    for key in [
-        "_f",
-        "pitch",
-        "surface",
-        "ground_ticks",
-        "stamina",
-        "stamina_exhausted",
-        "stamina_delay_left",
-        "sprinting",
-        "tick",
-    ] {
-        state.set(key, &from.get(key));
-    }
-    let held = from.get("modifiers").to::<Array<Vector2i>>();
-    if !held.is_empty() {
-        state.set("modifiers", &held.duplicate_shallow().to_variant());
-    }
-    Some(state)
+    crate::fps_state::duplicate(from)
 }
 
 pub(crate) struct Runner {

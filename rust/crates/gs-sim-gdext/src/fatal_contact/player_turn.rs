@@ -28,7 +28,7 @@ names! {
     ladder, manifest_path, bounds, spawns, p_hitbox, p_mechanics,
     avatar_crouch_zone_lift_units, avatar_unit_metres,
     // The movement head of a hooked player.
-    _yaw_before_tick, _position_two_back, previous_position, now, wish, _hull_tick, solid_hulls_fn, player_id,
+    _yaw_before_tick, _position_two_back, now, wish, _hull_tick, solid_hulls_fn, player_id,
     body_last_tick, body_every, body_skipped, body_d, buttons, has_external_velocity, p_pre,
     // The controller and its state.
     controller, state, motor, tunables, revision, radius, stand_height, crouch_height, crouch_fraction, _f, yaw, pitch,
@@ -258,8 +258,7 @@ impl GSSimOwnTick {
         let state: Obj = field(&controller, &k.state)?;
         p.set(&k._tick_start, &state.get(&k.position));
         p.set(&k._yaw_before_tick, &state.get(&k.yaw));
-        let two_back = controller.call(&k.previous_position, &[]);
-        p.set(&k._position_two_back, &two_back);
+        put(p, &k._position_two_back, crate::fps_state::previous_position(&controller)?);
         put(&mut field::<Obj>(p, &k.ladder)?, &k.now, tick);
         // The wish is the unsanitised move's.
         let stick: Vector2 = field(movement, &self.stick)?;

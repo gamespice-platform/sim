@@ -50,7 +50,7 @@ names!(Keys {
     // The recorder's.
     _active, take, sample,
     // A player's.
-    controller, state, health, alive, bot, duplicate_state, duplicate,
+    controller, state, health, alive, bot, duplicate,
     // What `GSFpsState.copy_from` copies.
     _f, pitch, surface, modifiers, ground_ticks, stamina, stamina_exhausted, stamina_delay_left, sprinting, tick,
     // A command's.
@@ -95,12 +95,7 @@ impl Kept {
 
     /// A new state of `state`'s script holding these values.
     fn state(&self, state: &Obj, k: &Keys) -> Option<Obj> {
-        #[cfg(feature = "surf_cache")]
-        let mut made: Obj = crate::surf_sim::duplicate(&state.to_variant())
-            .try_to()
-            .ok()?;
-        #[cfg(not(feature = "surf_cache"))]
-        let mut made: Obj = state.clone().call(&k.duplicate_state, &[]).try_to().ok()?;
+        let mut made: Obj = crate::fps_state::duplicate(state)?;
         made.set(&k._f, &self.f.to_variant());
         for (name, value) in Self::names(k).into_iter().zip(&self.rest) {
             made.set(name, value);
