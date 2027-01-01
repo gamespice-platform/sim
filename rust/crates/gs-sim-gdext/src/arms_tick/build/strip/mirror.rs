@@ -122,9 +122,6 @@ pub(super) fn mirror(arrays: &mut VarArray, sk: &Skel, skin: &SkinRef) {
             if slot == ArrayType::TANGENT.ord() as usize && (column == 0 || column == 3) {
                 value = -value;
             }
-            if slot == ArrayType::CUSTOM0.ord() as usize && column == 0 {
-                value = center - value;
-            }
         });
         copy!(PackedInt32Array, value, _column, {
             if slot == ArrayType::BONES.ord() as usize {
