@@ -474,7 +474,8 @@ fn toys(game: &Obj, delta: f64) {
             .get("_player_rows")
             .try_to::<Gd<crate::player_rows::GSSimPlayerRows>>()
         {
-            let script = try_load::<Script>("res://game/hs_player.gd").ok();
+            let script = crate::stock::constant(game, "HsPlayer")
+                .and_then(|v| v.try_to::<Gd<Script>>().ok());
             let rows = rows.bind().walkers(players(game), script, 0, false);
             crate::toy_box::stand_all(&mut toys, &rows.at(4).to(), 70.);
             crate::toy_box::push_all(

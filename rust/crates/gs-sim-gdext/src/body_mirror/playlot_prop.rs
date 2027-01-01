@@ -405,12 +405,7 @@ pub(super) fn weapon_arrived(net: &mut Gd<Object>) {
 #[cfg(all(feature = "playlot", feature = "weapon_net"))]
 fn show_weapon(net: &mut Gd<Object>) {
     use crate::game_frame::obj;
-    use godot::classes::Script;
-    thread_local! {
-        static ZEE:Option<Gd<Script>>=try_load::<Script>("res://game/playlot_zee.gd").ok();
-        static ART:Option<Gd<Script>>=try_load::<Script>("res://game/playlot_zee_art.gd").ok();
-        static HANDS:Option<Gd<Script>>=try_load::<Script>("res://game/entities/npc_hands.gd").ok();
-    }
+    let beside = |net: &Gd<Object>, file| crate::stock::beside(net, "net/playlot_npc_net.gd", file);
     let id = net.get("net_weapon").stringify();
     if id == net.get("_shown_weapon").stringify() {
         return;
@@ -429,7 +424,7 @@ fn show_weapon(net: &mut Gd<Object>) {
     let hands = if let Some(hands) = obj(net, "_hands") {
         hands
     } else {
-        let Some(mut factory) = HANDS.with(|s| s.clone()) else {
+        let Some(mut factory) = beside(net, "entities/npc_hands.gd") else {
             return;
         };
         let Ok(mut hands) = factory.call("new", &[]).try_to::<Gd<Node3D>>() else {
@@ -441,10 +436,10 @@ fn show_weapon(net: &mut Gd<Object>) {
         net.set("_hands", &hands.to_variant());
         hands.upcast()
     };
-    let Some(mut zee) = ZEE.with(|s| s.clone()) else {
+    let Some(mut zee) = beside(net, "playlot_zee.gd") else {
         return;
     };
-    let Some(mut art) = ART.with(|s| s.clone()) else {
+    let Some(mut art) = beside(net, "playlot_zee_art.gd") else {
         return;
     };
     let definition = zee.call("find_def", vslice![StringName::from(&id)]);

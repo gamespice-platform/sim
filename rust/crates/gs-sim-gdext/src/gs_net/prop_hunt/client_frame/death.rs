@@ -85,7 +85,9 @@ fn burst(game: &Obj, who: &Obj, death: &Obj, mut model: Gd<Node3D>) -> Option<Gd
     gather(&model.clone().upcast(), &mut parts, &mut bounds);
     model.set_visible(false);
     let bounds = bounds?;
-    let mut script = try_load::<Script>("res://game/ph_debris.gd").ok()?;
+    let mut script = crate::stock::constant(game, "PhDebris")?
+        .try_to::<Gd<Script>>()
+        .ok()?;
     let mut node = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
     node.set_name(&format!("PropDebris_{}", who.get("player_id").stringify()));
     node.set("pop_seconds", &0.35.to_variant());

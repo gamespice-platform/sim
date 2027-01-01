@@ -176,7 +176,9 @@ fn debris(game: &Obj, index: i64, direction: Vector3) {
     };
     let size = prop.at("size").to::<Vector3>();
     let centre = prop.at("transform").to::<Transform3D>() * (Vector3::UP * (size.y * 0.5));
-    let Ok(mut class) = try_load::<Script>("res://game/ph_debris.gd") else {
+    let Some(mut class) =
+        crate::stock::constant(game, "PhDebris").and_then(|v| v.try_to::<Gd<Script>>().ok())
+    else {
         return;
     };
     let Ok(mut node) = class.call("new", &[]).try_to::<Gd<Node3D>>() else {

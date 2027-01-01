@@ -37,10 +37,7 @@ pub(super) fn player(bags: &mut Obj, key: &StringName) -> Option<Obj> {
     manager.set("authoritative", &authority.to_variant());
     manager.set("register_as_service", &false.to_variant());
     let rate = if authority {
-        godot::tools::try_load::<Script>("res://game/playlot_inventory.gd")
-            .ok()?
-            .get_script_constant_map()
-            .get("OPS_PER_SECOND")?
+        crate::stock::constant(bags, "OPS_PER_SECOND")?
     } else {
         0i64.to_variant()
     };

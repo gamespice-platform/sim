@@ -9,7 +9,7 @@ use crate::{
     net_bits::stream::{GSSimNetReader, write_text},
     stock::Stock,
 };
-use godot::classes::{Json, Script};
+use godot::classes::Json;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 static MID: Stock = Stock::new(
@@ -178,15 +178,12 @@ fn joined(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
     bridge.emit_signal("roster_changed", vslice![id]);
 }
 fn weapon(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
-    thread_local! {
-        static ART:Option<Gd<Script>>=try_load::<Script>("res://game/playlot_zee_art.gd").ok();
-    }
     let id = r.read_varint();
     let item = StringName::from(&text(r, 64));
     if r.exhausted {
         return;
     }
-    if let Some(mut art) = ART.with(|s| s.clone()) {
+    if let Some(mut art) = crate::stock::beside(game, "playlot.gd", "playlot_zee_art.gd") {
         let def = game.call("weapon_def", vslice![item]);
         art.call("show_held", vslice![join::player(game, &key(id)), def]);
     }

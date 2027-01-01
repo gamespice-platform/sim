@@ -25,6 +25,24 @@ pub(crate) fn constant(of: &Gd<impl Inherits<Object>>, name: &str) -> Option<Var
     script_constant(&of.upcast_ref().get_script()?, name)
 }
 
+/// The game script at `file`, a path from the folder of `stock`, which is a script in `of`'s base chain. A delivered pack
+/// mounts under `res://gs_cloud/`, so a game's own file is never loaded by its `res://game/` path.
+#[allow(dead_code)]
+pub(crate) fn beside(
+    of: &Gd<impl Inherits<Object>>,
+    stock: &str,
+    file: &str,
+) -> Option<Gd<Script>> {
+    let mut script = of.upcast_ref().get_script()?;
+    loop {
+        let path = script.get_path().to_string();
+        if let Some(folder) = path.strip_suffix(stock).filter(|f| f.ends_with('/')) {
+            return godot::tools::try_load::<Script>(&format!("{folder}{file}")).ok();
+        }
+        script = script.get_base_script()?;
+    }
+}
+
 /// The hooks of one stock script. `file` is its file name: a class that extends it further is compared with it.
 pub(crate) struct Stock {
     file: &'static str,
