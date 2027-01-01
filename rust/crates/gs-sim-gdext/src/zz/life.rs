@@ -142,7 +142,7 @@ fn restore(health: &mut Obj, fraction: f64) {
         return;
     }
     health.set("alive", &true.to_variant());
-    let health_now = (num(health, "max_health") * fraction).max(1.).to_variant();
+    let health_now = (num(health, "max_health") * fraction.clamp(0., 1.)).max(1.).to_variant();
     health.set(
         "health",
         &health_now,
