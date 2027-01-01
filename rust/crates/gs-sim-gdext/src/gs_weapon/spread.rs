@@ -648,8 +648,8 @@ pub(super) fn take_rest(b: &mut Obj) {
     let since = state
         .get(&key)
         .and_then(|v| v.try_to_relaxed::<i64>().ok())
-        .unwrap_or(0x7fff_ffff);
-    state.set(&key, (since + 1).min(0x7fff_ffff));
+        .unwrap_or(gs_sim_weapon::NEVER);
+    state.set(&key, (since + 1).min(gs_sim_weapon::NEVER));
     b.set("_shown_stale", &true.to_variant());
 }
 
