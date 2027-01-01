@@ -1,5 +1,5 @@
 //! Public spectator decisions and tick hooks for the same views used by the camera.
-use super::{GSSimSpectate, MANAGER, NAMES, callable, policy, present, show, stop, transition};
+use super::{GSSimSpectate, MANAGER, NAMES, callable, policy, present, quit, show, stop, transition};
 use crate::spectate_camera::GSSimSpectateCamera;
 use crate::stock::Stock;
 use godot::classes::Node;
@@ -130,6 +130,13 @@ fn allowed(host: &mut Obj, key: &GString) -> Variant {
     };
     policy_error(host, key, &walk.bind(), bits).unwrap_or_else(|| result(host, Variant::nil()))
 }
+fn exists(host: &mut Obj, key: &GString) -> bool {
+    if MANAGER.own(host) & 1024 != 0 {
+        host.call("_exists", vslice![*key]).booleanize()
+    } else {
+        !key.is_empty() && list(host).as_slice().contains(key)
+    }
+}
 fn check(host: &mut Obj, key: &GString, target: &GString) -> Variant {
     if target == key {
         return fail(host, "invalid", "Nobody watches themselves.");
@@ -138,12 +145,7 @@ fn check(host: &mut Obj, key: &GString, target: &GString) -> Variant {
     if !allow.try_to::<Obj>().is_ok_and(|res| flag(&res, "ok")) {
         return allow;
     }
-    let exists = if MANAGER.own(host) & 1024 != 0 {
-        host.call("_exists", vslice![*target]).booleanize()
-    } else {
-        !target.is_empty() && list(host).as_slice().contains(target)
-    };
-    if !exists {
+    if !exists(host, target) {
         return fail(
             host,
             "invalid",
@@ -292,11 +294,7 @@ pub(crate) fn toggle(host: &mut Obj, key: &GString) -> Variant {
     set_mode(host, key, 3)
 }
 pub(crate) fn cycle(host: &mut Obj, key: &GString, step: i64) -> Variant {
-    let list = if MANAGER.own(host) & 128 != 0 {
-        host.call("targets_for", vslice![*key]).to()
-    } else {
-        targets(host, key)
-    };
+    let list = candidates(host, key);
     if list.is_empty() {
         return fail(host, "state", "There is nobody to watch.");
     }
@@ -322,6 +320,55 @@ fn hand_over(host: &mut Obj, view: &Obj, at: Option<i64>, reason: Option<StringN
     let Some(walk) = walk(host) else { return };
     GSSimSpectate::refresh(&walk, host, &NAMES.with(std::rc::Rc::clone));
     transition(&walk, host, &rules, view, at, reason);
+}
+/// Stock `_after_death_cam`. These three are what runs when a game overrides any step of them, so each step asks its hook.
+fn after_death(host: &mut Obj, v: &Obj, at: i64) {
+    let killer = v.get("killer").to::<GString>();
+    let freeze = field(host, "rules").map_or(0, |rules| number(&rules, "freeze_cam_ticks"));
+    if freeze > 0 && !killer.is_empty() && exists(host, &killer) {
+        show(host, v, 2, killer, at + freeze);
+    } else if MANAGER.own(host) & 32 != 0 {
+        host.call("_hand_over", vslice![*v]);
+    } else {
+        on_to_next(host, v);
+    }
+}
+fn candidates(host: &mut Obj, key: &GString) -> PackedStringArray {
+    if MANAGER.own(host) & 128 != 0 {
+        host.call("targets_for", vslice![*key]).to()
+    } else {
+        targets(host, key)
+    }
+}
+/// Stock `_hand_over`.
+fn on_to_next(host: &mut Obj, v: &Obj) {
+    let list = candidates(host, &v.get("key").to());
+    if list.is_empty() {
+        show(host, v, 3, GString::new(), -1);
+    } else {
+        let wanted = permitted(host, 4);
+        show(host, v, wanted, list[0].clone(), -1);
+    }
+}
+/// Stock `_retarget`.
+fn retarget(host: &mut Obj, v: &Obj, reason: &StringName) {
+    let mut v = v.clone();
+    let key = v.get("key").to::<GString>();
+    let from = v.get("target");
+    let list = candidates(host, &key);
+    let target = if list.is_empty() {
+        v.set("mode", &3i64.to_variant());
+        GString::new()
+    } else {
+        v.set("until_tick", &(-1i64).to_variant());
+        if !matches!(number(&v, "mode"), 2 | 4 | 5) {
+            let wanted = permitted(host, 4);
+            v.set("mode", &wanted.to_variant());
+        }
+        list[0].clone()
+    };
+    v.set("target", &target.to_variant());
+    host.emit_signal("retargeted", vslice![key, from, target, *reason]);
 }
 pub(crate) fn death(host: &mut Obj, key: &GString, at: Vector3, by: &GString, tick: i64) -> bool {
     if !MANAGER.extends(host) || MANAGER.own(host) & 1 != 0 {
@@ -469,7 +516,7 @@ impl GSSimSpectatorManager {
     }
     #[func(gd_self)]
     fn stop(this: Gd<Self>, key: GString) {
-        stop(&mut this.upcast(), &key, false);
+        quit(&mut this.upcast(), &key);
     }
     #[func(gd_self)]
     fn targets_for(this: Gd<Self>, key: GString) -> PackedStringArray {
@@ -499,17 +546,21 @@ impl GSSimSpectatorManager {
     }
     #[func(gd_self)]
     fn _after_death_cam(this: Gd<Self>, v: Obj, at: i64) {
-        let _entered = crate::stock::entered(&this, "_after_death_cam");
-        hand_over(&mut this.upcast(), &v, Some(at), None);
+        after_death(&mut this.upcast(), &v, at);
     }
     #[func(gd_self)]
     fn _hand_over(this: Gd<Self>, v: Obj) {
-        let _entered = crate::stock::entered(&this, "_hand_over");
-        hand_over(&mut this.upcast(), &v, None, None);
+        on_to_next(&mut this.upcast(), &v);
     }
     #[func(gd_self)]
     fn on_spawn(this: Gd<Self>, key: GString) {
-        stop(&mut this.upcast(), &key, true);
+        let mut host = this.upcast::<Object>();
+        wake(&mut host);
+        if MANAGER.own(&host) & 4 != 0 {
+            host.call("stop", vslice![key]);
+        } else {
+            quit(&mut host, &key);
+        }
     }
     #[func(gd_self)]
     fn on_leave(this: Gd<Self>, key: GString) {
@@ -517,8 +568,7 @@ impl GSSimSpectatorManager {
     }
     #[func(gd_self)]
     fn _retarget(this: Gd<Self>, v: Obj, reason: StringName) {
-        let _entered = crate::stock::entered(&this, "_retarget");
-        hand_over(&mut this.upcast(), &v, None, Some(reason));
+        retarget(&mut this.upcast(), &v, &reason);
     }
     #[func(gd_self)]
     fn camera_of(this: Gd<Self>, key: GString) -> Transform3D {

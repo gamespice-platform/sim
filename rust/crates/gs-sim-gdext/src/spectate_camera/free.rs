@@ -17,24 +17,24 @@ fn angles(look: &Obj) -> Vector3 {
         0.,
     )
 }
-fn set(look: &mut Obj, pitch: f32, yaw: f32) {
+fn set(look: &mut Obj, pitch: f64, yaw: f64) {
     look.set("pitch", &pitch.to_variant());
     look.set("yaw", &yaw.to_variant());
 }
 fn seed(host: &Obj, t: Transform3D) {
     let Some(mut look) = look(host) else { return };
     let a = t.basis.orthonormalized().get_euler();
-    let limit = 89.0f32.to_radians();
-    set(&mut look, a.x.clamp(-limit, limit), a.y);
+    let limit = 89.0f64.to_radians();
+    set(&mut look, f64::from(a.x).clamp(-limit, limit), f64::from(a.y));
     look.set("position", &t.origin.to_variant());
 }
 fn turn(host: &Obj, by: Vector2) {
     let Some(mut look) = look(host) else { return };
-    let a = angles(&look);
-    let limit = 89.0f32.to_radians();
-    let yaw = (a.y + by.x + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
-        - std::f32::consts::PI;
-    set(&mut look, (a.x + by.y).clamp(-limit, limit), yaw);
+    use std::f64::consts::{PI, TAU};
+    let limit = 89.0f64.to_radians();
+    let yaw = (crate::game_frame::num(&look, "yaw") + f64::from(by.x) + PI).rem_euclid(TAU) - PI;
+    let pitch = crate::game_frame::num(&look, "pitch") + f64::from(by.y);
+    set(&mut look, pitch.clamp(-limit, limit), yaw);
 }
 fn orientation(host: &Obj) -> Basis {
     look(host).map_or(Basis::IDENTITY, |look| {
@@ -73,7 +73,7 @@ fn drive(host: &Obj, wish: Vector3, fast: bool, slow: bool, delta: f64) -> Trans
         motion = motion.normalized();
     }
     let pos = look.get("position").to::<Vector3>()
-        + motion * (speed("roam_speed", 12.) * scale * delta) as f32;
+        + motion * (speed("roam_speed", 12.) * scale) as f32 * delta as f32;
     look.set("position", &pos.to_variant());
     Transform3D::new(basis, pos)
 }

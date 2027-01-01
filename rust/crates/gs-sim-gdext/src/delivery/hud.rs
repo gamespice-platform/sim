@@ -163,7 +163,7 @@ pub(super) fn off_road(hud: &mut Obj, where_: &str, speed: f64) {
 }
 
 pub(super) fn prompt(hud: &mut Obj, value: &str) {
-    if !HUD.extends(hud) || HUD.own(hud) & 12 != 0 {
+    if !HUD.extends(hud) || HUD.own(hud) & 4 != 0 {
         hud.call("show_prompt", vslice![value]);
         return;
     }

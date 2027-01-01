@@ -116,17 +116,24 @@ impl IScrollContainer for GSSimStartScrollNode {
 }
 
 static OVERLAY: Stock = Stock::new("gs_start_overlay.gd", &["close", "_release"]);
-fn close(mut panel: Gd<ColorRect>) {
+fn close(panel: Gd<ColorRect>) {
     let mut owner = panel.clone().upcast::<Object>();
-    if OVERLAY.own(&owner) != 0 {
+    if OVERLAY.own(&owner) & 1 != 0 {
         owner.call("close", &[]);
         return;
     }
+    shut(panel);
+}
+/// The stock `close`; a menu that overrides only `_release` is still asked for it.
+fn shut(mut panel: Gd<ColorRect>) {
+    let mut owner = panel.clone().upcast::<Object>();
     if !panel.is_visible() {
         return;
     }
     panel.set_visible(false);
-    if let Ok(mut behind) = owner.get("_behind").try_to::<godot::builtin::AnyArray>() {
+    if OVERLAY.own(&owner) & 2 != 0 {
+        owner.call("_release", &[]);
+    } else if let Ok(mut behind) = owner.get("_behind").try_to::<godot::builtin::AnyArray>() {
         for item in behind.iter_shared() {
             if let Ok(mut control) = item.try_to::<Gd<Control>>() {
                 control.set("focus_behavior_recursive", &0i64.to_variant());
@@ -180,8 +187,7 @@ impl IColorRect for GSSimStartOverlayNode {
 impl GSSimStartOverlayNode {
     #[func(gd_self)]
     fn close(this: Gd<Self>) {
-        let _entered = crate::stock::entered(&this, "close");
-        close(this.upcast());
+        shut(this.upcast());
     }
 }
 

@@ -95,8 +95,15 @@ fn request(lamp: &mut Obj, want: bool) -> bool {
 impl GSSimFlashlightNode {
     #[func(gd_self)]
     fn toggle(this: Gd<Self>) -> bool {
-        let _entered = crate::stock::entered(&this, "toggle");
-        toggle(&mut this.upcast())
+        // The stock body: a lamp may override only `request`, which [`toggle`] answers by calling this.
+        static LAMP: crate::stock::Stock =
+            crate::stock::Stock::new("gs_flashlight.gd", &["request"]);
+        let mut lamp = this.upcast::<Object>();
+        let want = !field(&lamp, "on");
+        if LAMP.own(&lamp) != 0 {
+            return lamp.call("request", vslice![want]).booleanize();
+        }
+        request(&mut lamp, want)
     }
 
     #[func(gd_self)]

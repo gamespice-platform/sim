@@ -537,6 +537,11 @@ pub(crate) fn stop(manager: &mut Gd<Object>, key: &GString, spawning: bool) {
     if spawning {
         manager.set("_wake", &(-1i64).to_variant());
     }
+    quit(manager, key);
+}
+
+/// The stock `stop`: what an override's `super` runs.
+fn quit(manager: &mut Gd<Object>, key: &GString) {
     let views = manager.get("_views").to::<VarDictionary>();
     if let Some(mut view) = views.get(key).and_then(|v| v.try_to::<Gd<Object>>().ok()) {
         view.set("killer", &GString::new().to_variant());
