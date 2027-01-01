@@ -178,11 +178,12 @@ fn server(node: &mut Obj, delta: f64) {
     }
     if roster >= num(&cfg, "roster_refresh_sec") {
         node.set("_since_roster", &0.0.to_variant());
-        for (key, _) in node
+        // A copy of the ids: a refresh may drop its party.
+        let ids = node
             .get("parties")
             .to::<godot::builtin::AnyDictionary>()
-            .iter_shared()
-        {
+            .keys_array();
+        for key in ids.iter_shared() {
             node.call("refresh", vslice![key.stringify()]);
         }
     }
@@ -285,6 +286,7 @@ impl INode for GSSimPartyNode {
 impl GSSimPartyNode {
     #[func(gd_self)]
     fn tick_reservation(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "tick");
         tick(&mut this.upcast());
     }
     #[func(gd_self)]

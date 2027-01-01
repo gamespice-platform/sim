@@ -89,6 +89,9 @@ impl INode for GSSimAvatarActionNode {
                     node.emit_signal("action_requested", vslice![entry]);
                 }
             }
+            if let Some(mut viewport) = node.clone().cast::<Node>().get_viewport() {
+                viewport.set_input_as_handled();
+            }
             return;
         }
     }

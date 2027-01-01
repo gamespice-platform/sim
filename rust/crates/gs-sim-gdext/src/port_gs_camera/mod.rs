@@ -3,18 +3,18 @@
 use crate::game_frame::num;
 use godot::builtin::EulerOrder;
 use godot::prelude::*;
-use std::f32::consts::{PI, TAU};
+use std::f64::consts::{PI, TAU};
 
 type Obj = Gd<Object>;
 
-const MAX_PITCH_DEG: f32 = 89.;
+const MAX_PITCH_DEG: f64 = 89.;
 
 fn basis(look: &Obj) -> Basis {
     let angles = Vector3::new(num(look, "pitch") as f32, num(look, "yaw") as f32, 0.);
     Basis::from_euler(EulerOrder::YXZ, angles)
 }
 
-fn aim(look: &mut Obj, pitch: f32, yaw: f32) {
+fn aim(look: &mut Obj, pitch: f64, yaw: f64) {
     let limit = MAX_PITCH_DEG.to_radians();
     look.set("pitch", &pitch.clamp(-limit, limit).to_variant());
     look.set("yaw", &yaw.to_variant());
@@ -31,7 +31,7 @@ impl GSSimCameraFreeLook {
     fn seed_from(this: Gd<Self>, t: Transform3D) {
         let mut look: Obj = this.upcast();
         let angles = t.basis.orthonormalized().get_euler();
-        aim(&mut look, angles.x, angles.y);
+        aim(&mut look, angles.x as f64, angles.y as f64);
         look.set("position", &t.origin.to_variant());
     }
 
@@ -39,8 +39,8 @@ impl GSSimCameraFreeLook {
     #[func(gd_self)]
     fn look(this: Gd<Self>, delta_angles: Vector2) {
         let mut look: Obj = this.upcast();
-        let yaw = (num(&look, "yaw") as f32 + delta_angles.x + PI).rem_euclid(TAU) - PI;
-        let pitch = num(&look, "pitch") as f32 + delta_angles.y;
+        let yaw = (num(&look, "yaw") + delta_angles.x as f64 + PI).rem_euclid(TAU) - PI;
+        let pitch = num(&look, "pitch") + delta_angles.y as f64;
         aim(&mut look, pitch, yaw);
     }
 
