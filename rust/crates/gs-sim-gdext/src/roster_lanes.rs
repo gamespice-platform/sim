@@ -609,13 +609,14 @@ pub(crate) mod stock_rows {
             .try_to::<Gd<GSSimServerTick>>()
             .ok()?;
         match lagged(rows) {
-            Some(view) => lanes.bind_mut().set_view(
-                native_view(&view)?,
-                rows.get("bodies").try_to().ok()?,
-                view.get("snap_fn").to(),
-                num(&view, "teleport_cut"),
-                num(&view, "reach"),
-            ),
+            // Read before the lanes are borrowed: `native_view` may call a script.
+            Some(view) => {
+                let native = native_view(&view)?;
+                let bodies = rows.get("bodies").try_to().ok()?;
+                let snap = view.get("snap_fn").to();
+                let (cut, reach) = (num(&view, "teleport_cut"), num(&view, "reach"));
+                lanes.bind_mut().set_view(native, bodies, snap, cut, reach);
+            }
             None => lanes.bind_mut().clear_view(),
         }
         let slots = batch_loop::slots(&mut events);

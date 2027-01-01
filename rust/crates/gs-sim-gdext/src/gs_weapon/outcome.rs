@@ -26,25 +26,25 @@ thread_local! {
 #[class(base = RefCounted, init)]
 pub struct GSSimWeaponOutcome {
     /// What kind of use this was: a `KIND_*` constant, or a game's own.
-    #[var(get, set = set_kind)]
+    #[var(set = set_kind)]
     #[init(val = StringName::from("none"))]
     kind: StringName,
     /// Whether the use happened at all.
     ///
     /// False is not an error: a melee swing that reached nothing, a repair tool aimed at full health and a bow released
     /// below its minimum draw are all ordinary refusals. The arsenal charges no ammunition and starts no cooldown for one.
-    #[var(get, set = set_used)]
+    #[var(set = set_used)]
     #[init(val = false)]
     used: bool,
     /// Why it did not happen, for a console and a bug report. Never shown to a player raw.
-    #[var(get, set = set_refusal)]
+    #[var(set = set_refusal)]
     #[init(val = GString::new())]
     refusal: GString,
     /// Ammunition actually consumed. Negative means "whatever the definition says".
     ///
     /// A behaviour overrides it where a use costs a variable amount: a charged shot that spends its whole magazine, a
     /// burst that fired only two of three before running dry.
-    #[var(get, set = set_ammo_used)]
+    #[var(set = set_ammo_used)]
     #[init(val = -1)]
     ammo_used: i64,
     /// Ticks before the next use. Negative means "whatever the definition says".
@@ -55,22 +55,22 @@ pub struct GSSimWeaponOutcome {
     /// Counted in the definition's ticks (`GSWeaponDef.authored_tick_rate`), like the `GSWeaponDef.use_interval_ticks` it
     /// stands in for: the arsenal scales it to the running rate, so a behaviour sets it from its own tuning and never
     /// converts.
-    #[var(get, set = set_cooldown_ticks)]
+    #[var(set = set_cooldown_ticks)]
     #[init(val = -1)]
     cooldown_ticks: i64,
     /// Pitch and yaw kick in degrees, for the game to apply to its own camera.
     ///
     /// A value, not an action. It is computed here and applied by whoever owns the camera, which is what lets one
     /// behaviour serve a first-person rig, a third-person one, a bot with no camera at all and a headless suite.
-    #[var(get, set = set_recoil)]
+    #[var(set = set_recoil)]
     #[init(val = Vector2::ZERO)]
     recoil: Vector2,
     /// Fraction of the kick shed per second, or -1 for the view's own default.
-    #[var(get, set = set_recoil_recovery)]
+    #[var(set = set_recoil_recovery)]
     #[init(val = -1.0)]
     recoil_recovery: f64,
     /// Whether `recoil`'s yaw already carries its sign (a recoil pattern), so the view must not alternate it.
-    #[var(get, set = set_recoil_signed)]
+    #[var(set = set_recoil_signed)]
     #[init(val = false)]
     recoil_signed: bool,
     /// Set by every write to a field above, an equal value too, so that a holder that cleared it can tell with one

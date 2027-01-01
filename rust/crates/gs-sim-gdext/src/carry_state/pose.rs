@@ -13,25 +13,25 @@ pub struct GSSimCarryPose {
     #[var]
     #[init(val=Some(GSSimCarryState::new_gd()))]
     _state: Option<Gd<GSSimCarryState>>,
-    #[var(get,set=change_explicit)]
+    #[var(set = change_explicit)]
     explicit: bool,
-    #[var(get,set=change_raised)]
+    #[var(set = change_raised)]
     raised: bool,
-    #[var(get,set=change_reloading)]
+    #[var(set = change_reloading)]
     reloading: bool,
-    #[var(get,set=change_switching)]
+    #[var(set = change_switching)]
     switching: bool,
-    #[var(get,set=change_weight)]
+    #[var(set = change_weight)]
     weight: f64,
-    #[var(get,set=change_aim)]
+    #[var(set = change_aim)]
     aim: f64,
-    #[var(get,set=change_reload)]
+    #[var(set = change_reload)]
     reload: f64,
-    #[var(get,set=change_swap)]
+    #[var(set = change_swap)]
     swap: f64,
-    #[var(get,set=change_wall_pull)]
+    #[var(set = change_wall_pull)]
     wall_pull: f64,
-    #[var(get,set=change_support_grip)]
+    #[var(set = change_support_grip)]
     #[init(val=Vector3::INF)]
     support_grip: Vector3,
 

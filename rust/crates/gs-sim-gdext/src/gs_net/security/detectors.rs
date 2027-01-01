@@ -83,13 +83,13 @@ impl Default for Track {
 pub struct GSSimAntiCheatWatch {
     tracks: HashMap<i64, Track>,
     /// Largest values actually seen, for an operator setting thresholds.
-    #[var(get)]
+    #[var(no_set)]
     peak_speed: f64,
-    #[var(get)]
+    #[var(no_set)]
     peak_vertical: f64,
-    #[var(get)]
+    #[var(no_set)]
     peak_tick_distance: f64,
-    #[var(get)]
+    #[var(no_set)]
     #[init(val = 1.0)]
     peak_time_ratio: f64,
     k: Keys,

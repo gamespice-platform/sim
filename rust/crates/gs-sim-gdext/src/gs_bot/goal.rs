@@ -10,26 +10,26 @@ pub struct GSSimBotGoalState {
     /// The seat of the brain this serves, told of every change its row was made from; null without one.
     #[var]
     row_seat: Option<Gd<GSSimBotSeat>>,
-    #[var(get, set = set_dest)]
+    #[var(set = set_dest)]
     #[init(val = Vector3::INF)]
     pub(crate) dest: Vector3,
     /// Carrying a flag: nothing but enemies in its face distracts it.
-    #[var(get, set = set_urgent)]
+    #[var(set = set_urgent)]
     #[init(val = false)]
     pub(crate) urgent: bool,
     /// Where `leash` is measured from; INF for no leash.
-    #[var(get, set = set_anchor)]
+    #[var(set = set_anchor)]
     #[init(val = Vector3::INF)]
     pub(crate) anchor: Vector3,
-    #[var(get, set = set_leash)]
+    #[var(set = set_leash)]
     #[init(val = f64::INFINITY)]
     pub(crate) leash: f64,
     /// Where an arrived bot looks while it holds; INF to look about.
-    #[var(get, set = set_face)]
+    #[var(set = set_face)]
     #[init(val = Vector3::INF)]
     pub(crate) face: Vector3,
     /// When the job is planned again.
-    #[var(rename = _next, get, set = set_next)]
+    #[var(rename = _next, set = set_next)]
     #[init(val = f64::NEG_INFINITY)]
     pub(crate) next: f64,
 }
