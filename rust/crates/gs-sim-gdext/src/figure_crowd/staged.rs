@@ -618,7 +618,7 @@ fn mind_done(
 }
 
 /// Up in the skeleton's space, for a figure outside the list (`_skeleton_up`).
-fn skeleton_up(f: &mut Script, n: &Names) -> Option<Vector3> {
+fn skeleton_up(f: &Script, n: &Names) -> Option<Vector3> {
     static UP: crate::stock::Stock = crate::stock::Stock::new("gs_humanoid_figure_clips.gd", &["_skeleton_up"]);
     if UP.extends(f) && UP.own(f) == 0 {
         let up = pose::space(f).basis.inverse() * Vector3::UP;
