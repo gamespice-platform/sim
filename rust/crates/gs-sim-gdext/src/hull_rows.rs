@@ -378,7 +378,7 @@ impl GSSimHullRows {
         let tunables: Gd<Object> = field(&ctl, &k.tunables)?;
         let stand: f64 = field(&tunables, &k.stand_height)?;
         let crouch: f64 = field(&tunables, &k.crouch_height)?;
-        let part: f64 = field(&state, &k.crouch_fraction)?;
+        let part: f64 = crate::fps_state::field(&state, "crouch_fraction")?;
         Some(Standing {
             feet: Vector3::new(x as f32, y as f32, z as f32),
             stand,

@@ -192,7 +192,7 @@ pub(crate) fn consume(c: &mut Object3, state: &mut Object3, replaying: bool) {
         if push == Vector3::ZERO || replaying {
             return;
         }
-        let now: Vector3 = read(state, &k.velocity);
+        let now: Vector3 = crate::fps_state::read(state, "velocity");
         write(state, &k.velocity, now + push);
         if push.y > 0.0 {
             write(state, &k.mode, AIR);
@@ -236,7 +236,7 @@ pub(crate) fn collider(c: &mut Object3, state: &Object3) {
         let Some(tunables) = held::<Object>(c, &k.tunables) else {
             return;
         };
-        let crouch: f64 = read(state, &k.crouch_fraction);
+        let crouch: f64 = crate::fps_state::read(state, "crouch_fraction");
         let stand: f64 = read(&tunables, &k.stand_height);
         let crouched: f64 = read(&tunables, &k.crouch_height);
         let radius: f64 = read(&tunables, &k.radius);
@@ -557,7 +557,7 @@ fn early(c: &mut Object3, k: &Keys) {
         return;
     }
     let before = was[MODE] as i64;
-    let mode = |state: &Object3| read::<i64>(state, &k.mode);
+    let mode = |state: &Object3| crate::fps_state::read::<i64>(state, "mode");
     // A handler may write the state, so it is read again after each signal.
     if may(&motor, EVENT_MODE, k) && before != mode(&state) {
         c.emit_signal(
@@ -567,13 +567,13 @@ fn early(c: &mut Object3, k: &Keys) {
         let now = mode(&state);
         if now == GROUND && before == AIR {
             c.emit_signal(&k.landed, &[single(was[VY]).abs().to_variant()]);
-        } else if now == AIR && before == GROUND && read::<Vector3>(&state, &k.velocity).y > 0.0 {
+        } else if now == AIR && before == GROUND && crate::fps_state::read::<Vector3>(&state, "velocity").y > 0.0 {
             c.emit_signal(&k.jumped, &[]);
         }
     }
     // A grounded tick that gained height is a stair step, not a jump: the view absorbs it.
     if may(&motor, EVENT_Y, k) && mode(&state) == GROUND {
-        let gained = f64::from(read::<Vector3>(&state, &k.position).y) - single(was[Y]);
+        let gained = f64::from(crate::fps_state::read::<Vector3>(&state, "position").y) - single(was[Y]);
         let step = held::<Object>(c, &k.tunables).map_or(0.0, |t| read::<f64>(&t, &k.step_height));
         if gained > 0.001 && gained <= step + 0.01 {
             super::batch_loop::step_up(c, gained);
@@ -890,7 +890,7 @@ impl GSSimFpsControllerTick {
         }
         // Not during a replay: the statistics have seen that tick.
         if !replaying {
-            let air = if read::<i64>(&state, &k.mode) == AIR {
+            let air = if crate::fps_state::read::<i64>(&state, "mode") == AIR {
                 read::<f64>(&state, &k.airborne_time) + delta
             } else {
                 0.0
@@ -968,7 +968,7 @@ pub(crate) fn before(c: &mut Object3, state: &Object3, motor: &Object3, f: &[f64
 
 fn keep_before(c: &mut Object3, state: &Object3, motor: &Object3, f: &[f64], k: &Keys) {
     if let Some(mut previous) = held::<Object>(c, &k.previous_state) {
-        c.set(&k.position_two_back, &previous.get(&k.position));
+        c.set(&k.position_two_back, &crate::fps_state::get(&previous, "position"));
         write(&mut previous, &k.position, feet(f));
         write(&mut previous, &k.crouch_fraction, f[CROUCH]);
     }

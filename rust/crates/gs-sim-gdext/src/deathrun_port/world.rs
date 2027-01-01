@@ -404,7 +404,7 @@ pub(super) fn button(stage: &mut Obj, player: &Obj, config: &Obj) -> Option<i64>
             EulerOrder::YXZ,
             Vector3::new(
                 num(&state, "pitch").to_radians() as f32,
-                num(&state, "yaw").to_radians() as f32,
+                crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32,
                 0.0,
             ),
         )

@@ -166,13 +166,13 @@ fn crouch(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64) {
         instant_air: on(&t, "instant_air_crouch"),
         radius: value(&t, "radius"),
     };
-    let pos = s.get("position").to::<Vector3>();
+    let pos = crate::fps_state::get(s, "position").to::<Vector3>();
     let out = crouch::update(
         &tune,
-        value(s, "crouch_fraction"),
+        crate::fps_state::value::<f64>(s, "crouch_fraction"),
         number(c, "buttons") & 2 != 0,
         on(&e, "deny_crouch"),
-        number(s, "mode") != GROUND,
+        crate::fps_state::value::<i64>(s, "mode") != GROUND,
         delta,
         Vec3::new(pos.x, pos.y, pos.z),
         |at, h, r| bodies::overlaps(&mut body, at, h, r),
@@ -189,7 +189,7 @@ fn switch_noclip(m: &mut Obj, s: &mut Obj, c: &Obj, t: &Obj, e: &Obj) {
         m.call("_update_noclip", vslice![*s, *c]);
         return;
     }
-    let current = number(s, "mode");
+    let current = crate::fps_state::value::<i64>(s, "mode");
     let forced = on(e, "force_noclip");
     if !forced && !on(t, "can_noclip") && !on(e, "grant_noclip") {
         if current == NOCLIP {
@@ -209,7 +209,7 @@ fn fly(m: &mut Obj, s: &mut Obj, c: &Obj, t: &Obj, e: &Obj, delta: f64) {
         m.call("_simulate_noclip", vslice![*s, *c, delta]);
         return;
     }
-    let (sy, cy) = value(s, "yaw").to_radians().sin_cos();
+    let (sy, cy) = crate::fps_state::value::<f64>(s, "yaw").to_radians().sin_cos();
     let (sp, cp) = value(s, "pitch").to_radians().sin_cos();
     let right = Vector3::new(cy as f32, 0.0, -sy as f32);
     let forward = Vector3::new((-sy * cp) as f32, sp as f32, (-cy * cp) as f32);
@@ -230,12 +230,12 @@ fn fly(m: &mut Obj, s: &mut Obj, c: &Obj, t: &Obj, e: &Obj, delta: f64) {
     if on(e, "deny_move") {
         wish = Vector3::ZERO;
     }
-    let velocity = s.get("velocity").to::<Vector3>().lerp(
+    let velocity = crate::fps_state::get(s, "velocity").to::<Vector3>().lerp(
         wish,
         (value(t, "noclip_accelerate") * delta).clamp(0.0, 1.0) as f32,
     );
     set(s, "velocity", velocity);
-    let position = s.get("position").to::<Vector3>() + velocity * delta as f32;
+    let position = crate::fps_state::get(s, "position").to::<Vector3>() + velocity * delta as f32;
     set(s, "position", position);
     set(s, "crouch_fraction", 0.0);
 }
@@ -316,10 +316,12 @@ fn custom_tun(
         ]);
         if number(c, "buttons") & 1 != 0 {
             let volumes = crate::mode_switch::GSSimFpsVolumes::new_gd();
-            let touching =
-                volumes
-                    .bind()
-                    .touching(custom.clone(), s.get("position").to(), radius, height);
+            let touching = volumes.bind().touching(
+                custom.clone(),
+                crate::fps_state::get(s, "position").to(),
+                radius,
+                height,
+            );
             if touching.size != Vector3::ZERO {
                 let now = if game { custom.get("now") } else { s.get("tick") };
                 custom.set("_jumped_off_tick", &now);
@@ -390,7 +392,7 @@ fn stock_effects(m: &mut Obj, s: &Obj) {
 }
 
 pub(crate) fn can_wait(m: &Obj, s: &Obj, c: &Obj, t: &Obj) -> bool {
-    let id = number(s, "mode");
+    let id = crate::fps_state::value::<i64>(s, "mode");
     on(m, "perf_caches")
         && !profiled(m)
         && on(m, "_effects_clean")
@@ -440,8 +442,8 @@ fn head(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, batch: bool, wait: bool) 
     }
     effects(m, s);
     switch_noclip(m, s, c, &t, &e);
-    let id = number(s, "mode");
-    if id >= NOCLIP && value(s, "wall_run_time") >= 0.0 {
+    let id = crate::fps_state::value::<i64>(s, "mode");
+    if id >= NOCLIP && crate::fps_state::value::<f64>(s, "wall_run_time") >= 0.0 {
         set(s, "wall_run_time", -1.0);
         set(s, "wall_run_spent", true);
         s.set("wall_run_cooldown_left", &t.get("wall_run_cooldown"));
@@ -488,7 +490,7 @@ fn tail(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, crouched: bool) {
         crouch(m, s, c, delta);
         lap(m, 1);
     }
-    if matches!(number(s, "mode"), GROUND | AIR) {
+    if matches!(crate::fps_state::value::<i64>(s, "mode"), GROUND | AIR) {
         let tick = fps_rows::tick(m);
         let tun = fps_rows::full(m, tick);
         full(m, s, c, delta, tun);
@@ -647,19 +649,19 @@ fn stock_prepare(
     let custom = on(m, "batch_tun_custom");
     let states = on(m, "batch_states");
     let native_crouch = on(m, "batch_crouch") && states;
-    let y = s.get("position").to::<Vector3>().y;
+    let y = crate::fps_state::get(s, "position").to::<Vector3>().y;
     let mut pending = false;
     if !custom {
         lap(m, 0);
         pending = (native_crouch
-            || number(m, "batch_stand_hulls") != 0 && value(s, "crouch_fraction") > 0.0)
+            || number(m, "batch_stand_hulls") != 0 && crate::fps_state::value::<f64>(s, "crouch_fraction") > 0.0)
             && !profiled(m);
         set(m, "_crouch_pending", pending);
         if !pending {
             crouch(m, s, c, delta);
         }
         lap(m, 1);
-        if profiled(m) || pending && !native_crouch || !matches!(number(s, "mode"), GROUND | AIR) {
+        if profiled(m) || pending && !native_crouch || !matches!(crate::fps_state::value::<i64>(s, "mode"), GROUND | AIR) {
             settle_clocks(m, s, c, delta);
             return DEFER;
         }
@@ -673,7 +675,7 @@ fn stock_prepare(
             let tun = m.get("batch_tun").to();
             if full(m, s, c, delta, tun) {
                 inc(m, "custom_native_ticks");
-            } else if let Some(mut mode) = mode(m, number(s, "mode"))
+            } else if let Some(mut mode) = mode(m, crate::fps_state::value::<i64>(s, "mode"))
                 && stock_mode(&mode).is_none()
             {
                 mode.call("_simulate", vslice![*s, *c, delta, *m]);
@@ -706,7 +708,7 @@ fn stock_prepare(
         && states
         && on(m, "batch_events_allowed")
         && clocks != 0
-        && (pending || s.get("position").to::<Vector3>().y == y)
+        && (pending || crate::fps_state::get(s, "position").to::<Vector3>().y == y)
         && m.get("_batch_type")
             .try_to::<Obj>()
             .is_ok_and(|batch| on(&batch, "native_events"))

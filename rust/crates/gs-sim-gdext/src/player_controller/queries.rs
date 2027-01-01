@@ -561,7 +561,7 @@ impl GSSimBodyQueries {
     pub(crate) fn move_and_slide(&self, mut motor: Obj, mut state: Obj, delta: f64, step: bool) {
         crate::calls::hit("GSSimBodyQueries.move_and_slide");
         let k = &self.keys;
-        let velocity: Vector3 = read(&state, &k.velocity);
+        let velocity: Vector3 = crate::fps_state::read(&state, "velocity");
         let motion = velocity * delta as f32;
         if motion.length_squared() <= 0.0 {
             return;
@@ -584,7 +584,7 @@ impl GSSimBodyQueries {
             ][..],
         );
         let slide = Slide {
-            from: read(&state, &k.position),
+            from: crate::fps_state::read(&state, "position"),
             velocity,
             motion,
             height: height(&motor, &state),
@@ -642,7 +642,7 @@ impl GSSimBodyQueries {
         let k = &self.keys;
         let radius = held::<Object>(&motor, &k.tunables).map_or(0.0, |t| value(&t, "radius"));
         let up = height(&motor, &state) - radius * 0.5;
-        read::<Vector3>(&state, &k.position) + Vector3::UP * up as f32
+        crate::fps_state::read::<Vector3>(&state, "position") + Vector3::UP * up as f32
     }
 
     /// `GSFpsMotor.aim_for`: where a yaw and a pitch in degrees look. -Z is ahead.

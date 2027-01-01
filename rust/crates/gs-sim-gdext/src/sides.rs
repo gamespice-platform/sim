@@ -23,7 +23,6 @@ names!(Keys {
     weapons,
     controller,
     state,
-    position,
     team,
     mode,
     input_off,
@@ -113,7 +112,7 @@ impl GSSimSides {
 
     fn feet(&self, player: &Obj) -> Option<Vector3> {
         let state = held::<Object>(&held::<Object>(player, &self.k.controller)?, &self.k.state)?;
-        Some(read(&state, &self.k.position))
+        Some(crate::fps_state::read(&state, "position"))
     }
 }
 

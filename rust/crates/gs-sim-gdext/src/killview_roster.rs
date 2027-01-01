@@ -348,7 +348,7 @@ impl Watched {
             }
             None
         } else {
-            Some([field(&state, &k.yaw)?, field(&state, &k.pitch)?])
+            Some([crate::fps_state::field(&state, "yaw")?, field(&state, &k.pitch)?])
         };
         let cone = if *armed && settled.held >= 0 {
             self.cone(k, loans)?

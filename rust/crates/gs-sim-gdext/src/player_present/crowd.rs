@@ -30,7 +30,6 @@ names!(Keys {
     person,
     pose,
     posed = "_posed",
-    position,
     previous = "_previous_state",
     render_clock,
     render_state,
@@ -84,7 +83,7 @@ pub(crate) fn drawn(player: &Gd<Object>, controller: Option<&Gd<Object>>, remote
                 .try_to::<Option<Gd<Object>>>()
                 .ok()
                 .flatten()
-                .map_or(now, |s| read(&s, &k.position));
+                .map_or(now, |s| crate::fps_state::read(&s, "position"));
         }
         let tick_rate: i64 = read(controller, &k.tick_rate);
         let drive: i64 = read(controller, &k.drive);

@@ -495,9 +495,9 @@ impl Turn {
         let row = rows.as_slice().get(from..from + HEAD_OUT)?;
         let controller: Obj = field(p, &k.controller)?;
         let state: Obj = field(&controller, &k.state)?;
-        let feet: Vector3 = field(&state, &k.position)?;
+        let feet: Vector3 = crate::fps_state::field(&state, "position")?;
         let start: Vector3 = field(p, &k._tick_start)?;
-        let part = field::<f64>(&state, &k.crouch_fraction)?.clamp(0.0, 1.0);
+        let part = crate::fps_state::field::<f64>(&state, "crouch_fraction")?.clamp(0.0, 1.0);
         if field::<i64>(p, &k._volumes_clear_tick)? != tick {
             return Some(false);
         }
@@ -679,7 +679,7 @@ impl Turn {
 
     fn strafe(&self, state: &Obj) -> Option<f64> {
         let columns: PackedFloat64Array = field(state, &self.k._f)?;
-        Some(strafe(field(state, &self.k.velocity)?, columns.as_slice()))
+        Some(strafe(crate::fps_state::field(state, "velocity")?, columns.as_slice()))
     }
 
     /// The player's kept weapon context, every field written: from the simulated state, never a rendered one, so the
@@ -710,7 +710,7 @@ impl Turn {
         put(&mut ctx, &k.crouched, f[COL_CROUCH] > 0.001);
         put(&mut ctx, &k.sliding, f[COL_SLIDE] >= 0.0);
         put(&mut ctx, &k.wall_running, f[COL_WALL_RUN] >= 0.0);
-        let across = strafe(field(&state, &k.velocity)?, f);
+        let across = strafe(crate::fps_state::field(&state, "velocity")?, f);
         field::<VarDictionary>(&ctx, &k.extra)?.set(&k.strafe.clone(), across);
         ctx.set(&k.sprinting, &state.get(&k.sprinting));
         let hurt: i64 = field(&field::<Obj>(p, &k.health)?, &k.last_damage_tick)?;

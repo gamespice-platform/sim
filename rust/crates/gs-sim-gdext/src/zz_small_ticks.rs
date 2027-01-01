@@ -177,10 +177,12 @@ fn feet(player: &Obj, controller: &Obj, remote: bool) -> Vector3 {
 fn recorded(player: &Obj, remote: bool) -> Option<VarArray> {
     let controller = obj(player, "controller")?;
     let state = motor_state(&controller)?;
-    let velocity: Vector3 = state.get("velocity").try_to().unwrap_or(Vector3::ZERO);
+    let velocity: Vector3 = crate::fps_state::get(&state, "velocity")
+        .try_to()
+        .unwrap_or(Vector3::ZERO);
     Some(varray![
         feet(player, &controller, remote),
-        &state.get("yaw"),
+        &crate::fps_state::get(&state, "yaw"),
         &state.get("pitch"),
         is_alive(player),
         f64::from(Vector2::new(velocity.x, velocity.z).length()),

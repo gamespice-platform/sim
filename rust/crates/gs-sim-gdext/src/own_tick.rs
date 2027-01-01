@@ -420,8 +420,8 @@ impl GSSimOwnTick {
         let since = self.fine().then(clock);
         let mut controller: Gd<Object> = field(p, &k.controller)?;
         let state: Gd<Object> = field(&controller, &k.state)?;
-        let yaw: f64 = field(&state, &k.yaw)?;
-        put(p, &k._tick_start, field::<Vector3>(&state, &k.position)?);
+        let yaw: f64 = crate::fps_state::field(&state, "yaw")?;
+        put(p, &k._tick_start, crate::fps_state::field::<Vector3>(&state, "position")?);
         put(p, &k._yaw_before_tick, yaw);
         let two_back = controller.call(&k.previous_position, &[]);
         p.set(&k._position_two_back, &two_back);
@@ -451,8 +451,8 @@ impl GSSimOwnTick {
         let k = &self.k;
         crate::controller_turn::give(controller, &movement.to_variant());
         let state: Gd<Object> = field(controller, &k.state)?;
-        let crouch: f64 = field(&state, &k.crouch_fraction)?;
-        if crouch <= 0.0 || field::<i64>(&state, &k.mode)? != GROUND || !hulls.is_valid() {
+        let crouch: f64 = crate::fps_state::field(&state, "crouch_fraction")?;
+        if crouch <= 0.0 || crate::fps_state::field::<i64>(&state, "mode")? != GROUND || !hulls.is_valid() {
             return None;
         }
         let buttons: i64 = field(movement, &k.buttons)?;
@@ -467,7 +467,7 @@ impl GSSimOwnTick {
         let stand: f64 = field(&t, &k.stand_height)?;
         let low: f64 = field(&t, &k.crouch_height)?;
         let height = stand + (low - stand) * crouch;
-        let feet = field(&state, &k.position)?;
+        let feet = crate::fps_state::field(&state, "position")?;
         if covered(&found, feet, height, stand, field(&t, &k.radius)?) {
             // The caller's command is left as it was.
             let mut held: Gd<Object> = crate::command_copy::of(movement).try_to().ok()?;
@@ -545,7 +545,7 @@ impl GSSimOwnTick {
         // The aim is the movement command's, not a second sample: a shot would leave at another angle than the view's.
         let late: Vector2 = field(p, &k.late_fire_aim)?;
         if late.x.is_nan() {
-            command.set(&k.yaw, &state.get(&k.yaw));
+            command.set(&k.yaw, &crate::fps_state::get(&state, "yaw"));
             command.set(&k.pitch, &state.get(&k.pitch));
         } else {
             put(&mut command, &k.yaw, f64::from(late.x));

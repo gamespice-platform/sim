@@ -29,7 +29,7 @@ names!(Keys {
     biled, biled_until, burning, burning_until, zapped, zapped_until, plagued, plague_until,
     goo_stacks, goo_until, box_blind, flashed, flash_until, protected_until, respawn_at, died_at,
     // Its health and its controller.
-    alive, invulnerable, state, current_command, position, ground_ticks, move_ = "move",
+    alive, invulnerable, state, current_command, ground_ticks, move_ = "move",
 });
 
 /// The four statuses that are only a time to end at: the flag, and the time.
@@ -318,7 +318,7 @@ impl GSSimZzBodies {
         let k = &self.k;
         let controller = body.controller.as_ref()?;
         let state: Gd<Object> = held(controller, &k.state)?;
-        let feet: Vector3 = read(&state, &k.position);
+        let feet: Vector3 = crate::fps_state::read(&state, "position");
         let pushing = held::<Object>(controller, &k.current_command)
             .is_some_and(|command| read::<Vector2>(&command, &k.move_).length() > PUSHED);
         let stance = Stance {

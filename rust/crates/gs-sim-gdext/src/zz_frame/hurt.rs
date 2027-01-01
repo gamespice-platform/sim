@@ -226,7 +226,7 @@ impl GSSimZzFrame {
         let Some(state) = obj(&player, "controller").and_then(|c| obj(&c, "state")) else {
             return;
         };
-        let yaw = crate::game_frame::num(&state, "yaw").to_radians();
+        let yaw = crate::fps_state::value::<f64>(&state, "yaw").to_radians();
         let right = f64::from(to.x) * yaw.cos() - f64::from(to.z) * yaw.sin();
         let forward = -f64::from(to.x) * yaw.sin() - f64::from(to.z) * yaw.cos();
         let index = (right.atan2(forward) / std::f64::consts::FRAC_PI_2).round() as i64;

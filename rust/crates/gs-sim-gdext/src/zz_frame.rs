@@ -222,7 +222,7 @@ impl GSSimZzFrame {
         self.box_hands(&mut c, &camera, &player, delta, spectating);
         let yaw = obj(&player, "controller")
             .and_then(|p| obj(&p, "state"))
-            .map_or(0.0, |s| num(&s, "yaw"));
+            .map_or(0.0, |s| crate::fps_state::value::<f64>(&s, "yaw"));
         let punch: Vector2 = obj(&c, "weapons")
             .map(|w| crate::gs_weapon::aw_view::punch(&w))
             .unwrap_or_default();
@@ -840,7 +840,7 @@ impl GSSimZzFrame {
             EulerOrder::YXZ,
             Vector3::new(
                 num(&state, "pitch").to_radians() as f32,
-                num(&state, "yaw").to_radians() as f32,
+                crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32,
                 0.0,
             ),
         );
@@ -874,7 +874,7 @@ impl GSSimZzFrame {
             return;
         };
         let mut pitch = num(&state, "pitch").to_radians();
-        let mut yaw = num(&state, "yaw").to_radians();
+        let mut yaw = crate::fps_state::value::<f64>(&state, "yaw").to_radians();
         let mut rig = node3d(c, "_arm").unwrap_or_else(|| camera.clone().upcast());
         let mut weapons = obj(c, "weapons");
         if let Some(w) = weapons.as_mut() {
@@ -911,7 +911,7 @@ impl GSSimZzFrame {
         ));
         // Follows the crouch: the height taken when the camera was placed is the standing one.
         let eye = crate::zz_survivor::stand(&player).map_or(Vector3::ZERO, |s| s.1);
-        let at = vec3(&state, "position");
+        let at = crate::fps_state::value::<Vector3>(&state, "position");
         let height = f64::from(eye.y - at.y);
         c.set("_rig_height", &height.to_variant());
         let drawn_at = vec3(&drawn, "position");
@@ -925,15 +925,15 @@ impl GSSimZzFrame {
         );
 
         if let Some(w) = weapons {
-            let v = vec3(&state, "velocity");
+            let v = crate::fps_state::value::<Vector3>(&state, "velocity");
             let speed = f64::from(Vector2::new(v.x, v.z).length());
-            let look = Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32);
+            let look = Vector2::new(crate::fps_state::value::<f64>(&state, "yaw") as f32, num(&state, "pitch") as f32);
             crate::gs_weapon::aw_view::drive_rig(
                 w,
                 look,
                 speed,
-                int(&state, "mode") != self.s.air_mode,
-                num(&state, "crouch_fraction") > 0.5,
+                crate::fps_state::value::<i64>(&state, "mode") != self.s.air_mode,
+                crate::fps_state::value::<f64>(&state, "crouch_fraction") > 0.5,
                 f64::NAN,
             );
         }
@@ -1118,7 +1118,7 @@ impl GSSimZzFrame {
         self.hands(c, spectating);
         let velocity = obj(&player, "controller")
             .and_then(|k| obj(&k, "state"))
-            .map_or(Vector3::ZERO, |s| vec3(&s, "velocity"));
+            .map_or(Vector3::ZERO, |s| crate::fps_state::value::<Vector3>(&s, "velocity"));
         let speed = f64::from(Vector2::new(velocity.x, velocity.z).length());
         #[cfg(feature = "arms")]
         crate::arms_tick::pose(&mut arms, speed, delta);

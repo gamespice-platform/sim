@@ -198,7 +198,7 @@ impl GSSimHitFlinch {
                 let step = target - self.wobble_applied;
                 self.wobble_applied = target;
                 if step != Vector2::ZERO {
-                    let yaw = read(&s, "yaw") + step.x as f64;
+                    let yaw = crate::fps_state::value::<f64>(&s, "yaw") + step.x as f64;
                     let pitch = read(&s, "pitch") + step.y as f64;
                     crate::script_answers::look_at(&mut s, yaw, pitch);
                 }

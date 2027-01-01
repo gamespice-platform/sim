@@ -524,8 +524,8 @@ impl GSSimCopterMinds {
         Some(Person {
             id,
             entity: field(player, &k.entity_id).unwrap_or(0),
-            at: v3(field(&state, &k.position)?),
-            velocity: v3(field(&state, &k.velocity)?),
+            at: v3(crate::fps_state::field(&state, "position")?),
+            velocity: v3(crate::fps_state::field(&state, "velocity")?),
             controller,
         })
     }
@@ -699,7 +699,7 @@ impl Scene<'_> {
         let k = self.k;
         let me = pair.0;
         if let Some(state) = field::<Obj>(&me.controller, &k.state) {
-            let yaw = field::<f64>(&state, &k.yaw).unwrap_or(f64::NAN);
+            let yaw = crate::fps_state::field::<f64>(&state, "yaw").unwrap_or(f64::NAN);
             let pitch = field::<f64>(&state, &k.pitch).unwrap_or(f64::NAN);
             if yaw.is_finite() && pitch.is_finite() {
                 m.view.yaw = yaw;

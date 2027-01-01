@@ -116,7 +116,7 @@ impl GSSimLocalEye {
         let at = || {
             let controller: Gd<Object> = field(&player, &self.k.controller)?;
             let state: Gd<Object> = field(&controller, &self.k.state)?;
-            let now: Vector3 = field(&state, &self.k.position)?;
+            let now: Vector3 = crate::fps_state::field(&state, "position")?;
             killcam_rows::drawn(&self.rows, &player, &controller, now)
         };
         at().unwrap_or_else(|| {

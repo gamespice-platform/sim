@@ -50,7 +50,6 @@ names!(Names {
     native_pilot,
     pilot_turn,
     policy,
-    position,
     reference_yaw,
     resyncs,
     rolling,
@@ -61,7 +60,6 @@ names!(Names {
     track_every,
     tracking,
     turns = "_turns",
-    velocity,
     veto_budget,
     veto_ticks,
     vetoes,
@@ -117,8 +115,8 @@ pub(crate) fn action(mut pilot: Gd<Object>, state: Variant) -> i64 {
             .try_to::<Gd<crate::surf_cache::GSSimSurfCache>>()
             && let Ok(state) = state.try_to::<Gd<Object>>()
         {
-            let position = state.get("position").try_to().unwrap_or_default();
-            let velocity = state.get("velocity").try_to().unwrap_or_default();
+            let position = crate::fps_state::get(&state, "position").try_to().unwrap_or_default();
+            let velocity = crate::fps_state::get(&state, "velocity").try_to().unwrap_or_default();
             let at = index.bind().nearest(position, velocity);
             let entries = pilot
                 .get("entries")
@@ -247,7 +245,7 @@ impl Rider for Hooked<'_> {
         let end = |i: i64| usize::try_from(i).ok().and_then(|i| ends.get(i)).map(i64::from);
         *following = match (end(*following), self.pilot.get(&k.index).try_to::<Gd<Object>>()) {
             (Some(end), Ok(mut index)) if anywhere >= 0 => {
-                let (at, moving) = place(k, self.state);
+                let (at, moving) = place(self.state);
                 let args = vslice![
                     *following,
                     end.min(*following + WINDOW),
@@ -268,7 +266,7 @@ impl Rider for Hooked<'_> {
     }
 
     fn off(&mut self, s: &Kept, target: i64) -> f64 {
-        let (at, moving) = place(self.k, &s.0);
+        let (at, moving) = place(&s.0);
         let index = self.pilot.get(&self.k.index).try_to::<Gd<Object>>();
         index.map_or(f64::INFINITY, |mut index| {
             crate::game_frame::float(
@@ -289,10 +287,10 @@ fn duplicate(k: &Names, state: &Variant) -> Variant {
 }
 
 /// Where a state is and how it moves.
-fn place(k: &Names, state: &Variant) -> (Vector3, Vector3) {
+fn place(state: &Variant) -> (Vector3, Vector3) {
     state.try_to::<Gd<Object>>().map_or_else(
         |_| Default::default(),
-        |s| (read(&s, &k.position), read(&s, &k.velocity)),
+        |s| (crate::fps_state::read(&s, "position"), crate::fps_state::read(&s, "velocity")),
     )
 }
 
@@ -335,7 +333,7 @@ fn turn(k: &Names, pilot: &mut Gd<Object>, state: &Variant) -> i64 {
             0
         },
     };
-    let (position, velocity) = place(k, state);
+    let (position, velocity) = place(state);
     let grounded = state.try_to::<Gd<Object>>().is_ok_and(|mut s| {
         s.has_method(&k.is_grounded) && s.call(&k.is_grounded, &[]).booleanize()
     });
@@ -477,7 +475,7 @@ fn run(
     #[cfg(not(all(feature = "motor", feature = "surf_cache")))]
     let event = sim.call(&k.step, &[state.clone(), command]);
     if let Some(path) = path {
-        let (p, v) = place(k, state);
+        let (p, v) = place(state);
         path.push((Vec3::new(p.x, p.y, p.z), Vec3::new(v.x, v.y, v.z)));
     }
     (1, event.try_to().unwrap_or(NONE))

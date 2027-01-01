@@ -159,8 +159,8 @@ impl GSSimPropTick {
                 continue;
             };
             let (radius, height) = self.n.body(&player, &state);
-            feet.push(field::<Vector3>(&state, &self.n.position).unwrap_or_default());
-            velocities.push(field::<Vector3>(&state, &self.n.velocity).unwrap_or_default());
+            feet.push(crate::fps_state::field::<Vector3>(&state, "position").unwrap_or_default());
+            velocities.push(crate::fps_state::field::<Vector3>(&state, "velocity").unwrap_or_default());
             radii.push(radius);
             heights.push(height);
         }
@@ -197,7 +197,7 @@ impl GSSimPropTick {
             let at: Vector3 = self
                 .n
                 .state(&player)
-                .and_then(|state| field(&state, &self.n.position))
+                .and_then(|state| crate::fps_state::field(&state, "position"))
                 .unwrap_or_default();
             let clock = clocks
                 .get(&id)
@@ -409,7 +409,7 @@ impl GSSimPropTick {
             let feet: Option<Vector3> = self
                 .n
                 .state(&player)
-                .and_then(|state| field(&state, &self.n.position));
+                .and_then(|state| crate::fps_state::field(&state, "position"));
             if feet.is_some_and(|feet| f64::from(feet.y) < floor) && self.n.plays(&player) {
                 out.push(&id);
             }

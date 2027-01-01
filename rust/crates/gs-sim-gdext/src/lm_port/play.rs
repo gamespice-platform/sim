@@ -601,7 +601,7 @@ pub(super) fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Ke
     else {
         return;
     };
-    let mut at: Vector3 = read(&state, &k.position);
+    let mut at: Vector3 = crate::fps_state::read(&state, "position");
     let house = level.clone().upcast::<Object>();
     let dy = ride(&house, at - level.get_position(), from, to, k);
     if dy != 0.0 {

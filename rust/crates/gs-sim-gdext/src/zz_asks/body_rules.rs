@@ -361,7 +361,7 @@ fn set_water(player: &mut Obj, boxes: &Array<Aabb>, rules: &Obj) {
             if boxes.is_empty()
                 && let (Some(mut state), Some(mut motor)) =
                     (obj(&control, "state"), obj(&control, "motor"))
-                && int(&state, "mode") == int(&swim, "mode_id")
+                && crate::fps_state::value::<i64>(&state, "mode") == int(&swim, "mode_id")
             {
                 if MOTOR.extends(&motor)
                     && MOTOR.own(&motor) & 2 == 0

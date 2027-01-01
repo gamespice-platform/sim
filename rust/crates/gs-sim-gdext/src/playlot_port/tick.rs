@@ -368,13 +368,14 @@ impl GSSimPlaylotTick {
             let Some(state) = child(&controller, "state") else {
                 continue;
             };
-            let at = vector(&state, "position");
+            let at = crate::fps_state::value::<Vector3>(&state, "position");
             feet.push(at);
-            velocities.push(vector(&state, "velocity"));
+            velocities.push(crate::fps_state::value::<Vector3>(&state, "velocity"));
             match child(&controller, "tunables") {
                 Some(tunables) => {
                     let read = |name: &str| number(&tunables.get(name)).unwrap_or(0.0);
-                    let crouch = number(&state.get("crouch_fraction")).unwrap_or(0.0);
+                    let crouch =
+                        number(&crate::fps_state::get(&state, "crouch_fraction")).unwrap_or(0.0);
                     let stand = read("stand_height");
                     radii.push(read("radius"));
                     heights.push(stand + (read("crouch_height") - stand) * crouch);
@@ -384,7 +385,7 @@ impl GSSimPlaylotTick {
                     heights.push(1.8);
                 }
             }
-            if state.get("mode").try_to::<i64>().ok() == Some(MODE_GROUND) {
+            if crate::fps_state::get(&state, "mode").try_to::<i64>().ok() == Some(MODE_GROUND) {
                 grounded.push(at);
             }
         }
@@ -413,7 +414,7 @@ impl GSSimPlaylotTick {
                 if let Some(state) = object(&row).and_then(|p| state_of(&p)) {
                     hits.call(
                         "place_walker",
-                        &[id, vector(&state, "position").to_variant()],
+                        &[id, crate::fps_state::value::<Vector3>(&state, "position").to_variant()],
                     );
                 }
             }
@@ -427,7 +428,7 @@ impl GSSimPlaylotTick {
             {
                 hits.call(
                     "place_walker",
-                    &[id, vector(&state, "position").to_variant()],
+                    &[id, crate::fps_state::value::<Vector3>(&state, "position").to_variant()],
                 );
             }
         }
@@ -489,7 +490,7 @@ impl GSSimPlaylotTick {
             let Some(player) = object(&row) else {
                 continue;
             };
-            let velocity = state_of(&player).map_or(Vector3::ZERO, |s| vector(&s, "velocity"));
+            let velocity = state_of(&player).map_or(Vector3::ZERO, |s| crate::fps_state::value::<Vector3>(&s, "velocity"));
             // Loudness is the player's own speed: a sprinter is heard further than somebody edging along a wall.
             let loudness = f64::from(velocity.x.hypot(velocity.z)) * 0.9;
             let at = vector(&player, "global_position");
@@ -555,13 +556,13 @@ impl GSSimPlaylotTick {
             }
             let made = &mut pool[used];
             used += 1;
-            let velocity = vector(&state, "velocity");
+            let velocity = crate::fps_state::value::<Vector3>(&state, "velocity");
             let loudness = (f64::from(velocity.x.hypot(velocity.z)) / 12.0).clamp(0.0, 1.0);
             made.set(
                 "id",
                 &StringName::from(&format!("{prefix}{id}")).to_variant(),
             );
-            made.set("position", &vector(&state, "position").to_variant());
+            made.set("position", &crate::fps_state::value::<Vector3>(&state, "position").to_variant());
             made.set("faction", &faction);
             made.set("loudness", &loudness.to_variant());
             out.call("append", &[made.to_variant()]);

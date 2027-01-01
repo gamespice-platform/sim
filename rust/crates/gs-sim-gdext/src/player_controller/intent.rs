@@ -163,14 +163,14 @@ pub(super) fn turn(mut walker: Obj, controller: Obj, tick: i64, delta: f64) -> b
 /// `GSFpsController.eye_transform`: the motor's eye over the feet, turned by the state's angles.
 pub(crate) fn eye_transform(controller: &Obj) -> Option<Transform3D> {
     let state = obj(controller, "state")?;
-    let at = state.get("position").to::<Vector3>();
+    let at = crate::fps_state::get(&state, "position").to::<Vector3>();
     let height = if let Some(motor) = obj(controller, "motor") {
         crate::script_answers::eye(&motor, &state)?.y - at.y
     } else {
         let tuning = obj(controller, "tunables")?;
         (tuning.get("stand_height").to::<f64>() - tuning.get("radius").to::<f64>() * 0.5) as f32
     };
-    let (yaw, pitch) = KEYS.with(|k| (read::<f64>(&state, &k.yaw), read::<f64>(&state, &k.pitch)));
+    let (yaw, pitch) = KEYS.with(|k| (crate::fps_state::read::<f64>(&state, "yaw"), read::<f64>(&state, &k.pitch)));
     let basis = Basis::from_axis_angle(Vector3::UP, yaw.to_radians() as f32)
         * Basis::from_axis_angle(Vector3::RIGHT, pitch.to_radians() as f32);
     Some(Transform3D::new(basis, at + Vector3::UP * height))

@@ -4,7 +4,7 @@
 use godot::prelude::*;
 
 use crate::{
-    game_frame::{num, obj},
+    game_frame::obj,
     stock::Stock,
     zz_asks::dict,
     zz_tick::{GSSimZzTick, Obj, flag, int},
@@ -78,10 +78,10 @@ fn settled(player: &Obj) -> bool {
     let velocity: Vector3 = state.get("velocity").try_to().unwrap_or_default();
     velocity.x == 0.0
         && velocity.z == 0.0
-        && int(&state, "mode") == GROUND
-        && num(&state, "crouch_fraction") <= 0.5
+        && crate::fps_state::value::<i64>(&state, "mode") == GROUND
+        && crate::fps_state::value::<f64>(&state, "crouch_fraction") <= 0.5
         && !flag(&state, "sprinting")
-        && num(&state, "slide_time") < 0.0
+        && crate::fps_state::value::<f64>(&state, "slide_time") < 0.0
 }
 
 #[godot_api(secondary)]

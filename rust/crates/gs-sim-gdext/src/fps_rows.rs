@@ -79,7 +79,7 @@ pub(crate) fn height(motor: &Obj, state: &Obj) -> f64 {
         return motor.clone().call("_height", &[state.to_variant()]).to();
     }
     let t = motor.get("tunables").to::<Obj>();
-    let crouch = value(state, "crouch_fraction");
+    let crouch = crate::fps_state::value::<f64>(state, "crouch_fraction");
     if TUN.own(&t) & 8 != 0 {
         return t.clone().call("height_at", &[crouch.to_variant()]).to();
     }
@@ -291,9 +291,9 @@ fn rest_ok(m: &mut Obj, state: &Obj, height: f64) -> bool {
     if !m.get("_rest_in_script").booleanize() {
         pull(m);
     }
-    state.get("mode").to::<i64>() == 0
-        && state.get("velocity") == m.get("_rest_velocity")
-        && state.get("ground_normal") == m.get("_rest_normal")
+    crate::fps_state::get(state, "mode").to::<i64>() == 0
+        && crate::fps_state::get(state, "velocity") == m.get("_rest_velocity")
+        && crate::fps_state::get(state, "ground_normal") == m.get("_rest_normal")
         && state.get("ground_id") == m.get("_rest_ground_id")
         && state.get("surface") == m.get("_rest_surface")
         && height == value(m, "_rest_height")
@@ -381,7 +381,7 @@ pub(crate) fn extra(
         value(state, "previous_buttons"),
         movement.x as f64,
         movement.y as f64,
-        value(state, "yaw"),
+        crate::fps_state::value::<f64>(state, "yaw"),
     ]);
     let c = effects(m, &t);
     let surface = m.get("_surface").to::<Obj>();

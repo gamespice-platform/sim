@@ -43,13 +43,13 @@ fn eye(player: &mut Obj, hide: bool) -> Option<(Vector3, Vector3)> {
         VICTIM.own(player)
     };
     let state = obj(&obj(player, "controller")?, "state")?;
-    let mut eye = state.get("position").to::<Vector3>();
-    eye.y += (1.6 - 0.8 * num(&state, "crouch_fraction")) as f32;
+    let mut eye = crate::fps_state::get(&state, "position").to::<Vector3>();
+    eye.y += (1.6 - 0.8 * crate::fps_state::value::<f64>(&state, "crouch_fraction")) as f32;
     if hooks & 1 != 0 {
         eye = player.call("eye_position", &[]).to();
     }
     let pitch = num(&state, "pitch").to_radians() as f32;
-    let yaw = num(&state, "yaw").to_radians() as f32;
+    let yaw = crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32;
     let mut aim = Vector3::new(
         -yaw.sin() * pitch.cos(),
         pitch.sin(),
@@ -98,7 +98,7 @@ fn blocked(
         };
         if table.sweeps(
             index,
-            state.get("position").to(),
+            crate::fps_state::get(&state, "position").to(),
             0.35,
             height,
             from,

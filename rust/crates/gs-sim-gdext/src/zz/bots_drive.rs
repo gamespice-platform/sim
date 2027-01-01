@@ -889,7 +889,7 @@ impl Drive {
     pub fn command(who: &Gd<Object>, commands: &mut Gd<Script>) -> Option<Cmd> {
         let mut cmd = Cmd::load(commands.call("new", &[]).try_to().ok()?);
         if let Some(state) = object(who.get("controller")).and_then(|c| motor_state(&c)) {
-            cmd.yaw = field(&state, "yaw");
+            cmd.yaw = crate::fps_state::value::<f64>(&state, "yaw");
             cmd.pitch = field(&state, "pitch");
         }
         Some(cmd)

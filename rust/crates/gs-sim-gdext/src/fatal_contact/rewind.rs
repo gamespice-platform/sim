@@ -49,7 +49,6 @@ names!(Names {
     enabled,
     controller,
     state,
-    crouch_fraction,
     _fit_k,
     net,
     config,
@@ -211,7 +210,7 @@ impl GSSimFcRewind {
             }
             let stands = held::<Object>(&player, &k.controller)
                 .and_then(|c| held::<Object>(&c, &k.state))
-                .map(|s| read::<f64>(&s, &k.crouch_fraction));
+                .map(|s| crate::fps_state::read::<f64>(&s, "crouch_fraction"));
             if at.crouch >= 0.0 && stands.is_some_and(|c| c != at.crouch) {
                 self.fit(&mut player, Some(at.crouch));
                 refit.set(at.id, true);

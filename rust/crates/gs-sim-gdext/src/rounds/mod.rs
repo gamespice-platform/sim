@@ -234,7 +234,7 @@ impl GSSimRoundFrame {
             };
             if let Some(at) = field::<Obj>(&body, &self.n.controller)
                 .and_then(|controller| field::<Obj>(&controller, &self.n.state))
-                .and_then(|state| field::<Vector3>(&state, &self.n.position))
+                .and_then(|state| crate::fps_state::field::<Vector3>(&state, "position"))
             {
                 feet.set(&key, &at.to_variant());
             }

@@ -258,7 +258,7 @@ impl GSSimBotSpacing {
                 };
                 at.push(Vec3::new(*x as f32, *y as f32, *z as f32));
             } else {
-                let here: Vector3 = field(&state, &k.position)?;
+                let here: Vector3 = crate::fps_state::field(&state, "position")?;
                 at.push(Vec3::new(here.x, here.y, here.z));
             }
             bodies.push(Body {
@@ -329,7 +329,7 @@ impl GSSimBotSpacing {
             }
             let from: Gd<Object> = from.try_to().ok()?;
             let stick: Vector2 = field(&from, &k.r#move)?;
-            let yaw: f64 = field(&from, &k.yaw)?;
+            let yaw: f64 = crate::fps_state::field(&from, "yaw")?;
             let to = match &mut asked {
                 Some(asked) => {
                     let push = Vector3::new(pushes[i].x, pushes[i].y, pushes[i].z);

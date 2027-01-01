@@ -129,13 +129,13 @@ fn health_share(player: &Gd<Object>) -> f64 {
 
 /// How far (m) a survivor with this motor state is heard.
 fn loudness(state: &Gd<Object>) -> f64 {
-    let moving: Vector3 = read(state, "velocity");
+    let moving: Vector3 = crate::fps_state::value(state, "velocity");
     let speed = f64::from(Vector2::new(moving.x, moving.z).length());
     if speed < QUIET {
         return 0.0;
     }
     let heard = HEARD.0 + (HEARD.1 - HEARD.0) * (speed / LOUDEST_AT).clamp(0.0, 1.0);
-    let crouched = read::<f64>(state, "crouch_fraction") > 0.001;
+    let crouched = crate::fps_state::value::<f64>(state, "crouch_fraction") > 0.001;
     if crouched { heard * CROUCHED } else { heard }
 }
 

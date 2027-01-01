@@ -157,15 +157,15 @@ fn walker(k: &Names, player: &Gd<Object>) -> Option<Person> {
     let state: Gd<Object> = field(&controller, &k.state)?;
     let tunables: Gd<Object> = field(&controller, &k.tunables)?;
     let size = |name| field::<f64>(&tunables, name);
-    let low: f64 = field(&state, &k.crouch_fraction).unwrap_or(0.0);
+    let low: f64 = crate::fps_state::field(&state, "crouch_fraction").unwrap_or(0.0);
     let (tall, crouched) = (size(&k.stand_height)?, size(&k.crouch_height)?);
-    let mut velocity: Vector3 = field(&state, &k.velocity)?;
+    let mut velocity: Vector3 = crate::fps_state::field(&state, "velocity")?;
     // Flush against a prop the walk is stopped, so it is what they ask for that pushes.
     let asked = field::<Gd<Object>>(&controller, &k.current_command)
         .and_then(|c| field::<Vector2>(&c, &k.r#move))
         .unwrap_or_default();
     if asked.length_squared() > 0.01 {
-        let yaw = field::<f64>(&state, &k.yaw)?.to_radians();
+        let yaw = crate::fps_state::field::<f64>(&state, "yaw")?.to_radians();
         let (sin, cos) = (yaw.sin() as f32, yaw.cos() as f32);
         let way = Vector3::new(
             asked.x * cos - asked.y * sin,
@@ -178,7 +178,7 @@ fn walker(k: &Names, player: &Gd<Object>) -> Option<Person> {
         velocity = Vector3::new(way.x * pace, velocity.y, way.z * pace);
     }
     Some(Person {
-        feet: v(field(&state, &k.position)?),
+        feet: v(crate::fps_state::field(&state, "position")?),
         velocity: v(velocity),
         radius: size(&k.radius)?,
         height: tall + (crouched - tall) * low,

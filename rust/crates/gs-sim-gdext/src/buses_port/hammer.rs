@@ -15,7 +15,7 @@ pub(super) fn eyes(player: &Obj) -> Option<(Vector3, Vector3)> {
     let state = obj(&obj(player, "controller")?, "state")?;
     let origin = state.get("position").try_to::<Vector3>().ok()? + Vector3::UP * 1.6;
     let pitch = num(&state, "pitch").to_radians() as f32;
-    let yaw = num(&state, "yaw").to_radians() as f32;
+    let yaw = crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32;
     let aim = -Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, yaw, 0.0)).col_c();
     Some((origin, aim))
 }

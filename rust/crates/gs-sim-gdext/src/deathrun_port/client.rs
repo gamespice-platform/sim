@@ -486,13 +486,13 @@ fn frame(
         if let Some(weapons) = weapons
             && let Some(state) = Names::new().state(&player)
         {
-            let angles = Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32);
+            let angles = Vector2::new(crate::fps_state::value::<f64>(&state, "yaw") as f32, num(&state, "pitch") as f32);
             aw_view::drive_rig(
                 weapons,
                 angles,
                 speed,
-                whole(&state, "mode") != 1,
-                num(&state, "crouch_fraction") > 0.5,
+                crate::fps_state::value::<i64>(&state, "mode") != 1,
+                crate::fps_state::value::<f64>(&state, "crouch_fraction") > 0.5,
                 f64::NAN,
             );
         }

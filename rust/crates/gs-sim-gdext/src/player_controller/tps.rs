@@ -339,7 +339,7 @@ fn step(
 }
 
 fn look(state: &mut Obj, by: Vector2, of: &Obj, sensitivity: f64, k: &Keys) {
-    let yaw = read::<f64>(state, &k.yaw) - f64::from(by.x) * sensitivity;
+    let yaw = crate::fps_state::read::<f64>(state, "yaw") - f64::from(by.x) * sensitivity;
     let pitch = read::<f64>(state, &k.pitch) - f64::from(by.y) * sensitivity;
     let low = read::<f64>(of, &k.pitch_min).to_radians();
     let high = read::<f64>(of, &k.pitch_max).to_radians();
@@ -506,7 +506,7 @@ impl GSSimTps {
             rig.set_global_position(at);
             // The angles are not smoothed: a camera that lags the mouse feels broken.
             let mut turned = rig.get_rotation();
-            turned.y = read::<f64>(&state, &k.yaw) as f32;
+            turned.y = crate::fps_state::read::<f64>(&state, "yaw") as f32;
             rig.set_rotation(turned);
             let mut tipped = arm.get_rotation();
             tipped.x = read::<f64>(&state, &k.pitch) as f32;

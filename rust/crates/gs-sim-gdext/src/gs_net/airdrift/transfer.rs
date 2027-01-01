@@ -255,9 +255,9 @@ pub(super) fn checkpoint(bridge: &mut Obj, game: &Obj, id: &Variant, action: i64
             checkpoints.call(
                 "save",
                 vslice![
-                    state.get("position"),
-                    state.get("velocity"),
-                    state.get("yaw"),
+                    crate::fps_state::get(&state, "position"),
+                    crate::fps_state::get(&state, "velocity"),
+                    crate::fps_state::get(&state, "yaw"),
                     state.get("pitch"),
                     grounded,
                     crouched

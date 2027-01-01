@@ -235,13 +235,13 @@ impl GSSimMurderTick {
             let Some(state) = self.n.state(&player) else {
                 continue;
             };
-            let feet: Vector3 = field(&state, &self.n.position).unwrap_or_default();
+            let feet: Vector3 = crate::fps_state::field(&state, "position").unwrap_or_default();
             self.feet.push(feet);
             self.velocities
-                .push(field(&state, &self.n.velocity).unwrap_or_default());
+                .push(crate::fps_state::field(&state, "velocity").unwrap_or_default());
             self.radii.push(RADIUS);
             self.heights.push(self.n.height(&player));
-            if field(&state, &self.n.mode) == Some(GROUND) {
+            if crate::fps_state::field(&state, "mode") == Some(GROUND) {
                 self.grounded.push(feet);
             }
         }
@@ -488,7 +488,7 @@ impl GSSimMurderTick {
             let crouch = self
                 .n
                 .state(&player)
-                .and_then(|state| field(&state, &self.n.crouch_fraction))
+                .and_then(|state| crate::fps_state::field(&state, "crouch_fraction"))
                 .unwrap_or(0.0);
             let height = lerpf(f64::from(size.x), CROUCHED, crouch);
             let Some(along) = ray_capsule(eye, aim, feet, height as f32, size.y) else {

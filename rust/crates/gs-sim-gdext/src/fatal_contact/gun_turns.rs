@@ -56,8 +56,6 @@ names!(Keys {
     batch_slot_velocity,
     slot_push,
     _f,
-    position,
-    velocity,
     _command,
     buttons,
     slot,
@@ -439,7 +437,8 @@ fn push_state(k: &Keys, player: &Obj) {
         owner.call(&k.slot_push, &[slot.to_variant(), state.get(&k._f)]);
     }
     write(&mut state, &k.batch_dirty, false);
-    let (position, velocity) = (state.get(&k.position), state.get(&k.velocity));
+    let position = crate::fps_state::get(&state, "position");
+    let velocity = crate::fps_state::get(&state, "velocity");
     motor.set(&k.batch_slot_position, &position);
     motor.set(&k.batch_slot_velocity, &velocity);
 }

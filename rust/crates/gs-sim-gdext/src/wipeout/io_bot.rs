@@ -72,9 +72,9 @@ const REBAKE: [i64; 2] = [48, 64 * 5];
 names!(Keys {
     alive, apply_command, at, avoid, bounds, buttons, controller, current_command, destinations, disabled,
     enabled, ent, entity, from, hit_frame, id, index, io, is_ready, jump, kind, ladders, mesh,
-    nodes, now, platform, platform_links, platforms, player_id, position, rate,
+    nodes, now, platform, platform_links, platforms, player_id, rate,
     rides, speed, state, stop_from, stop_to, stops, teleports, to, volume, volumes, wait, yaw,
-    use_ = "use", box_ = "box", mode, way = "move",
+    use_ = "use", box_ = "box", way = "move",
     a0 = "_a0", v = "_v", t0 = "_t0", ring = "_ring", length = "_length", corners = "_corners", cum = "_cum",
 });
 
@@ -1017,8 +1017,8 @@ impl GSSimWipeoutIoBot {
                 continue;
             };
             if let Some(state) = held::<Object>(&controller, &self.k.state) {
-                let feet = read(&state, &self.k.position);
-                let grounded = read::<i64>(&state, &self.k.mode) == GROUND;
+                let feet = crate::fps_state::read(&state, "position");
+                let grounded = crate::fps_state::read::<i64>(&state, "mode") == GROUND;
                 let id = read(&walker, &self.k.player_id);
                 self.one(feet, grounded, id, &mut command, &mut asks);
             }

@@ -180,7 +180,7 @@ impl GSSimCopter {
         }
         let was = field::<Transform3D>(me, &k._ride_was).unwrap_or(now);
         put(me, &k._ride_was, now);
-        let Some(at) = field::<Vector3>(state, &k.position) else {
+        let Some(at) = crate::fps_state::field::<Vector3>(state, "position") else {
             return;
         };
         if let Some(to) = carried(&xform(now), &xform(was), vec3(at)) {
@@ -297,9 +297,9 @@ impl GSSimCopter {
         crate::calls::hit("GSSimCopter.carry");
         let k = &self.k;
         let mut me = player.clone().upcast::<Object>();
-        let at = field::<Vector3>(&state, &k.position).unwrap_or_default();
+        let at = crate::fps_state::field::<Vector3>(&state, "position").unwrap_or_default();
         player.set_global_position(at);
-        let ground = field::<i64>(&state, &k.ground_id).unwrap_or(0);
+        let ground = crate::fps_state::field::<i64>(&state, "ground_id").unwrap_or(0);
         let index = by_body
             .get(ground)
             .and_then(|v| v.try_to_relaxed::<i64>().ok())
@@ -368,7 +368,7 @@ impl GSSimCopter {
             if let Some((by_body, decks)) = &maps {
                 self.carry(player, state, by_body.clone(), decks.clone());
             } else {
-                player.set_global_position(field(&state, &k.position).unwrap_or_default());
+                player.set_global_position(crate::fps_state::field(&state, "position").unwrap_or_default());
                 put(&mut me, &k.standing_on, -1_i64);
             }
         }

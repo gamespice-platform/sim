@@ -6,7 +6,7 @@ use godot::prelude::*;
 
 use super::bots_drive::{Bot, Drive, FAR, JUMP, WALK, flat, unit};
 use super::hazards::{point, put, real};
-use crate::zz_survivor::{motor_state, object, read};
+use crate::zz_survivor::{motor_state, object};
 
 /// The golden angle: neighbours in seat stand well apart on a ring.
 const GOLDEN: f64 = 2.39996;
@@ -382,6 +382,6 @@ impl Drive {
     pub fn strides(who: &Gd<Object>) -> bool {
         object(who.get("controller"))
             .and_then(|controller| motor_state(&controller))
-            .is_some_and(|state| flat(read(&state, "velocity")).length() > 1.0)
+            .is_some_and(|state| flat(crate::fps_state::value(&state, "velocity")).length() > 1.0)
     }
 }

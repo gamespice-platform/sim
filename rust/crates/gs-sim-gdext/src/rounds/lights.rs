@@ -40,7 +40,7 @@ impl GSSimRoundFrame {
                 continue;
             }
             if let Some(state) = self.state_of(&body) {
-                let at: Vector3 = field(&state, &self.n.position).unwrap_or(Vector3::ZERO);
+                let at: Vector3 = crate::fps_state::field(&state, "position").unwrap_or(Vector3::ZERO);
                 origins.push(at + Vector3::new(0.0, self.eye_height(&body, &state) as f32, 0.0));
                 directions.push(self.look(&state));
                 keys.push(&key);
@@ -80,7 +80,7 @@ impl GSSimRoundFrame {
             return (self.standing(&disguise) * 0.8).clamp(0.2, 2.0);
         }
         if self.has(ARMED) {
-            let crouch: f64 = field(state, &self.n.crouch_fraction).unwrap_or(0.0);
+            let crouch: f64 = crate::fps_state::field(state, "crouch_fraction").unwrap_or(0.0);
             return self.eye + (self.crouch_eye - self.eye) * crouch;
         }
         self.eye
@@ -88,7 +88,7 @@ impl GSSimRoundFrame {
 
     fn look(&self, state: &Obj) -> Vector3 {
         let pitch: f64 = field(state, &self.n.pitch).unwrap_or(0.0);
-        let yaw: f64 = field(state, &self.n.yaw).unwrap_or(0.0);
+        let yaw: f64 = crate::fps_state::field(state, "yaw").unwrap_or(0.0);
         let turn = Vector3::new(pitch.to_radians() as f32, yaw.to_radians() as f32, 0.0);
         -Basis::from_euler(EulerOrder::YXZ, turn).col_c()
     }

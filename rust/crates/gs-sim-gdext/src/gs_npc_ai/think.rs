@@ -62,7 +62,6 @@ names!(Keys {
     npc,
     owner,
     pending_damage = "_pending_damage",
-    position,
     previous,
     pull_reports,
     pulled_at = "_pulled_at",
@@ -764,7 +763,7 @@ fn listen_with(k: &Keys, b: &Gd<Object>, c: &mut Gd<Object>) {
                 .filter_map(|v| v.try_to::<Gd<Object>>().ok())
                 .map(|s| Heard {
                     kind: read(&s, &k.kind),
-                    at: read(&s, &k.position),
+                    at: crate::fps_state::read(&s, "position"),
                     extent: read(&s, &k.extent),
                     until: read(&s, &k.expires_at),
                     owner: read(&s, &k.owner),

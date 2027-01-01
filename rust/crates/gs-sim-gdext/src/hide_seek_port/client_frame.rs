@@ -79,9 +79,9 @@ static PLAYER: Stock = Stock::new("hs_player.gd", &["eye_position"]);
 fn eye_height(player: &mut Obj, state: &Obj) -> f64 {
     if PLAYER.own(player) != 0 {
         let eye = player.call("eye_position", &[]).to::<Vector3>();
-        return f64::from(eye.y - state.get("position").to::<Vector3>().y);
+        return f64::from(eye.y - crate::fps_state::get(state, "position").to::<Vector3>().y);
     }
-    let crouch = num(state, "crouch_fraction").max(0.0);
+    let crouch = crate::fps_state::value::<f64>(state, "crouch_fraction").max(0.0);
     1.6 + (0.8 - 1.6) * crouch
 }
 fn camera(host: &mut Obj) {

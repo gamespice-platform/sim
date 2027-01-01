@@ -16,8 +16,6 @@ names!(Keys {
     ridden,
     controller,
     state,
-    position,
-    crouch_fraction,
     global_position,
 });
 
@@ -117,9 +115,9 @@ impl GSSimPlayerBeams {
         }
         let controller = held::<Object>(player, &k.controller)?;
         let state = held::<Object>(&controller, &k.state)?;
-        let crouch = read::<f64>(&state, &k.crouch_fraction).clamp(0.0, 1.0) as f32;
+        let crouch = crate::fps_state::read::<f64>(&state, "crouch_fraction").clamp(0.0, 1.0) as f32;
         let up = eye.x + (eye.y - eye.x) * crouch;
-        Some(read::<Vector3>(&state, &k.position) + Vector3::new(0.0, up, 0.0))
+        Some(crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, up, 0.0))
     }
 }
 

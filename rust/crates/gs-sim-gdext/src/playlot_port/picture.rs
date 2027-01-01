@@ -116,7 +116,7 @@ fn draw(
             // frames after it still draw part of the fall.
             let impact = player.get("_landing_impact").to::<f64>();
             if impact > 0.0
-                && (vector(&drawn, "position").y <= vector(&state, "position").y + 0.005
+                && (vector(&drawn, "position").y <= crate::fps_state::value::<Vector3>(&state, "position").y + 0.005
                     || state.get("tick").to::<i64>() > player.get("_landing_tick").to::<i64>() + 1)
             {
                 if let Ok(mut native) = motion

@@ -15,7 +15,6 @@ names!(Keys {
     state,
     sway = "_sway",
     tick,
-    velocity,
     weapon_drawn,
     weapon_id,
 });
@@ -103,7 +102,7 @@ impl GSSimMurderHand {
         if let Some(mut holder) = holder {
             let velocity: Vector3 = held::<Object>(&player, &self.k.controller)
                 .and_then(|controller| held::<Object>(&controller, &self.k.state))
-                .map_or(Vector3::ZERO, |state| read(&state, &self.k.velocity));
+                .map_or(Vector3::ZERO, |state| crate::fps_state::read(&state, "velocity"));
             let speed = f64::from(Vector2::new(velocity.x, velocity.z).length());
             let yaw = camera.get_global_rotation().y;
             sway = self.turn(&mut holder, camera.get_global_position(), yaw, speed, delta);

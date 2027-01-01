@@ -16,7 +16,6 @@ names!(Keys {
     alive,
     controller,
     state,
-    position,
     id,
     occupants
 });
@@ -181,7 +180,7 @@ impl GSSimSpawnPick {
                 })
                 .filter_map(|p| {
                     let state = held::<Object>(&held::<Object>(&p, &k.controller)?, &k.state)?;
-                    let at: Vector3 = read(&state, &k.position);
+                    let at: Vector3 = crate::fps_state::read(&state, "position");
                     Some([at.x, at.y, at.z])
                 })
                 .collect();
@@ -191,7 +190,7 @@ impl GSSimSpawnPick {
                 .collect();
             let at: Vec<[f32; 3]> = sites
                 .iter()
-                .map(|s| read::<Vector3>(s, &k.position))
+                .map(|s| crate::fps_state::read::<Vector3>(s, "position"))
                 .map(|v| [v.x, v.y, v.z])
                 .collect();
             let counts = gs_sim_spawn::occupancy(&at, &standing, radius);

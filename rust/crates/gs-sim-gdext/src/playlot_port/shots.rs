@@ -140,7 +140,7 @@ impl GSSimPlaylotShots {
                 let Some(state) = player.and_then(|player| super::state_of(&player)) else {
                     continue;
                 };
-                let at = super::vector(&state, "position") + Vector3::UP * lift as f32;
+                let at = crate::fps_state::value::<Vector3>(&state, "position") + Vector3::UP * lift as f32;
                 let entity = layer.clone().call(&k._entity, std::slice::from_ref(&id));
                 let took = drops.call(&k.take_for, vslice![hands, at, entity]);
                 if took.booleanize() {

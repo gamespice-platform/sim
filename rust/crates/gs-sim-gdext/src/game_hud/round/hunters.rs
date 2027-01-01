@@ -445,9 +445,9 @@ fn door(f: &mut Frame, player: &Obj) -> String {
         return String::new();
     }
     let mut eye = state.get("position").to::<Vector3>();
-    eye.y += (1.6 - 0.8 * num(&state, "crouch_fraction")) as f32;
+    eye.y += (1.6 - 0.8 * crate::fps_state::value::<f64>(&state, "crouch_fraction")) as f32;
     let pitch = num(&state, "pitch").to_radians() as f32;
-    let yaw = num(&state, "yaw").to_radians() as f32;
+    let yaw = crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32;
     let aim = Vector3::new(
         -yaw.sin() * pitch.cos(),
         pitch.sin(),

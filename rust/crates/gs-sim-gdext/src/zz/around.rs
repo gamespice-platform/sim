@@ -10,7 +10,7 @@ const MIDDLE: f32 = 0.9;
 
 fn feet(player: &Gd<Object>) -> Option<Vector3> {
     let state = motor_state(&object(player.get("controller"))?)?;
-    Some(read(&state, "position"))
+    Some(crate::fps_state::value(&state, "position"))
 }
 
 /// In play: living, and not only watching.

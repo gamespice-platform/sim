@@ -92,7 +92,6 @@ names!(Keys {
     tool_beam,
     tool_mode,
     toy_view,
-    velocity,
     view_arms,
     view_id,
     yaw,
@@ -554,7 +553,7 @@ impl GSSimPlaylotView {
         let radians =
             |name| number(&state.get(name)).map_or(0.0, |degrees| degrees.to_radians() as f32);
         let look = Vector2::new(radians(&k.yaw), radians(&k.pitch));
-        let velocity: Vector3 = read(&state, &k.velocity);
+        let velocity: Vector3 = crate::fps_state::read(&state, "velocity");
         let grounded = crate::script_answers::stance(&state).grounded;
         let last = std::mem::replace(&mut self.kept.borrow_mut().look, look);
         let turned = (look.x - last.x + PI).rem_euclid(TAU) - PI;

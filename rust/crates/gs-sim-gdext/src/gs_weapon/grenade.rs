@@ -86,7 +86,7 @@ impl GSSimGrenade {
                     .try_to::<Option<Gd<Object>>>()
                     .ok()
                     .flatten();
-                if spawn.is_some_and(|s| read::<Vector3>(&s, &k.velocity) == Vector3::ZERO) {
+                if spawn.is_some_and(|s| crate::fps_state::read::<Vector3>(&s, "velocity") == Vector3::ZERO) {
                     return true;
                 }
             }

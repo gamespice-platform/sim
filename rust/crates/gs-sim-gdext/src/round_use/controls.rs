@@ -174,7 +174,7 @@ pub(crate) fn hear(game: &Obj, id: &StringName, hide: bool) {
     else {
         return;
     };
-    let at = state.get("position").to::<Vector3>();
+    let at = crate::fps_state::get(&state, "position").to::<Vector3>();
     let now = whole(game, "_tick") as f64 / whole(game, "tick_rate").max(1) as f64;
     if hide {
         #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]

@@ -19,7 +19,7 @@ const SPIN_DAMPING: f64 = 6.0;
 names!(Keys {
     _command, _players, body, carried, carry, carry_distance, controller, damping, drop, health, held, hold,
     hold_distance, hold_rotation, is_alive, living = "alive", max_speed, muzzle_position, node, pitch, player_for,
-    position, release, rotating, state, stiffness, turned = "aim_direction", view, yaw,
+    release, rotating, state, stiffness, turned = "aim_direction", view, yaw,
 });
 
 thread_local! {
@@ -212,7 +212,7 @@ impl Hands<'_> {
             return Some(view.get_global_position());
         }
         let state = held::<Object>(&held::<Object>(player, &k.controller)?, &k.state)?;
-        Some(read::<Vector3>(&state, &k.position) + Vector3::new(0.0, self.eye_height, 0.0))
+        Some(crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, self.eye_height, 0.0))
     }
 }
 

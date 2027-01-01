@@ -114,7 +114,7 @@ impl GSSimFcHulls {
         let at = me
             .and_then(|me| object(&me, "controller"))
             .and_then(|ctl| object(&ctl, "state"))
-            .map(|state| vec3(&state.get("position")));
+            .map(|state| vec3(&crate::fps_state::get(&state, "position")));
         if game.get("_roster_dirty").booleanize() {
             let grid = game.get("_hull_grid");
             if let Some(mut walks) = object(&game, "_tick_walks") {

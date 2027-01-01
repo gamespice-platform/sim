@@ -441,7 +441,7 @@ fn prompt(layer: &Obj, player: &Obj, arsenal: &Variant, down: bool, delta: f64) 
     let Some(eye) = crate::script_answers::eye(&motor, &state) else {
         return 0.0;
     };
-    let aim = super::hands::aim(num(&state, "yaw"), num(&state, "pitch"));
+    let aim = super::hands::aim(crate::fps_state::value::<f64>(&state, "yaw"), num(&state, "pitch"));
     crate::port_gs_weapon::prompt::GSSimWeaponPrompt::frame(
         view,
         key,

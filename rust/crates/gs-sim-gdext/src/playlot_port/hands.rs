@@ -34,11 +34,11 @@ const TOY_TICK: u32 = 1 | 2;
 const TOY_HELD: u32 = 4 | 8;
 
 names!(Keys {
-    age, aim_direction, apply_command, arsenal, buttons, carried, config, controller, crouch_fraction, crouch_height,
+    age, aim_direction, apply_command, arsenal, buttons, carried, config, controller, crouch_height,
     current_tick, drop, eye_position, freeze_held, game, grav_gun, held, holds = "_holds", identity, last_aim, last_move,
     motor, moves = "move", multi_fire, multi_spawn_repeat, place, since = "_since", on_grab_pressed = "_on_grab_pressed",
     on_held_changed = "_on_held_changed", owner_peer_id, phys_gun, phys_gun_release,
-    pickup, pitch, player, player_id, position, prev_buttons = "_prev_buttons", primary, pull, punt, radius, reload,
+    pickup, pitch, player, player_id, prev_buttons = "_prev_buttons", primary, pull, punt, radius, reload,
     secondary, shot_fn, shots, slot, stand_height, state, tick, tick_rate, tool_of = "_tool_of",
     touch_others_props, toy_of = "_toy_of", toy_result = "_toy_result", tunables, wielder, yaw, zee_rig,
 });
@@ -455,13 +455,13 @@ fn motor_eye(k: &Keys, motor: &Gd<Object>, state: &Gd<Object>) -> Option<Vector3
     let tunables = held::<Object>(motor, &k.tunables)?;
     let stand: f64 = read(&tunables, &k.stand_height);
     let crouch: f64 = read(&tunables, &k.crouch_height);
-    let share = read::<f64>(state, &k.crouch_fraction).clamp(0.0, 1.0);
+    let share = crate::fps_state::read::<f64>(state, "crouch_fraction").clamp(0.0, 1.0);
     let up = stand + (crouch - stand) * share - read::<f64>(&tunables, &k.radius) * 0.5;
-    Some(read::<Vector3>(state, &k.position) + Vector3::new(0.0, up as f32, 0.0))
+    Some(crate::fps_state::read::<Vector3>(state, "position") + Vector3::new(0.0, up as f32, 0.0))
 }
 
 fn state_aim(k: &Keys, state: &Gd<Object>) -> Vector3 {
-    let [x, y, z] = aim_direction(read(state, &k.yaw), read(state, &k.pitch));
+    let [x, y, z] = aim_direction(crate::fps_state::read(state, "yaw"), read(state, &k.pitch));
     Vector3::new(x, y, z)
 }
 

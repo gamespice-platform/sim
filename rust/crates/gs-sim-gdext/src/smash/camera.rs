@@ -303,7 +303,7 @@ pub(super) fn draw(
         .unwrap_or_else(|_| camera.upcast());
     let weapon = obj(client, "weapons");
     let punch = weapon.as_ref().map_or(Vector2::ZERO, aw_view::punch);
-    let yaw = num(&state, "yaw") as f32;
+    let yaw = crate::fps_state::value::<f64>(&state, "yaw") as f32;
     let pitch = num(&state, "pitch") as f32;
     rig.set_rotation(Vector3::new(
         (pitch + punch.x).to_radians(),
@@ -319,13 +319,13 @@ pub(super) fn draw(
         )
     }
     if let Some(weapon) = weapon {
-        let speed = state.get("velocity").to::<Vector3>();
+        let speed = crate::fps_state::get(&state, "velocity").to::<Vector3>();
         aw_view::drive_rig(
             weapon,
             Vector2::new(yaw, pitch),
             f64::from(Vector2::new(speed.x, speed.z).length()),
-            int(&state, "mode") != 1,
-            num(&state, "crouch_fraction") > 0.5,
+            crate::fps_state::value::<i64>(&state, "mode") != 1,
+            crate::fps_state::value::<f64>(&state, "crouch_fraction") > 0.5,
             0.,
         );
     }

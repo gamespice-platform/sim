@@ -182,7 +182,7 @@ impl Places {
         let stand = number(tun, "stand_height");
         let height = stand
             + (number(tun, "crouch_height") - stand)
-                * number(state, "crouch_fraction").clamp(0.0, 1.0);
+                * crate::fps_state::value::<f64>(state, "crouch_fraction").clamp(0.0, 1.0);
         let climb = list(ladder, "volumes");
         self.climb.extend([
             2.0,

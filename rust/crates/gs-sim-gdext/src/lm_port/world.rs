@@ -153,7 +153,7 @@ pub(super) fn single(mut player: Obj, tick: i64, delta: f64) {
         crate::controller_turn::tick(&controller, tick, delta);
     }
     if let (Ok(mut body), Some(state)) = (player.try_cast::<Node3D>(), obj(&controller, "state")) {
-        body.set_global_position(state.get("position").to());
+        body.set_global_position(crate::fps_state::get(&state, "position").to());
     }
 }
 #[cfg(all(

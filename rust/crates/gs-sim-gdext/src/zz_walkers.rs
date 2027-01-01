@@ -25,12 +25,10 @@ names!(Keys {
     watching,
     state,
     tunables,
-    position,
     velocity,
     radius,
     stand_height,
     crouch_height,
-    crouch_fraction,
     // A zombie.
     alive,
     node,
@@ -95,14 +93,14 @@ impl GSSimZzWalkers {
                 Some(tunables) => {
                     let stand: f64 = read(&tunables, &k.stand_height);
                     let crouch: f64 = read(&tunables, &k.crouch_height);
-                    let down: f64 = read(&state, &k.crouch_fraction);
+                    let down: f64 = crate::fps_state::read(&state, "crouch_fraction");
                     (read(&tunables, &k.radius), stand + (crouch - stand) * down)
                 }
                 None => (RADIUS, HEIGHT),
             };
             rows.add(
-                read(&state, &k.position),
-                read(&state, &k.velocity),
+                crate::fps_state::read(&state, "position"),
+                crate::fps_state::read(&state, "velocity"),
                 radius,
                 height,
             );
@@ -153,7 +151,7 @@ impl GSSimZzWalkers {
             };
             let mut row = VarDictionary::new();
             row.set("id", &id);
-            row.set("position", read::<Vector3>(&state, &self.k.position));
+            row.set("position", crate::fps_state::read::<Vector3>(&state, "position"));
             out.push(&row.to_variant());
         }
         out

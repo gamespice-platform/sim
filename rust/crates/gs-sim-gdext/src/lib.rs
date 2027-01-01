@@ -293,6 +293,8 @@ mod fps_bodies;
 mod fps_glue;
 #[cfg(feature = "motor")]
 mod fps_rows;
+#[allow(dead_code)]
+mod fps_state;
 mod fps_style;
 mod fx_graphics;
 mod fx_sweep;

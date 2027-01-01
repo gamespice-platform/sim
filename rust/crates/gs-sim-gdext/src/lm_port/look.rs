@@ -23,7 +23,6 @@ const EYE_HEIGHT: f64 = 1.6;
 const EYE_CROUCHED: f64 = 0.6;
 
 names!(Own {
-    crouch_fraction,
     done = "_done",
     eye_position,
     items,
@@ -77,14 +76,14 @@ fn eye_of(player: &mut Obj, k: &Keys, own: &Own) -> Option<(Vector3, Vector3)> {
         return Some((eye, look));
     }
     let state = alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state))?;
-    let crouching = read::<f64>(&state, &own.crouch_fraction) > 0.5;
+    let crouching = crate::fps_state::read::<f64>(&state, "crouch_fraction") > 0.5;
     let up = EYE_HEIGHT * if crouching { EYE_CROUCHED } else { 1.0 };
     let turn = |name: &StringName| read::<f64>(&state, name).to_radians() as f32;
     let view = Basis::from_euler(
         EulerOrder::YXZ,
         Vector3::new(turn(&own.pitch), turn(&own.yaw), 0.0),
     );
-    let at: Vector3 = read(&state, &k.position);
+    let at: Vector3 = crate::fps_state::read(&state, "position");
     Some((at + Vector3::new(0.0, up as f32, 0.0), -view.col_c()))
 }
 

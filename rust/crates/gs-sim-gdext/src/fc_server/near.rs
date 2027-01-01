@@ -191,7 +191,7 @@ impl GSSimFcNear {
             let Some(state) = path(&who, &["controller", "state"]) else {
                 continue;
             };
-            let feet = vec3(&state.get("position"));
+            let feet = vec3(&crate::fps_state::get(&state, "position"));
             let eye = crate::fc_tick::who::muzzle(&mut who);
             let aim = crate::fc_tick::who::player_aim(&who);
             let row = victim(id, feet, eye.to_variant(), aim.to_variant());

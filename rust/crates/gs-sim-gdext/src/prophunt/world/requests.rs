@@ -158,7 +158,7 @@ pub(crate) fn hitboxes(player: &mut Obj) {
         let size = d.get("size").to::<Vector3>();
         let view = obj(player, "controller")
             .and_then(|c| obj(&c, "state"))
-            .map_or(0., |s| num(&s, "yaw"));
+            .map_or(0., |s| crate::fps_state::value::<f64>(&s, "yaw"));
         let hooks = DISGUISE.own(&d);
         let middle = if hooks & 16 != 0 {
             d.call("middle_height", &[]).to::<f64>() as f32
@@ -251,7 +251,7 @@ fn room(game: &mut Obj, player: &mut Obj, d: &Obj) -> bool {
     } else {
         Vector2::new(0.35, 1.8)
     };
-    let at = state.get("position").to::<Vector3>();
+    let at = crate::fps_state::get(&state, "position").to::<Vector3>();
     let mask = ["world", "prop"].into_iter().fold(0u32, |mask, name| {
         mask | physics
             .call("layer_mask", vslice![StringName::from(name)])
@@ -298,7 +298,7 @@ fn room(game: &mut Obj, player: &mut Obj, d: &Obj) -> bool {
             if space.intersect_ray(&ray).is_empty() {
                 continue;
             }
-            player.call("place_at", vslice![spot, num(&state, "yaw")]);
+            player.call("place_at", vslice![spot, crate::fps_state::value::<f64>(&state, "yaw")]);
         }
         return true;
     }

@@ -73,7 +73,7 @@ pub(super) fn walk(client: &mut Obj, camera: &mut Gd<Camera3D>, walker: &Gd<Node
     else {
         return;
     };
-    let yaw = num(&state, "yaw") as f32;
+    let yaw = crate::fps_state::value::<f64>(&state, "yaw") as f32;
     let pitch = num(&state, "pitch") as f32;
     let eyes = walker.get_global_position() + Vector3::UP * 1.62;
     let look = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, yaw, 0.)) * Vector3::FORWARD;

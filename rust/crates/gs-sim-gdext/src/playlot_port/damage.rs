@@ -160,7 +160,7 @@ impl GSSimPlaylotArenaNode {
         if at == Vector3::ZERO
             && let Some(state) = player(&game, &to).and_then(|player| state_of(&player))
         {
-            at = vector(&state, "position") + Vector3::UP * 1.5;
+            at = crate::fps_state::value::<Vector3>(&state, "position") + Vector3::UP * 1.5;
         }
         super::harm::confirm_hit(
             &game,

@@ -38,7 +38,6 @@ names!(Keys {
     controller,
     state,
     motor,
-    yaw,
     pitch,
     eye_transform,
 });
@@ -127,7 +126,7 @@ fn eyes(controller: &Obj, k: &Keys) -> Transform3D {
         && let Some(motor) = held::<Object>(controller, &k.motor)
         && let Some(at) = crate::script_answers::eye(&motor, &state)
     {
-        let yaw = read::<f64>(&state, &k.yaw).to_radians() as f32;
+        let yaw = crate::fps_state::read::<f64>(&state, "yaw").to_radians() as f32;
         let pitch = read::<f64>(&state, &k.pitch).to_radians() as f32;
         let basis = Basis::from_axis_angle(Vector3::UP, yaw)
             * Basis::from_axis_angle(Vector3::RIGHT, pitch);

@@ -579,7 +579,7 @@ pub(crate) fn rescue(game: &mut Obj, player: &mut Obj) -> bool {
     fit(player);
     let yaw = obj(&buddy, "controller")
         .and_then(|c| obj(&c, "state"))
-        .map_or(0., |s| num(&s, "yaw"));
+        .map_or(0., |s| crate::fps_state::value::<f64>(&s, "yaw"));
     super::volume_contacts::warp_player(player, feet(&buddy) + Vector3::new(0.5, 0.2, 0.5), yaw);
     #[cfg(feature = "weapon")]
     super::loot::equipment::equip(game, player, false);

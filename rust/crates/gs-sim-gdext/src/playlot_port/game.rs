@@ -325,7 +325,7 @@ fn noclip(game: &mut Obj, players: &AnyDictionary) {
         crate::movement_modifiers::change(&mut controller, &permit, wanted);
         if !wanted
             && let Some(mut state) = child(&controller, "state")
-            && int(&state, "mode") == 2
+            && crate::fps_state::value::<i64>(&state, "mode") == 2
             && !crate::movement_modifiers::has(&mut controller, &noclip)
         {
             state.set("mode", &1i64.to_variant());
@@ -398,7 +398,7 @@ fn note_all(hits: &mut Obj, live: &Variant, players: &AnyDictionary) {
     }
     for (id, player) in super::rows(players) {
         if let Some(state) = object(&player).and_then(|player| super::state_of(&player)) {
-            hits.call("note_walker", &[id, state.get("velocity")]);
+            hits.call("note_walker", &[id, crate::fps_state::get(&state, "velocity")]);
         }
     }
 }
@@ -473,7 +473,7 @@ fn stock_panes(
             {
                 sweep
                     .bind_mut()
-                    .place_walker(id, super::vector(&state, "position"));
+                    .place_walker(id, crate::fps_state::value::<Vector3>(&state, "position"));
             }
         }
     }
@@ -527,7 +527,7 @@ fn stock_panes(
         {
             sweep
                 .bind_mut()
-                .note_walker(id, super::vector(&state, "velocity"));
+                .note_walker(id, crate::fps_state::value::<Vector3>(&state, "velocity"));
         }
     }
 }

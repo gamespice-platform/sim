@@ -348,7 +348,7 @@ impl GSSimZzAfterMove {
                 &[tick.to_variant(), state.to_variant(), mech_variant.clone()],
             );
         } else if let Some(mech) = self.mechanics.as_mut() {
-            let ground = int(&state, "ground_id");
+            let ground = crate::fps_state::value::<i64>(&state, "ground_id");
             if let Some(at) = columns(&state).filter(|c| c.mode == GROUND && ground != 0) {
                 let from = player
                     .get("position")

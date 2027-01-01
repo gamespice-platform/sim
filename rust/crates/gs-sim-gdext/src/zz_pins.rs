@@ -391,8 +391,8 @@ impl GSSimZzPins {
             else {
                 continue;
             };
-            let fall = read::<Vector3>(&state, "velocity").y;
-            let velocity = pull(&hold, npc, read(&state, "position"), fall, now);
+            let fall = crate::fps_state::value::<Vector3>(&state, "velocity").y;
+            let velocity = pull(&hold, npc, crate::fps_state::value(&state, "position"), fall, now);
             state.set("velocity", &velocity.to_variant());
         }
     }
@@ -428,7 +428,7 @@ impl GSSimZzPins {
             let Some(state) = object(player.get("controller")).and_then(|c| motor_state(&c)) else {
                 continue;
             };
-            sit(&hold.kind, &npc, read(&state, "position"));
+            sit(&hold.kind, &npc, crate::fps_state::value(&state, "position"));
 
             let meta = meta(&npc);
             let rate = if hold.kind == "eat" {

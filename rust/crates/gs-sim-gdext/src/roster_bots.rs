@@ -690,7 +690,7 @@ impl GSSimRosterBots {
         {
             // The respawn turned the body to the spawn's view; the brain's aim was for the old place. Commanding that aim
             // would snap the view the whole gap in one tick, so the tick holds the view the spawn gave.
-            intent.set(&k.yaw, &state.get(&k.yaw));
+            intent.set(&k.yaw, &crate::fps_state::get(&state, "yaw"));
             intent.set(&k.pitch, &state.get(&k.pitch));
         }
         let pilot = if world.home {

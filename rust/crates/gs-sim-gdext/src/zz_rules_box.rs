@@ -929,7 +929,7 @@ impl GSSimZzBoxRules {
             let landed = airtime > off_ground
                 && obj(&player, "controller")
                     .and_then(|c| obj(&c, "state"))
-                    .is_some_and(|s| int(&s.get("mode")) != air);
+                    .is_some_and(|s| int(&crate::fps_state::get(&s, "mode")) != air);
             let last = at(&data, "last").try_to::<Vector3>().unwrap_or_default();
             if feet.distance_squared_to(last) as f64 >= fire_gap * fire_gap {
                 handler.call(

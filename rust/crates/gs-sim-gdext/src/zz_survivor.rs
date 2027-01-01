@@ -61,11 +61,11 @@ pub fn memory(player: &Gd<Object>, memories: &AnyDictionary) -> Option<VarDictio
 /// A survivor's feet and eyes (`ZzPlayer.feet`, `ZzPlayer.eye_position`).
 pub fn stand(player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
     let state = motor_state(&object(player.get("controller"))?)?;
-    let feet: Vector3 = read(&state, "position");
+    let feet: Vector3 = crate::fps_state::value(&state, "position");
     let up = if read::<i64>(player, "life") == DOWN {
         EYE_DOWN
     } else {
-        let crouch: f64 = read(&state, "crouch_fraction");
+        let crouch: f64 = crate::fps_state::value(&state, "crouch_fraction");
         (EYE_UP + (EYE_CROUCHED - EYE_UP) * crouch) as f32
     };
     Some((feet, feet + Vector3::new(0.0, up, 0.0)))
@@ -84,7 +84,7 @@ pub fn feet(player: &Gd<Object>) -> Vector3 {
     let state = object(player.get("controller")).and_then(|c| motor_state(&c));
     state.map_or_else(
         || read(player, "global_position"),
-        |state| read(&state, "position"),
+        |state| crate::fps_state::value(&state, "position"),
     )
 }
 

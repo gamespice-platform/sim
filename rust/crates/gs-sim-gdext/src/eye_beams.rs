@@ -18,8 +18,6 @@ names!(Keys {
     motor,
     tunables,
     state,
-    position,
-    crouch_fraction,
     stand_height,
     crouch_height,
     radius,
@@ -47,7 +45,7 @@ impl GSSimEyeBeams {
             Some(view) => view.get_global_position(),
             None => {
                 let state = self.state(player)?;
-                read::<Vector3>(&state, &k.position) + Vector3::new(0.0, eye_height, 0.0)
+                crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, eye_height, 0.0)
             }
         };
         let command = held::<Object>(player, &k.command)?;
@@ -69,10 +67,10 @@ impl GSSimEyeBeams {
         let tunables = held::<Object>(&motor, &k.tunables)?;
         let of = |name| read::<f64>(&tunables, name);
         let stand = of(&k.stand_height);
-        let crouch = read::<f64>(&state, &k.crouch_fraction).clamp(0.0, 1.0);
+        let crouch = crate::fps_state::read::<f64>(&state, "crouch_fraction").clamp(0.0, 1.0);
         let height = stand + (of(&k.crouch_height) - stand) * crouch;
         let up = (height - of(&k.radius) * 0.5) as f32;
-        let origin = read::<Vector3>(&state, &k.position) + Vector3::new(0.0, up, 0.0);
+        let origin = crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, up, 0.0);
         Some((origin, aim(player)?))
     }
 }

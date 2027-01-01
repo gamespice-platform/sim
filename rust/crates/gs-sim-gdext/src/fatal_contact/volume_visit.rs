@@ -36,9 +36,7 @@ names!(Keys {
     mechanics,
     simulate,
     update,
-    mode,
     mode_id,
-    position,
     volume_pre,
     send,
     mechanics_skips,
@@ -134,7 +132,7 @@ fn volumes(k: &Keys, p: &Obj, start: Vector3, delta: f64) -> Option<PackedFloat6
         if filled(&ladder) {
             ladder.call(&k.update, &[motor_v.clone(), state_v.clone()]);
         }
-        if filled(&swim) && state.get(&k.mode) != ladder.get(&k.mode_id) {
+        if filled(&swim) && crate::fps_state::get(&state, "mode") != ladder.get(&k.mode_id) {
             swim.call(&k.update, &[motor_v, state_v]);
         }
     }
@@ -183,7 +181,9 @@ impl GSSimOwnTick {
             } else if moves {
                 out = volumes(k, p, start, delta);
             }
-            let feet: Vector3 = read(&state, &k.position);
+            let feet: Vector3 = crate::fps_state::get(&state, "position")
+                .try_to()
+                .unwrap_or_default();
             if moves {
                 self.turn.placed(p, &map, feet);
             }

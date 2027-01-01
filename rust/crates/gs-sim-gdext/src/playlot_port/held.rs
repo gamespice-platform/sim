@@ -74,7 +74,7 @@ impl GSSimPlaylotHeld {
                 let Some(mut state) = state_of(&target.clone().upcast()) else {
                     continue;
                 };
-                let feet = read::<Vector3>(&state, &k.position);
+                let feet = crate::fps_state::read::<Vector3>(&state, "position");
                 let top = super::hands::sight_line(&target.clone().upcast())
                     .map_or(Vector3::ZERO, |(eye, _)| eye);
                 let centre = feet + (top - feet) * 0.5;

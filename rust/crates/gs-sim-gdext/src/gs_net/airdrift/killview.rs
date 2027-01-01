@@ -39,7 +39,7 @@ fn eyes(host: &Obj) -> VarArray {
         let Some(state) = obj(&controller, "state") else {
             continue;
         };
-        let yaw = num(&state, "yaw") as f32 * PI / 180.;
+        let yaw = crate::fps_state::value::<f64>(&state, "yaw") as f32 * PI / 180.;
         let pitch = num(&state, "pitch") as f32 * PI / 180.;
         let basis = Basis::from_euler(
             godot::builtin::EulerOrder::YXZ,

@@ -67,7 +67,7 @@ impl Legs {
         let health: Obj = field(bot, &k.health)?;
         let alive = state.is_some() && field::<bool>(&health, &k.alive)?;
         let at: Vector3 = match &state {
-            Some(s) => field(s, &k.position)?,
+            Some(s) => crate::fps_state::field(s, "position")?,
             None => INF,
         };
         if mind.get(&k.ride).is_nil() {
@@ -91,7 +91,7 @@ impl Legs {
         let mut ride: Obj = field(mind, &k.ride)?;
         if let Some(s) = &state
             && ride.has_meta(&k.recording)
-            && field::<i64>(s, &k.mode)? != GROUND
+            && crate::fps_state::field::<i64>(s, "mode")? != GROUND
             && self.off_islands(surf, at)
         {
             surf_turns::take_over(surf, &mut ride);

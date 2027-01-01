@@ -569,7 +569,7 @@ pub(crate) fn pose(host: &Obj, key: &GString) -> Transform3D {
     }
     let angles = Vector3::new(
         num(&state, "pitch").to_radians() as f32,
-        num(&state, "yaw").to_radians() as f32,
+        crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32,
         0.,
     );
     Transform3D::new(

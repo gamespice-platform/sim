@@ -36,7 +36,7 @@ pub struct GSSimZzMotorTurns {
 
 fn feet(player: &Gd<Object>) -> Option<Vec3> {
     let state = motor_state(&object(player.get("controller"))?)?;
-    let at: Vector3 = read(&state, "position");
+    let at: Vector3 = crate::fps_state::value(&state, "position");
     Some(Vec3::new(at.x, at.y, at.z))
 }
 
@@ -69,19 +69,19 @@ fn is_still(player: &Gd<Object>) -> bool {
     read::<i64>(&command, "buttons") == 0
         && read::<Vector2>(&command, "move") == Vector2::ZERO
         && read::<i64>(&state, "previous_buttons") == 0
-        && read::<f64>(&command, "yaw") == read::<f64>(&state, "yaw")
+        && read::<f64>(&command, "yaw") == crate::fps_state::value::<f64>(&state, "yaw")
         && read::<f64>(&command, "pitch") == read::<f64>(&state, "pitch")
         && is_resting(&controller, &state)
 }
 
 fn is_resting(controller: &Gd<Object>, state: &Gd<Object>) -> bool {
-    read::<i64>(state, "mode") == GROUND
-        && read::<Vector3>(state, "velocity") == Vector3::ZERO
+    crate::fps_state::value::<i64>(state, "mode") == GROUND
+        && crate::fps_state::value::<Vector3>(state, "velocity") == Vector3::ZERO
         && read::<Vector3>(controller, "_external_velocity") == Vector3::ZERO
-        && read::<f64>(state, "crouch_fraction") == 0.0
+        && crate::fps_state::value::<f64>(state, "crouch_fraction") == 0.0
         && !read::<bool>(state, "sprinting")
         && read::<f64>(state, "stamina") >= 1.0
-        && read::<f64>(state, "slide_time") < 0.0
+        && crate::fps_state::value::<f64>(state, "slide_time") < 0.0
         && COOLDOWNS.iter().all(|left| read::<f64>(state, left) <= 0.0)
         && state
             .get("modifiers")

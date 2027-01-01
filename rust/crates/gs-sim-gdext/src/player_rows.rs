@@ -20,12 +20,7 @@ names!(Keys {
     riding,
     watching,
     caught,
-    position,
-    velocity,
-    mode,
-    crouch_fraction,
     pitch,
-    yaw,
     radius,
     stand_height,
     crouch_height,
@@ -88,23 +83,23 @@ impl GSSimPlayerRows {
             let Some(state) = held::<Object>(&controller, &k.state) else {
                 continue;
             };
-            let at = read::<Vector3>(&state, &k.position);
+            let at = crate::fps_state::read::<Vector3>(&state, "position");
             let (radius, height) =
                 held::<Object>(&controller, &k.tunables).map_or((RADIUS, HEIGHT), |tunables| {
                     let stand = read::<f64>(&tunables, &k.stand_height);
                     let low = read::<f64>(&tunables, &k.crouch_height);
                     let crouch = if ducks {
-                        read::<f64>(&state, &k.crouch_fraction)
+                        crate::fps_state::read::<f64>(&state, "crouch_fraction")
                     } else {
                         0.0
                     };
                     (read(&tunables, &k.radius), stand + (low - stand) * crouch)
                 });
             feet.push(at);
-            velocities.push(read::<Vector3>(&state, &k.velocity));
+            velocities.push(crate::fps_state::read::<Vector3>(&state, "velocity"));
             radii.push(radius);
             heights.push(self.asked(&who, own, &k.hull_height).unwrap_or(height));
-            if read::<i64>(&state, &k.mode) == ground {
+            if crate::fps_state::read::<i64>(&state, "mode") == ground {
                 standing.push(at);
             }
         }
@@ -198,13 +193,13 @@ impl GSSimPlayerRows {
                 return VarArray::new();
             };
             let own = self.own(&player, &stock);
-            let at = read::<Vector3>(&state, &k.position);
-            let crouch = read::<f64>(&state, &k.crouch_fraction);
+            let at = crate::fps_state::read::<Vector3>(&state, "position");
+            let crouch = crate::fps_state::read::<f64>(&state, "crouch_fraction");
             feet.push(at);
             eyes.push(self.eyes(&player, own, at, crouch));
-            looks.push(read::<f64>(&state, &k.yaw));
+            looks.push(crate::fps_state::read::<f64>(&state, "yaw"));
             looks.push(read::<f64>(&state, &k.pitch));
-            velocities.push(read::<Vector3>(&state, &k.velocity));
+            velocities.push(crate::fps_state::read::<Vector3>(&state, "velocity"));
             crouches.push(crouch);
             let is = |on: bool, bit: i32| if on { bit } else { 0 };
             flags.push(
@@ -253,11 +248,11 @@ impl GSSimPlayerRows {
                 continue;
             };
             let own = self.own(&who, &stock);
-            let at = read::<Vector3>(&state, &k.position);
+            let at = crate::fps_state::read::<Vector3>(&state, "position");
             feet.push(at);
-            eyes.push(self.eyes(&who, own, at, read(&state, &k.crouch_fraction)));
+            eyes.push(self.eyes(&who, own, at, crate::fps_state::read(&state, "crouch_fraction")));
             aims.push(self.asked(&who, own, &k.aim_direction).unwrap_or_else(|| {
-                aim(read::<f64>(&state, &k.pitch), read::<f64>(&state, &k.yaw))
+                aim(read::<f64>(&state, &k.pitch), crate::fps_state::read::<f64>(&state, "yaw"))
             }));
         }
 
@@ -276,8 +271,8 @@ impl GSSimPlayerRows {
                 continue;
             }
             slots.push(slot as i32);
-            at.push(read::<Vector3>(&state, &k.position));
-            low.push(u8::from(read::<f64>(&state, &k.crouch_fraction) > 0.5));
+            at.push(crate::fps_state::read::<Vector3>(&state, "position"));
+            low.push(u8::from(crate::fps_state::read::<f64>(&state, "crouch_fraction") > 0.5));
         }
         varray![&feet, &eyes, &aims, &slots, &at, &low]
     }

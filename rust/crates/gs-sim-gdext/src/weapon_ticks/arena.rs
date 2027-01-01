@@ -164,7 +164,7 @@ fn aim(player: &mut Obj, state: &Obj, stock: &Stock) -> Vector3 {
     }
     let angles = Vector3::new(
         num(state, "pitch").to_radians() as f32,
-        num(state, "yaw").to_radians() as f32,
+        crate::fps_state::value::<f64>(state, "yaw").to_radians() as f32,
         0.,
     );
     -Basis::from_euler(EulerOrder::YXZ, angles).col_c()

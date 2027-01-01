@@ -186,7 +186,7 @@ fn clear_gap(game: &mut Obj, map: &Obj, id: &GString, gap: Aabb) {
         if let Some(to) = exit(game, map, gap, at) {
             let yaw = obj(&player, "controller")
                 .and_then(|controller| obj(&controller, "state"))
-                .map_or(0., |s| num(&s, "yaw"));
+                .map_or(0., |s| crate::fps_state::value::<f64>(&s, "yaw"));
             #[cfg(feature = "volumes")]
             crate::zz::volume_contacts::warp_player(&mut player, to, yaw);
             #[cfg(not(feature = "volumes"))]

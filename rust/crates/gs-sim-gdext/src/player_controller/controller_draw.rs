@@ -117,11 +117,11 @@ impl GSSimFpsDraw {
             let position = place(
                 &at,
                 read(&controller, &k.back),
-                read(&previous, &k.position),
-                read(&state, &k.position),
+                crate::fps_state::read(&previous, "position"),
+                crate::fps_state::read(&state, "position"),
             );
-            let from: f64 = read(&previous, &k.crouch_fraction);
-            let to: f64 = read(&state, &k.crouch_fraction);
+            let from: f64 = crate::fps_state::read(&previous, "crouch_fraction");
+            let to: f64 = crate::fps_state::read(&state, "crouch_fraction");
             write(&mut out, &k.position, position);
             write(&mut out, &k.crouch_fraction, from + (to - from) * at.alpha);
             Some(out)
@@ -136,7 +136,7 @@ impl GSSimFpsDraw {
             let Some(state) = held::<Object>(&controller, &k.state) else {
                 return Vector3::ZERO;
             };
-            let now: Vector3 = read(&state, &k.position);
+            let now: Vector3 = crate::fps_state::read(&state, "position");
             let Some(at) = self.at(&controller, alpha, k) else {
                 return now;
             };
@@ -146,7 +146,7 @@ impl GSSimFpsDraw {
             place(
                 &at,
                 read(&controller, &k.back),
-                read(&previous, &k.position),
+                crate::fps_state::read(&previous, "position"),
                 now,
             )
         })

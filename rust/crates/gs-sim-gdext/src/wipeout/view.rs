@@ -116,7 +116,7 @@ impl GSSimWipeoutView {
         let Some(state) = field::<Obj>(&controller, &self.n.state) else {
             return PackedFloat64Array::new();
         };
-        let yaw: f64 = field(&state, &self.n.yaw).unwrap_or(0.0);
+        let yaw: f64 = crate::fps_state::field(&state, "yaw").unwrap_or(0.0);
         let pitch: f64 = field(&state, &self.n.pitch).unwrap_or(0.0);
         rig.set_rotation(Vector3::new(
             (pitch.to_radians() + f64::from(punch.x).to_radians()) as f32,
@@ -130,10 +130,10 @@ impl GSSimWipeoutView {
         {
             rig.set_global_position(at + Vector3::new(0.0, height as f32, 0.0));
         }
-        let velocity: Vector3 = field(&state, &self.n.velocity).unwrap_or(Vector3::ZERO);
+        let velocity: Vector3 = crate::fps_state::field(&state, "velocity").unwrap_or(Vector3::ZERO);
         let speed = Vector2::new(velocity.x, velocity.z).length();
-        let mode: i64 = field(&state, &self.n.mode).unwrap_or(0);
-        let crouch: f64 = field(&state, &self.n.crouch_fraction).unwrap_or(0.0);
+        let mode: i64 = crate::fps_state::field(&state, "mode").unwrap_or(0);
+        let crouch: f64 = crate::fps_state::field(&state, "crouch_fraction").unwrap_or(0.0);
         PackedFloat64Array::from([
             yaw,
             pitch,

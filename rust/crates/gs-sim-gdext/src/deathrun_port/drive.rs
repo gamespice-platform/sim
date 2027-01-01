@@ -632,7 +632,7 @@ impl GSSimDeathrunDrive {
     fn standing(&self, player: &Obj) -> Option<Press> {
         let state = self.k.state(player)?;
         Some(Press {
-            yaw: field(&state, &self.x.yaw)?,
+            yaw: crate::fps_state::field(&state, "yaw")?,
             pitch: field(&state, &self.x.pitch)?,
             forward: 0.0,
             side: 0.0,

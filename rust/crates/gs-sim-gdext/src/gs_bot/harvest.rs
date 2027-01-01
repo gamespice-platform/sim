@@ -381,7 +381,7 @@ pub(crate) fn pilot_command(pilot: &Obj, state: &Obj) -> Option<Obj> {
 fn command_stock(pilot: &Obj, state: &Obj) -> Option<Obj> {
     let sim = obj(pilot, "sim")?;
     let reference = num(pilot, "reference_yaw");
-    let heading = heading_of(state.get("velocity").try_to().ok()?, reference);
+    let heading = heading_of(crate::fps_state::get(state, "velocity").try_to().ok()?, reference);
     let action = surf_hooks::action(pilot.clone(), state.to_variant()) as usize;
     let (angle, jump) = ACTIONS.get(action).copied().unwrap_or(ACTIONS[0]);
     let stick = angle.map_or(Vector2::ZERO, |a| {

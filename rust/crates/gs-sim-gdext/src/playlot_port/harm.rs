@@ -8,7 +8,7 @@ use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 
 use super::game::GSSimPlaylotGame;
-use super::{child, flag, number, object, rows, state_of, vector};
+use super::{child, flag, number, object, rows, state_of};
 #[cfg(all(feature = "senses", feature = "npc_ai_think"))]
 use crate::stock::Stock;
 
@@ -307,7 +307,7 @@ fn clear_of_players(game: &Obj, at: Vector3, id: &StringName) -> Vector3 {
         .into_iter()
         .filter(|(other, _)| *other != me)
         .filter_map(|(_, player)| state_of(&object(&player)?))
-        .map(|state| vector(&state, "position"))
+        .map(|state| crate::fps_state::value::<Vector3>(&state, "position"))
         .collect();
     for ring in 0..=SPAWN_RINGS {
         let steps = if ring == 0 { 1 } else { 8 };

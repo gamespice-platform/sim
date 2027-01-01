@@ -504,7 +504,7 @@ fn living(player: &Obj, k: &Keys) -> bool {
 fn feet(player: &Obj, k: &Keys) -> Option<Vector3> {
     let controller = held::<Object>(player, &k.controller)?;
     let state = held::<Object>(&controller, &k.state)?;
-    Some(read(&state, &k.position))
+    Some(crate::fps_state::read(&state, "position"))
 }
 
 /// Script's `normalized`: zero stays zero.

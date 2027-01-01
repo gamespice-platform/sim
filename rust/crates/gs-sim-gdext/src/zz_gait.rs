@@ -81,7 +81,7 @@ impl GSSimZzGait {
                     speed: speed(&state),
                     sliding: is_sliding(&state),
                     sprinting: read(&state, "sprinting"),
-                    grounded: read::<i64>(&state, "mode") == GROUND,
+                    grounded: crate::fps_state::value::<i64>(&state, "mode") == GROUND,
                     cooling: read::<f64>(&state, "slide_cooldown_left") > 0.0,
                 },
                 read(&tunables, "slide_min_speed"),

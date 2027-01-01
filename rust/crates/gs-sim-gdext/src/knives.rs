@@ -281,7 +281,7 @@ impl<'a> Pass<'a> {
     fn feet(&self, player: &Obj) -> Option<Vec3> {
         let controller: Obj = field(player, &self.k.controller)?;
         let state: Obj = field(&controller, &self.k.state)?;
-        field(&state, &self.k.position).map(v)
+        crate::fps_state::field(&state, "position").map(v)
     }
 
     /// The hand of knife [param knife]'s thrower, while they live and could take it back.

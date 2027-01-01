@@ -38,7 +38,7 @@ names!(Keys {
     _tick, _protect_anchor, _note_protected_action, _post_outcome, _debug_fire, shot_debug,
     config, spawn_protection_break, spawn_protection_move_feet, spawn_protection_bubble, horde, projectiles,
     health, invulnerable, invulnerable_until_tick, last_damage_tick, protected_view, invulnerable_view, global_position,
-    controller, state, velocity, position, mode, crouch_fraction, slide_time, wall_run_time, sprinting,
+    controller, state, position, sprinting,
     weapons, arsenal, tick_rate, _command, _posture_tick, _cool_now, _post_moved, tick_idle_row,
     _applied_row, _applied_at, _out, buttons, motion = "move", shots, spawns, run_rows, append_array, erase, set,
 });
@@ -513,7 +513,7 @@ fn state(player: &Obj, k: &Keys) -> Option<Obj> {
 fn input_row(player: &Obj, batch: Option<Obj>, row: i64, k: &Keys) -> [f64; ROW] {
     let mut at = [0.0; ROW];
     if let Some(state) = state(player, k) {
-        at[3] = read(&state, &k.crouch_fraction);
+        at[3] = crate::fps_state::read(&state, "crouch_fraction");
         at[6] = f64::from(read::<bool>(&state, &k.sprinting));
         let batch = batch.filter(|b| {
             row >= 0
@@ -535,12 +535,12 @@ fn input_row(player: &Obj, batch: Option<Obj>, row: i64, k: &Keys) -> [f64; ROW]
                 at[to] = value;
             }
         } else {
-            let v = read::<Vector3>(&state, &k.velocity);
+            let v = crate::fps_state::read::<Vector3>(&state, "velocity");
             at[0] = f64::from(v.x);
             at[1] = f64::from(v.z);
-            at[2] = read::<i64>(&state, &k.mode) as f64;
-            at[4] = read(&state, &k.slide_time);
-            at[5] = read(&state, &k.wall_run_time);
+            at[2] = crate::fps_state::read::<i64>(&state, "mode") as f64;
+            at[4] = crate::fps_state::read(&state, "slide_time");
+            at[5] = crate::fps_state::read(&state, "wall_run_time");
         }
     }
     at[7] = read::<i64>(player, &k._posture_tick) as f64;

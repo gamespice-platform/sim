@@ -439,5 +439,5 @@ fn object(value: &Variant) -> Option<Gd<Object>> {
 fn position_of(player: &Variant) -> Option<Vector3> {
     let controller = object(&object(player)?.get("controller"))?;
     let state = object(&controller.get("state"))?;
-    state.get("position").try_to::<Vector3>().ok()
+    crate::fps_state::get(&state, "position").try_to::<Vector3>().ok()
 }

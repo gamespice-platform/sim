@@ -222,7 +222,7 @@ fn alone(k: &Keys, client: Gd<Object>, delta: f64) {
         && let Some(mut gun) = held::<Object>(&player, &k.phys_gun)
         && let Some((from, aim)) = hands::sight_line(&player)
     {
-        let yaw = read::<f64>(&state, &k.yaw).to_radians() as f32;
+        let yaw = crate::fps_state::read::<f64>(&state, "yaw").to_radians() as f32;
         let view = Basis::from_axis_angle(Vector3::UP, yaw);
         hold_one(&mut gun, from, aim, view, delta);
     }
@@ -240,7 +240,7 @@ fn alone(k: &Keys, client: Gd<Object>, delta: f64) {
     };
     let aim = super::client::aim(&client);
     let buttons = read(&client, &k._zee_buttons);
-    let (yaw, pitch) = (state.get(&k.yaw), state.get(&k.pitch));
+    let (yaw, pitch) = (crate::fps_state::get(&state, "yaw"), state.get(&k.pitch));
     let Some(command) = hands::gun_command(&rig, buttons, &yaw, &pitch, aim) else {
         return;
     };

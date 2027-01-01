@@ -268,7 +268,7 @@ fn camera(host: &mut Obj) {
     };
     rig.set_rotation(Vector3::new(
         num(&state, "pitch").to_radians() as f32,
-        num(&state, "yaw").to_radians() as f32,
+        crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32,
         0.,
     ));
     let height = if flag(host, "third_person") {

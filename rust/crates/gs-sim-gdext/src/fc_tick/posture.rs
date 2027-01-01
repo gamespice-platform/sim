@@ -10,11 +10,6 @@ use crate::names::{held, names, read, write};
 names!(Names {
     controller,
     state,
-    velocity,
-    mode,
-    crouch_fraction,
-    slide_time,
-    wall_run_time,
     sprinting,
     health,
     last_damage_tick,
@@ -51,16 +46,16 @@ pub(crate) fn row(player: &Gd<Object>) -> Option<([f64; OUT], bool)> {
     NAMES.with(|k| {
         let controller: Gd<Object> = held(player, &k.controller)?;
         let state: Gd<Object> = held(&controller, &k.state)?;
-        let velocity: Vector3 = read(&state, &k.velocity);
+        let velocity: Vector3 = crate::fps_state::get(&state, "velocity").try_to().unwrap_or_default();
         let health: Option<Gd<Object>> = held(player, &k.health);
         let arsenal: Option<Gd<Object>> = held(player, &k.arsenal);
         let seen = PostIn {
             vel_x: velocity.x,
             vel_z: velocity.z,
-            mode: read(&state, &k.mode),
-            crouch_fraction: float(&state.get(&k.crouch_fraction)),
-            slide_time: float(&state.get(&k.slide_time)),
-            wall_run_time: float(&state.get(&k.wall_run_time)),
+            mode: crate::fps_state::get(&state, "mode").try_to().unwrap_or_default(),
+            crouch_fraction: float(&crate::fps_state::get(&state, "crouch_fraction")),
+            slide_time: float(&crate::fps_state::get(&state, "slide_time")),
+            wall_run_time: float(&crate::fps_state::get(&state, "wall_run_time")),
             sprinting: read(&state, &k.sprinting),
             tick: read(player, &k._posture_tick),
             last_hurt: health.map_or(-1, |health| read(&health, &k.last_damage_tick)),

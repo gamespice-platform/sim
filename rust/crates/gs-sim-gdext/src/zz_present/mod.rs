@@ -577,12 +577,12 @@ impl GSSimZzPresent {
         };
         put(
             "on_floor",
-            (int(&state, "mode") == self.bound.mode_ground).to_variant(),
+            (crate::fps_state::value::<i64>(&state, "mode") == self.bound.mode_ground).to_variant(),
         );
         put("vertical", f64::from(velocity.y).to_variant());
         put(
             "crouched",
-            (number(&state, "crouch_fraction") > 0.5).to_variant(),
+            (crate::fps_state::value::<f64>(&state, "crouch_fraction") > 0.5).to_variant(),
         );
         put("sliding", sliding.to_variant());
         put("downed", down.to_variant());
@@ -595,7 +595,7 @@ impl GSSimZzPresent {
         put("aim", number(&state, "pitch").to_radians().to_variant());
 
         self.set_motion(&mut figure, &motion);
-        let yaw = number(&state, "yaw").to_radians();
+        let yaw = crate::fps_state::value::<f64>(&state, "yaw").to_radians();
         self.pose(&mut figure, at, yaw, speed, batch, crowd);
 
         let using = name(player, "using");

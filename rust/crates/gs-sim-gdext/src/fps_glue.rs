@@ -118,8 +118,8 @@ fn stock_settle(m: &mut Obj, s: &mut Obj) {
     let Ok(surfaces) = m.get("surfaces").try_to::<Obj>() else {
         return;
     };
-    let name = if s.get("mode").to::<i64>() == GROUND {
-        surface_id(m, s.get("ground_id").to())
+    let name = if crate::fps_state::get(s, "mode").to::<i64>() == GROUND {
+        surface_id(m, crate::fps_state::get(s, "ground_id").to())
     } else {
         StringName::default()
     };
@@ -196,8 +196,8 @@ pub(crate) fn full_settle(m: &mut Obj, s: &Obj, flags: i64) {
         add(m, &k.settled_ground_ticks, 1);
         m.set("_rest_native", &false.to_variant());
         m.set("_rest_in_script", &true.to_variant());
-        let valid =
-            m.get("reuse_settled_ground").booleanize() && s.get("mode").to::<i64>() == GROUND;
+        let valid = m.get("reuse_settled_ground").booleanize()
+            && crate::fps_state::get(s, "mode").to::<i64>() == GROUND;
         m.set("_rest_valid", &valid.to_variant());
         for (target, source) in [
             ("_rest_position", "position"),

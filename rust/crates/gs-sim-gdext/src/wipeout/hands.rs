@@ -205,9 +205,9 @@ impl GSSimWipeoutHands {
     /// Where a player looks from, and which way.
     fn eyes(&self, player: &Obj) -> Option<(Vector3, Vector3)> {
         let state = self.state(player)?;
-        let at: Vector3 = field(&state, &self.n.position)?;
+        let at: Vector3 = crate::fps_state::field(&state, "position")?;
         let pitch = field(&state, &self.n.pitch).unwrap_or(0.0);
-        let yaw = field(&state, &self.n.yaw).unwrap_or(0.0);
+        let yaw = crate::fps_state::field(&state, "yaw").unwrap_or(0.0);
         Some((at + EYE, aim(pitch, yaw)))
     }
 

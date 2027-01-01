@@ -54,7 +54,7 @@ names!(Keys {
     state,
     touch = "_touch",
     vehicles,
-    velocity,
+    
 });
 
 thread_local! {
@@ -125,7 +125,7 @@ fn touch(
         return None;
     }
     let state = held::<Object>(&held::<Object>(player, &k.controller)?, &k.state)?;
-    let own: Vector3 = read(&state, &k.velocity);
+    let own: Vector3 = crate::fps_state::read(&state, "velocity");
     // Along the offset, which runs from the bus to the player: a bus coming at them closes at a positive speed.
     let closing = f64::from((velocity - own).dot(offset.try_normalized().unwrap_or_default()));
     (closing >= TOUCH_SPEED).then_some((closing, offset))

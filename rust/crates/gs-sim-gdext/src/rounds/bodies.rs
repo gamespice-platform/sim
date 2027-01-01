@@ -140,10 +140,10 @@ impl GSSimRoundFrame {
             self.arm(body, &mut figure);
         }
         if let Some(state) = self.state_of(body) {
-            let velocity: Vector3 = field(&state, &self.n.velocity).unwrap_or(Vector3::ZERO);
+            let velocity: Vector3 = crate::fps_state::field(&state, "velocity").unwrap_or(Vector3::ZERO);
             let pitch: f64 = field(&state, &self.n.pitch).unwrap_or(0.0);
-            let mode: i64 = field(&state, &self.n.mode).unwrap_or(GROUND);
-            let crouch: f64 = field(&state, &self.n.crouch_fraction).unwrap_or(0.0);
+            let mode: i64 = crate::fps_state::field(&state, "mode").unwrap_or(GROUND);
+            let crouch: f64 = crate::fps_state::field(&state, "crouch_fraction").unwrap_or(0.0);
             let mut motion: VarDictionary = field(body, &self.n._motion).unwrap_or_default();
             motion.set("on_floor", mode == GROUND);
             motion.set("vertical", velocity.y);
@@ -151,7 +151,7 @@ impl GSSimRoundFrame {
             motion.set("aim", pitch.to_radians());
             let stance = Stance {
                 at,
-                yaw: field(&state, &self.n.yaw).unwrap_or(0.0),
+                yaw: crate::fps_state::field(&state, "yaw").unwrap_or(0.0),
                 pitch,
                 speed: f64::from(Vector2::new(velocity.x, velocity.z).length()),
                 motion,
@@ -438,7 +438,7 @@ impl GSSimRoundFrame {
             field(disguise, &self.n.yaw)
         } else {
             self.state_of(body)
-                .and_then(|state| field(&state, &self.n.yaw))
+                .and_then(|state| crate::fps_state::field(&state, "yaw"))
         }
         .unwrap_or(0.0);
         let size: Vector3 = field(disguise, &self.n.size).unwrap_or(Vector3::ZERO);

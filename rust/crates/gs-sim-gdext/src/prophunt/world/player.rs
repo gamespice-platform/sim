@@ -253,7 +253,7 @@ impl GSSimPhPlayer {
             EulerOrder::YXZ,
             Vector3::new(
                 num(&state, "pitch").to_radians() as f32,
-                num(&state, "yaw").to_radians() as f32,
+                crate::fps_state::value::<f64>(&state, "yaw").to_radians() as f32,
                 0.,
             ),
         )

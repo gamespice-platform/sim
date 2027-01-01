@@ -128,7 +128,7 @@ fn place(owner: &mut Obj, player: &mut Obj, at: Vector3) {
     if let Some(mut controller) = obj(player, "controller")
         && let Some(state) = obj(&controller, "state")
     {
-        crate::map_warp::teleport(&mut controller, at, num(&state, "yaw"), 0.);
+        crate::map_warp::teleport(&mut controller, at, crate::fps_state::value::<f64>(&state, "yaw"), 0.);
     }
     player.set("position", &at.to_variant());
 }

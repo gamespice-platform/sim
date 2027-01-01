@@ -105,7 +105,7 @@ pub(crate) fn modify(player: &Obj, id: StringName) {
         state.set("velocity", &Vector3::ZERO.to_variant());
     }
     if impulse != Vector3::ZERO {
-        let velocity = read::<Vector3>(&state, "velocity") + impulse;
+        let velocity = crate::fps_state::value::<Vector3>(&state, "velocity") + impulse;
         state.set("velocity", &velocity.to_variant());
         if impulse.y > 0.0 {
             state.set("mode", &1_i64.to_variant());

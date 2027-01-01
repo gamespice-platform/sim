@@ -16,8 +16,6 @@ names!(Keys {
     horizontal_speed,
     eye_position,
     tunables,
-    position,
-    crouch_fraction,
     stand_height,
     crouch_height,
     radius,
@@ -138,11 +136,11 @@ pub(crate) fn eye(motor: &Obj, state: &Obj) -> Option<Vector3> {
             && stock(&TUNABLES, &tunables)
         {
             let get = |name: &StringName| read::<f64>(&tunables, name);
-            let crouch = read::<f64>(state, &k.crouch_fraction).clamp(0.0, 1.0);
+            let crouch = crate::fps_state::read::<f64>(state, "crouch_fraction").clamp(0.0, 1.0);
             let stand = get(&k.stand_height);
             let height = stand + (get(&k.crouch_height) - stand) * crouch;
             let up = (height - get(&k.radius) * 0.5) as f32;
-            return Some(read::<Vector3>(state, &k.position) + Vector3::UP * up);
+            return Some(crate::fps_state::read::<Vector3>(state, "position") + Vector3::UP * up);
         }
         let mut motor = motor.clone();
         let at = motor.call(&k.eye_position, &[state.to_variant()]);

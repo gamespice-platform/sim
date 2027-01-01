@@ -25,7 +25,7 @@ use crate::bus_roads::{GSSimBusLookout, GSSimBusRoads};
 use crate::names::{held, names, read, write};
 
 names!(Keys {
-    riding, is_bot, player_id, alive, node, chassis, command, controller, state, velocity, health, current_command,
+    riding, is_bot, player_id, alive, node, chassis, command, controller, state, health, current_command,
     yaw, pitch, throttle, steer, brake, handbrake, aim_yaw, aim_pitch, street_route, drive,
     walk = "move",
     is_pressed,
@@ -705,7 +705,7 @@ fn run_of(who: &Gd<Node3D>, k: &Keys) -> Spot {
     held::<Object>(who, &k.controller)
         .and_then(|by| held::<Object>(&by, &k.state))
         .map_or([0.0; 3], |state| {
-            let velocity = read::<Vector3>(&state, &k.velocity);
+            let velocity = crate::fps_state::read::<Vector3>(&state, "velocity");
             [velocity.x, 0.0, velocity.z]
         })
 }

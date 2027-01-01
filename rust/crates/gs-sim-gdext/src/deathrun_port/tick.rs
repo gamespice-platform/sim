@@ -297,7 +297,7 @@ impl GSSimDeathrunTick {
         let mut at = was;
         if let Some(course) = course.filter(|_| stands) {
             let ground = if f[MODE] as i64 == GROUND {
-                read(&state, &k.ground_id)
+                crate::fps_state::read(&state, "ground_id")
             } else {
                 0
             };
@@ -322,7 +322,7 @@ impl GSSimDeathrunTick {
                     } else {
                         self.go_through(&mut player, &mut state, &f, &pad);
                     }
-                    at = read(&state, &k.position);
+                    at = crate::fps_state::read(&state, "position");
                 }
             }
         }

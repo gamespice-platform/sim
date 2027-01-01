@@ -254,7 +254,7 @@ impl GSSimCourseTick {
     /// was: a base velocity is not the player's.
     fn displace(&self, motor: &mut Obj, state: &mut Obj, velocity: Vector3, delta: f64) {
         let k = &self.k;
-        let own: Vector3 = field(state, &k.velocity).unwrap_or_default();
+        let own: Vector3 = crate::fps_state::field(state, "velocity").unwrap_or_default();
         put(state, &k.velocity, velocity);
         motor.call(&k.move_and_slide, &[state.to_variant(), delta.to_variant()]);
         put(state, &k.velocity, own);
@@ -348,7 +348,7 @@ impl GSSimCourseTick {
                 )
             };
             for push in impulses.into_iter().map(gd) {
-                let v: Vector3 = field(state, &k.velocity)?;
+                let v: Vector3 = crate::fps_state::field(state, "velocity")?;
                 put(state, &k.velocity, v + push);
                 self.lift(motor, state, push);
             }
@@ -358,7 +358,7 @@ impl GSSimCourseTick {
             } else if carry != Vector3::ZERO {
                 // Out of it this tick: the base velocity becomes the player's own, which is what makes a booster a
                 // booster rather than a moving walkway.
-                let v: Vector3 = field(state, &k.velocity)?;
+                let v: Vector3 = crate::fps_state::field(state, "velocity")?;
                 put(state, &k.velocity, v + carry);
             }
             let moved = body(state, radius)?;
@@ -369,7 +369,7 @@ impl GSSimCourseTick {
         }
         if did & FALLS != 0 {
             let fall = native.bind().rider.fall;
-            let mut v: Vector3 = field(state, &k.velocity)?;
+            let mut v: Vector3 = crate::fps_state::field(state, "velocity")?;
             v.y = (f64::from(v.y) + fall) as f32;
             put(state, &k.velocity, v);
         }
@@ -496,7 +496,7 @@ impl GSSimCourseTick {
 
     /// Holds a state's horizontal speed to `limit`; none when it is not above 0.
     fn hold(&self, state: &mut Obj, limit: f64) {
-        let Some(v) = field::<Vector3>(state, &self.k.velocity) else {
+        let Some(v) = crate::fps_state::field::<Vector3>(state, "velocity") else {
             return;
         };
         let held = clamp_speed(v, limit);

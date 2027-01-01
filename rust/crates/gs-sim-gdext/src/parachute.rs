@@ -113,7 +113,7 @@ fn under_canopy(k: &Chute, v: &ViewNames, p: &Gd<Object>) -> Option<bool> {
     let worn: Gd<Object> = field(p, &k.chute)?;
     let health: Gd<Object> = field(p, &v.health)?;
     Some(
-        field::<i64>(&state, &k.mode)? == field::<i64>(&worn, &k.mode_id)?
+        crate::fps_state::field::<i64>(&state, "mode")? == field::<i64>(&worn, &k.mode_id)?
             && field::<bool>(&health, &v.alive)?
             && !field::<bool>(p, &v.unsent)?,
     )
@@ -184,7 +184,7 @@ impl GSSimParachute {
     ) -> Option<()> {
         let (k, v) = (&self.k, &self.v);
         let mode_id: i64 = field(worn, &k.mode_id)?;
-        if mode_id < 0 || field::<i64>(state, &k.mode)? != AIR {
+        if mode_id < 0 || crate::fps_state::field::<i64>(state, "mode")? != AIR {
             return None;
         }
         let vy = f64::from(field::<Vector3>(state, &v.velocity)?.y);
@@ -299,7 +299,7 @@ impl GSSimParachute {
                 let controller: Gd<Object> = field(&wearer, &self.v.controller)?;
                 let state: Gd<Object> = field(&controller, &k.state)?;
                 let worn: Gd<Object> = field(&wearer, &k.chute)?;
-                if field::<i64>(&state, &k.mode)? == field::<i64>(&worn, &k.mode_id)?
+                if crate::fps_state::field::<i64>(&state, "mode")? == field::<i64>(&worn, &k.mode_id)?
                     || field::<i64>(&worn, &k.held_before)? != 0
                 {
                     wearer.set("rust_turn", &false.to_variant());

@@ -26,7 +26,7 @@ pub(super) fn eye_height(player: &mut Obj, state: &Obj) -> f64 {
 }
 
 pub(super) fn stock_eye_height(state: &Obj) -> f64 {
-    let crouch = num(state, "crouch_fraction");
+    let crouch = crate::fps_state::value::<f64>(state, "crouch_fraction");
     if crouch > 0.0 {
         EYE + (EYE_CROUCHED - EYE) * crouch
     } else {
@@ -58,7 +58,7 @@ pub(super) fn stock_aim(state: &Obj) -> Vector3 {
         EulerOrder::YXZ,
         Vector3::new(
             num(state, "pitch").to_radians() as f32,
-            num(state, "yaw").to_radians() as f32,
+            crate::fps_state::value::<f64>(state, "yaw").to_radians() as f32,
             0.0,
         ),
     )

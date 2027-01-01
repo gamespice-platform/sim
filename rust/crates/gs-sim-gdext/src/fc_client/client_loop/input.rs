@@ -409,7 +409,7 @@ pub(super) fn ask_prop(client: &mut Script, action: i64) {
     {
         let body = crate::fatal_contact::event_wire::GSSimFcEventWire::write_prop_act(
             action,
-            float(&state.get("yaw")),
+            float(&crate::fps_state::get(&state, "yaw")),
             float(&state.get("pitch")),
         );
         crate::fatal_contact::send::request(&mut bridge, 3, body);

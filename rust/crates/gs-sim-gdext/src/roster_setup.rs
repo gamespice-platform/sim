@@ -359,7 +359,7 @@ impl GSSimRosterSetup {
             .and_then(|s| {
                 Some([
                     1.0,
-                    field::<f64>(&s, &k.yaw)? + f64::from(comp.x),
+                    crate::fps_state::field::<f64>(&s, "yaw")? + f64::from(comp.x),
                     field::<f64>(&s, &k.pitch)? + f64::from(comp.y),
                 ])
             })

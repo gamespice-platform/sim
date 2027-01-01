@@ -629,7 +629,7 @@ pub(crate) fn body_event(game: &mut Obj, told: &[Variant]) {
     };
     let yaw = obj(&player, "controller")
         .and_then(|controller| obj(&controller, "state"))
-        .map_or(0., |state| num(&state, "yaw"));
+        .map_or(0., |state| crate::fps_state::value::<f64>(&state, "yaw"));
     let (at, yaw) = if what != 1
         && let Ok(at) = place.try_to::<Vector3>()
     {

@@ -99,17 +99,20 @@ fn asked(controller: &Obj, key: &StringName, hook: usize, bit: u32) -> Asked {
 
 /// The velocity a toy under the feet throws them at, and which toy.
 fn launch(controller: &Obj, state: &Obj, k: &Keys) -> Option<(Vector3, i64)> {
-    if read::<i64>(state, &k.mode) != GROUND {
+    if crate::fps_state::read::<i64>(state, "mode") != GROUND {
         return None;
     }
     match asked(controller, &k.launcher, 0, LAUNCH) {
         Asked::Nobody => None,
         Asked::Toys(mut toys) => {
-            toys::launch_for(&mut toys, read(state, &k.position), read(state, &k.velocity))
+            toys::launch_for(&mut toys, crate::fps_state::read(state, "position"), crate::fps_state::read(state, "velocity"))
         }
         Asked::Own(ask) => {
             let out = ask
-                .call(&[state.get(&k.position), state.get(&k.velocity)])
+                .call(&[
+                    crate::fps_state::get(state, "position"),
+                    crate::fps_state::get(state, "velocity"),
+                ])
                 .try_to::<AnyDictionary>()
                 .ok()?;
             Some((
@@ -125,7 +128,7 @@ fn stock_thrown(controller: &mut Obj, tick: i64) -> bool {
         let Some(state) = held::<Object>(controller, &k.state) else {
             return false;
         };
-        if read::<i64>(&state, &k.mode) != GROUND {
+        if crate::fps_state::read::<i64>(&state, "mode") != GROUND {
             return false;
         }
         if launch(controller, &state, k).is_some() {
@@ -161,14 +164,14 @@ fn stock_after(controller: &Obj, delta: f64) {
         let Some(mut state) = held::<Object>(controller, &k.state) else {
             return;
         };
-        if read::<i64>(&state, &k.mode) != GROUND {
+        if crate::fps_state::read::<i64>(&state, "mode") != GROUND {
             return;
         }
-        let at: Vector3 = read(&state, &k.position);
+        let at: Vector3 = crate::fps_state::read(&state, "position");
         let carried = match asked(controller, &k.carrier, 1, CARRY) {
             Asked::Nobody => return,
             Asked::Toys(mut toys) => {
-                let ground = read(&state, &k.ground_id);
+                let ground = crate::fps_state::read(&state, "ground_id");
                 toys::carry_for(&mut toys, at, delta, ground).get("offset")
             }
             Asked::Own(ask) => ask

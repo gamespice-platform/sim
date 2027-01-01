@@ -21,7 +21,7 @@ const HURT: i64 = 2;
 names!(Keys {
     _build_zones, _course, _grid_goals, _grid_pits, _line, _line_points, _on_event_asked, _on_events_asked,
     _on_guide_changed, _own_goals, _own_pits, _zones, floor_y, goal_fn, goal_zones, guide, height_weight, make_course,
-    native_asked, pit_zones, position, ride, simulate, velocity,
+    native_asked, pit_zones, ride, simulate, 
 });
 
 thread_local!(static KEYS: Keys = Keys::default());
@@ -61,8 +61,8 @@ pub(crate) fn event(course: &mut Obj, state: &Obj) -> Option<i64> {
             return Some(i64::from(EVENT_NONE));
         };
         let event = zones.bind().event_of(
-            read(state, &k.position),
-            read(state, &k.velocity),
+            crate::fps_state::read(state, "position"),
+            crate::fps_state::read(state, "velocity"),
             read(course, &k.floor_y),
         );
         if !asks_script(k, course) {

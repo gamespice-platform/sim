@@ -59,7 +59,7 @@ static STATE: Stock = Stock::new("gs_fps_state.gd", &["is_grounded"]);
 names!(Keys {
     status, course, pilot, began, max_ticks, stall_ticks, ticks, recorded, decode, steer,
     last = "_last", anchor = "_anchor", anchor_tick = "_anchor_tick",
-    position, velocity, mode, is_grounded,
+    mode, is_grounded,
     event_at, floor_y, goals, pits, goal_fn, pit_fn,
     landing_islands, pit_boxes, nav, poly_index = "_poly_index",
     action, reference_yaw,
@@ -128,7 +128,7 @@ fn stock(k: &Keys, ride: &mut Obj, state: &Obj, intent: &mut Obj, tick: i64) -> 
 
 /// How the ride ends this tick, or `None`; keeps where the bot was last and where it last got away from.
 fn ended(k: &Keys, ride: &mut Obj, state: &Obj, tick: i64) -> Option<i64> {
-    let p: Vector3 = read(state, &k.position);
+    let p: Vector3 = crate::fps_state::read(state, "position");
     let last: Vector3 = read(ride, &k.last);
     if last != INF && p.distance_to(last) > JUMPED {
         return Some(FELL);
@@ -156,7 +156,7 @@ fn ended(k: &Keys, ride: &mut Obj, state: &Obj, tick: i64) -> Option<i64> {
 
 /// `GSBotSurfCourse.event_at`, or the course's own.
 pub(crate) fn event_of(course: &mut Obj, state: &Obj) -> i64 {
-    KEYS.with(|k| event(k, course, state, read(state, &k.position)))
+    KEYS.with(|k| event(k, course, state, crate::fps_state::read(state, "position")))
 }
 
 fn event(k: &Keys, course: &mut Obj, state: &Obj, p: Vector3) -> i64 {
@@ -195,7 +195,7 @@ fn boxes_event(k: &Keys, course: &Obj, state: &Obj, p: Vector3) -> i64 {
             return EVENT_PIT;
         }
         // Standing, or nearly: a landing's edge can be a slope the motor slides on and the mesh walks on.
-        let fall = f64::from(read::<Vector3>(state, &k.velocity).y);
+        let fall = f64::from(crate::fps_state::read::<Vector3>(state, "velocity").y);
         if (fall > -LANDED_FALL || grounded(k, state)) && lands(k, course, &landing, p) {
             return EVENT_GOAL;
         }
@@ -294,7 +294,7 @@ fn replay(k: &Keys, ride: &Obj, state: &Obj, intent: &mut Obj, ticks: i64) -> bo
 /// `action` as keys for the intent's own view, which stays the brain's in the air.
 fn legs(k: &Keys, state: &Obj, intent: &mut Obj, action: usize, reference: f64) {
     let (angle, jump) = ACTIONS.get(action).copied().unwrap_or(ACTIONS[0]);
-    let heading = heading_of(read(state, &k.velocity), reference);
+    let heading = heading_of(crate::fps_state::read(state, "velocity"), reference);
     // Running to the ramp, and jumping, the view goes where the legs go: on the ground a key held backward is slower,
     // and a jump beside a wall pushes off along the view, so either made for a view elsewhere is not the ride planned.
     if jump || grounded(k, state) {
@@ -358,7 +358,7 @@ impl GSSimSurfRide {
             return event;
         }
         KEYS.with(|k| {
-            let at: Vector3 = read(&state, &k.position);
+            let at: Vector3 = crate::fps_state::read(&state, "position");
             boxes_event(k, &course, &state, at)
         })
     }

@@ -139,7 +139,7 @@ impl GSSimRadar {
         let id = field::<i64>(p, &k.player_id)?;
         let state = field::<Gd<Object>>(p, &k.controller)
             .and_then(|c| field::<Gd<Object>>(&c, &k.state))?;
-        let at = field::<Vector3>(&state, &k.position)?;
+        let at = crate::fps_state::field::<Vector3>(&state, "position")?;
         let mirrored = field::<bool>(p, &k.mirrored).unwrap_or(false);
         let fire_count = if mirrored {
             field::<i64>(p, &k.mirror_fire_seq).unwrap_or(0)
@@ -168,7 +168,7 @@ impl GSSimRadar {
             id,
             team: field::<i64>(p, &k.team).unwrap_or(-1),
             pos: [at.x, at.y, at.z],
-            yaw: field::<f64>(&state, &k.yaw).unwrap_or(0.0),
+            yaw: crate::fps_state::field::<f64>(&state, "yaw").unwrap_or(0.0),
             alive: field::<Gd<Object>>(p, &k.health)
                 .and_then(|h| field::<bool>(&h, &k.alive))
                 .unwrap_or(false),

@@ -282,7 +282,7 @@ fn camera(host: &mut Obj, delta: f64) {
         return;
     };
     let mut pitch = num(&state, "pitch");
-    let mut yaw = num(&state, "yaw");
+    let mut yaw = crate::fps_state::value::<f64>(&state, "yaw");
     let mut weapons = obj(host, "weapons");
     if let Some(weapons) = weapons.as_mut() {
         let punch = crate::gs_weapon::aw_view::punch(weapons);
@@ -306,14 +306,14 @@ fn camera(host: &mut Obj, delta: f64) {
     if let Some(mut weapons) = weapons {
         let velocity = state.get("velocity").to::<Vector3>();
         let speed = Vector2::new(velocity.x, velocity.z).length();
-        let angles = Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32);
+        let angles = Vector2::new(crate::fps_state::value::<f64>(&state, "yaw") as f32, num(&state, "pitch") as f32);
         #[cfg(feature = "world_hold")]
         crate::gs_weapon::aw_view::drive_rig(
             weapons,
             angles,
             f64::from(speed),
-            whole(&state, "mode") != 1,
-            num(&state, "crouch_fraction") > 0.5,
+            crate::fps_state::value::<i64>(&state, "mode") != 1,
+            crate::fps_state::value::<f64>(&state, "crouch_fraction") > 0.5,
             f64::NAN,
         );
         #[cfg(not(feature = "world_hold"))]
@@ -322,8 +322,8 @@ fn camera(host: &mut Obj, delta: f64) {
             &[
                 angles.to_variant(),
                 speed.to_variant(),
-                (whole(&state, "mode") != 1).to_variant(),
-                (num(&state, "crouch_fraction") > 0.5).to_variant(),
+                (crate::fps_state::value::<i64>(&state, "mode") != 1).to_variant(),
+                (crate::fps_state::value::<f64>(&state, "crouch_fraction") > 0.5).to_variant(),
             ],
         );
         let show = obj(&player, "health").is_none_or(|health| flag(&health, "alive"))
