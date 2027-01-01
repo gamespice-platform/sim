@@ -497,11 +497,13 @@ fn show_whole(player: &Gd<Object>, k: &Names) {
 impl GSSimFcOwnView {
     #[func]
     fn make_body_motion(player: Gd<Object>) -> Option<Gd<Object>> {
+        let _entered = crate::stock::entered(&player, "_make_body_motion");
         motion(&player, &Names::new())
     }
 
     #[func]
     fn make_probe(player: Gd<Object>, camera: Gd<Camera3D>) -> Option<Gd<Object>> {
+        let _entered = crate::stock::entered(&player, "_make_third_person_probe");
         probe_for(&player, &camera, &Names::new())
     }
 

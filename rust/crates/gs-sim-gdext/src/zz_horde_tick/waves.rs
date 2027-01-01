@@ -221,6 +221,12 @@ impl GSSimZzHordeTick {
     }
     #[func]
     fn pacing(mut horde: Obj, active: bool, waves: bool, survival: bool) {
+        let hook = match (active, waves) {
+            (false, _) => "stop_pacing",
+            (true, true) => "start_waves",
+            (true, false) => "start_pacing",
+        };
+        let _entered = crate::stock::entered(&horde, hook);
         pace(&mut horde, active, waves, survival)
     }
 }

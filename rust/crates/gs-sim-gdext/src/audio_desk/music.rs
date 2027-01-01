@@ -272,6 +272,8 @@ impl GSSimAudioDesk {
     }
     #[func]
     fn duck(mut manager: Obj, holder: StringName, on: bool) {
+        let hook = if on { "duck" } else { "unduck" };
+        let _entered = crate::stock::entered(&manager, hook);
         duck(&mut manager, &holder, on)
     }
     #[func]
@@ -286,6 +288,8 @@ impl GSSimAudioDesk {
     }
     #[func]
     fn fade(mut manager: Obj, handle: i64, seconds: f64, incoming: bool) {
+        let hook = if incoming { "_fade_in" } else { "_fade_out" };
+        let _entered = crate::stock::entered(&manager, hook);
         fade(&mut manager, handle, seconds, incoming)
     }
     #[func]

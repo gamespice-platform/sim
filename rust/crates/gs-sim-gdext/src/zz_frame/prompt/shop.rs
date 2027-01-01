@@ -383,6 +383,12 @@ fn hide(client: &mut Obj) {
 impl GSSimZzFrame {
     #[func]
     fn show_bestiary(mut client: Obj, open: bool) {
+        let hook = if open {
+            "open_bestiary"
+        } else {
+            "close_bestiary"
+        };
+        let _entered = crate::stock::entered(&client, hook);
         bestiary(&mut client, open);
     }
     #[func]

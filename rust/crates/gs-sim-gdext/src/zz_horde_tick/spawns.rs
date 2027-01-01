@@ -444,6 +444,8 @@ impl GSSimZzHordeTick {
     }
     #[func]
     fn specials_alive(mut horde: Obj, boss: bool) -> i64 {
+        let hook = if boss { "_boss_alive" } else { "specials_alive" };
+        let _entered = crate::stock::entered(&horde, hook);
         alive(&mut horde, boss)
     }
     #[func]

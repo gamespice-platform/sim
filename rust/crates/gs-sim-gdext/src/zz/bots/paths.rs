@@ -311,6 +311,8 @@ impl GSSimZzBots {
     }
     #[func]
     fn escape(mut owner: Obj, who: Obj, direction: Vector3, yaw: f64, relocate: bool) -> bool {
+        let hook = if relocate { "_relocate" } else { "_nudge" };
+        let _entered = crate::stock::entered(&owner, hook);
         escape(&mut owner, &who, direction, yaw, relocate)
     }
     #[func]
