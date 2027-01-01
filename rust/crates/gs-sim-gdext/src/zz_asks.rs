@@ -32,6 +32,17 @@ pub(crate) fn dict(of: &Obj, field: &str) -> AnyDictionary {
         .unwrap_or_else(|_| crate::any_dict::no_dict())
 }
 
+/// The constant `name` of `of`'s script or of a script it extends: a script's own map leaves out what it inherits.
+pub(crate) fn constant(of: &Obj, name: &str) -> Option<Variant> {
+    let mut script = of.get_script()?;
+    loop {
+        if let Some(value) = script.get_script_constant_map().get(name) {
+            return Some(value);
+        }
+        script = script.get_base_script()?;
+    }
+}
+
 pub(crate) fn default_class() -> Option<Obj> {
     let engine = godot::classes::Engine::singleton();
     let host = engine

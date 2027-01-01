@@ -117,10 +117,7 @@ pub(crate) fn multiplier(game: &mut Obj, id: &Variant, kind: &Variant) -> f64 {
         game.call("_prop_force", &[]).try_to::<Obj>().ok()
     } else {
         object(game, "prop_force").or_else(|| {
-            let mut script = game
-                .get_script()?
-                .get_script_constant_map()
-                .get("ZzPropForce")?
+            let mut script = crate::zz_asks::constant(game, "ZzPropForce")?
                 .try_to::<Gd<Script>>()
                 .ok()?;
             let force = script.call("load_file", &[]).try_to::<Obj>().ok()?;

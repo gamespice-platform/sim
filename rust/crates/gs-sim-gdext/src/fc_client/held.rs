@@ -243,10 +243,7 @@ impl GSSimFcHeld {
                 || equip_allowed(&player, &k))
         {
             put(&mut player, &k._held_fitted, -1i64);
-            let table = player
-                .get_script()
-                .and_then(|s| s.get_script_constant_map().get("AwWeaponArtTable"))
-                .and_then(|v| v.try_to::<Script>().ok());
+            let table = crate::fc_tick::global("AwWeaponArtTable");
             let art = table.and_then(|mut t| {
                 let rows = t
                     .get("_table")

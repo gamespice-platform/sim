@@ -5,7 +5,7 @@ use crate::gs_player::death;
 use crate::{
     game_frame::{num, obj},
     stock::Stock,
-    zz_asks::{dict, list, now, player, player_for_entity},
+    zz_asks::{constant, dict, list, now, player, player_for_entity},
     zz_tick::{GSSimZzTick, Obj, as_obj, flag, int},
 };
 use godot::prelude::*;
@@ -14,11 +14,7 @@ pub(crate) fn weapon(game: &Obj, id: &Variant) -> Option<Obj> {
     if id.to_string().is_empty() {
         return None;
     }
-    let mut table = game
-        .get_script()?
-        .get_script_constant_map()
-        .get("ZzWeapons")
-        .and_then(|v| as_obj(&v))?;
+    let mut table = as_obj(&constant(game, "ZzWeapons")?)?;
     let mut defs = dict(&table, "_by_id");
     if defs.is_empty() {
         table.call("all_defs", &[]);
