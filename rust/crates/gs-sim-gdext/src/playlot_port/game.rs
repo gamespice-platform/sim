@@ -684,6 +684,7 @@ impl GSSimPlaylotGame {
     }
     #[func(gd_self)]
     fn _simulate_tick(this: Gd<Self>, delta: f64) {
+        let _entered = crate::stock::entered(&this, "_simulate_tick");
         simulate(this.upcast(), delta)
     }
 }
