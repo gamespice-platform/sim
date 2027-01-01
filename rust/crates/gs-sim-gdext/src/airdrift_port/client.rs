@@ -7,6 +7,7 @@ use godot::builtin::AnyDictionary;
 use godot::classes::{Camera3D, Input, InputMap, Node, Node3D, input::MouseMode};
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
+use std::{cell::Cell, rc::Rc};
 type Obj = Gd<Object>;
 
 #[derive(GodotClass)]
@@ -15,6 +16,8 @@ pub struct GSSimAirdriftClientNode {
     base: Base<Node>,
     present: Option<Gd<super::present::GSSimAirdriftPresent>>,
     crew: Option<Gd<super::crew::GSSimAirdriftCrew>>,
+    /// Where the free camera stands. The shake and the rig move the camera itself every frame.
+    roam: Rc<Cell<Transform3D>>,
 }
 
 #[godot_api]
@@ -39,8 +42,9 @@ impl INode for GSSimAirdriftClientNode {
             .crew
             .get_or_insert_with(super::crew::GSSimAirdriftCrew::new_gd)
             .clone();
+        let roam = self.roam.clone();
         let _free = self.base_mut();
-        frame(client, delta, present, crew);
+        frame(client, delta, present, crew, &roam);
     }
 }
 
@@ -334,6 +338,7 @@ fn frame(
     delta: f64,
     present: Gd<super::present::GSSimAirdriftPresent>,
     crew: Gd<super::crew::GSSimAirdriftCrew>,
+    roam: &Cell<Transform3D>,
 ) {
     if !flag(&client, "_offline")
         && let Some(mut net) = obj(&client, "net")
@@ -406,7 +411,7 @@ fn frame(
         );
     }
     if let (Some(game), Some(player), Some(camera)) = (game, player, camera) {
-        spectator(&mut client, &game, &player, camera, delta);
+        spectator(&mut client, &game, &player, camera, roam, delta);
     }
     if let Some(mut killcam) = obj(&client, "killcam") {
         killcam.set(
@@ -567,7 +572,7 @@ fn effects(
             );
         }
         let players = game.get("players").to::<AnyDictionary>().values_array();
-        if p.get("_walkers") != players.to_variant() {
+        if obj(&p, "steps").is_some() && p.get("_walkers") != players.to_variant() {
             p.call("_on_walkers_changed", &[players.to_variant()]);
         }
     }
@@ -578,7 +583,14 @@ fn effects(
     }
 }
 
-fn spectator(client: &mut Obj, game: &Obj, player: &Obj, mut camera: Gd<Camera3D>, delta: f64) {
+fn spectator(
+    client: &mut Obj,
+    game: &Obj,
+    player: &Obj,
+    mut camera: Gd<Camera3D>,
+    roam: &Cell<Transform3D>,
+    delta: f64,
+) {
     let Some(host) = obj(game, "spectate") else {
         return;
     };
@@ -587,9 +599,14 @@ fn spectator(client: &mut Obj, game: &Obj, player: &Obj, mut camera: Gd<Camera3D
         return;
     }
     if mode == 6 {
-        let previous = camera.get_global_transform();
+        let seeded = flag(client, "_roam_seeded");
+        let previous = if seeded {
+            roam.get()
+        } else {
+            camera.get_global_transform()
+        };
         let mut angles = previous.basis.orthonormalized().get_euler();
-        if flag(client, "_roam_seeded") {
+        if seeded {
             let turn = client.get("_roam_look").to::<Vector2>();
             angles.y += turn.x;
             angles.x += turn.y;
@@ -620,7 +637,8 @@ fn spectator(client: &mut Obj, game: &Obj, player: &Obj, mut camera: Gd<Camera3D
             };
             at += wish * (num(&rules, "roam_speed") * scale * delta) as f32;
         }
-        camera.set_global_transform(Transform3D::new(basis, at));
+        roam.set(Transform3D::new(basis, at));
+        camera.set_global_transform(roam.get());
         return;
     }
     client.set("_roam_seeded", &false.to_variant());
