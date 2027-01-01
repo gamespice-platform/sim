@@ -427,9 +427,20 @@ pub(crate) fn line(host: &Obj, key: &GString) -> GString {
             _ => format!("watching {who}   click: next   F5: behind them{roam}"),
         });
     }
-    let touch = DisplayServer::singleton().is_touchscreen_available()
-        || Os::singleton().has_feature("android")
-        || Os::singleton().has_feature("ios");
+    // GSPlatform.touch_override: -1 asks the build, 0 forces no touch, 1 forces touch.
+    let forced = host
+        .get("_platform_class")
+        .try_to::<Obj>()
+        .ok()
+        .and_then(|platform| platform.get("touch_override").try_to::<i64>().ok())
+        .unwrap_or(-1);
+    let touch = if forced >= 0 {
+        forced == 1
+    } else {
+        DisplayServer::singleton().is_touchscreen_available()
+            || Os::singleton().has_feature("android")
+            || Os::singleton().has_feature("ios")
+    };
     let roam_key = host.get("roam_key").stringify();
     let roam = if !touch && may_roam(&manager, key) {
         format!("   {roam_key}: free camera")
