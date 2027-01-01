@@ -31,7 +31,6 @@ names!(Keys {
     owner_sees_head,
     person,
     present,
-    render_state,
     rig,
     spring_length,
     third_person_distance,
@@ -110,12 +109,10 @@ fn node(value: &Variant) -> Option<Gd<Node>> {
 
 /// What this frame draws of `player`: the state between two ticks for the player simulated here, the interpolated one for
 /// everybody else, and the state object it came from.
-fn drawn(k: &Keys, controller: &Gd<Object>, local: bool) -> Option<(Moving, Gd<Object>)> {
+fn drawn(controller: &Gd<Object>, local: bool) -> Option<(Moving, Gd<Object>)> {
     let state = if local {
         // The controller blends the last two ticks; one call a frame, for the one local player.
-        controller
-            .clone()
-            .call(&k.render_state, &[])
+        crate::player_controller::controller_draw::render_state(controller.clone())
             .try_to::<Option<Gd<Object>>>()
             .ok()
             .flatten()?
@@ -136,7 +133,7 @@ fn one(k: &Keys, player: &mut Gd<Node>, delta: f64, posed: &mut Posed) {
     let Some(controller) = present::controller(&as_object) else {
         return;
     };
-    let Some((moving, state)) = drawn(k, &controller, local) else {
+    let Some((moving, state)) = drawn(&controller, local) else {
         return;
     };
     // The view as of this frame's mouse, not as of the last tick.
