@@ -182,11 +182,8 @@ impl GSSimFcKillviewRows {
                     .eye_transform(p.clone(), super::who::eye_height())
             };
             let fov = fov_of(&mut kill_pov, &p);
-            let aux = if kill_pov.get("_tick_read").booleanize() {
-                cached(&mut kill_pov, p, true)
-            } else {
-                aux_of(&mut kill_pov, Some(p))
-            };
+            // Kept for the killcam's body recording, which reads the same tick.
+            let aux = cached(&mut kill_pov, p, true);
             if hooks & 2 == 0
                 && let Some(sample) = &sample
                 && let Ok(held) = ring.clone().try_cast::<RefCounted>()
