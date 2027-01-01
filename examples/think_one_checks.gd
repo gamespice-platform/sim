@@ -1,7 +1,7 @@
 extends RefCounted
 
-## GSSimFcBotTick.think_one hands the game's scripts arrays of the game's own types: Fatal Contact's FcRosterSetup.maker
-## takes Array[FcPlayer] and Array[FcBots.Mind], and an untyped array there stopped every bot think.
+## GSSimFcBotTick.think_one hands the game's scripts values of the game's own types: Fatal Contact's
+## FcBots.make_brain takes an FcPlayer, a Mind and a World, and a wrong type there stops every bot think.
 
 
 class Player extends RefCounted:
@@ -10,7 +10,8 @@ class Player extends RefCounted:
 
 class Mind extends RefCounted:
 	static var takes: int = 0
-	var out: Array = []
+	## Filled as FcBots.Mind's pair is: gs-sim clears it in place.
+	var out: Array = [Walk.new(), Fire.new()]
 	var held: Object = null
 	var held_id: int = -1
 	var last_think_tick: int = -1
@@ -63,30 +64,20 @@ class Game extends RefCounted:
 
 class Bots extends RefCounted:
 	var world := World.new()
+	var asked: Array[String] = []
 
 	func world_for(_game: Game) -> World:
 		return world
 
-	func pair_of(mind: Mind) -> Array:
-		if mind.out.is_empty():
-			mind.out = [Walk.new(), Fire.new()]
-		return mind.out
-
-
-## The roster takes no tick, so the bot stands after the arrays were handed over.
-class Roster extends RefCounted:
-	func begin(_got: PackedFloat64Array, _minds: Array[Mind], _players: Array[Player], _epoch: int, _make: Callable) -> bool:
+	## No brain is made, so the bot stands after the typed values were handed over.
+	func make_brain(_game: Game, player: Player, _mind: Mind, tick: int, _world: World) -> bool:
+		asked.append("%d:%d" % [tick, player.player_id])
 		return false
 
 
 class Setup extends RefCounted:
-	var _native := Roster.new()
+	var _native: RefCounted = ClassDB.instantiate(&"GSSimRosterSetup")
 	var taken: int = 0
-	var asked: Array[String] = []
-
-	func maker(_game: Game, _world: World, players: Array[Player], minds: Array[Mind], tick: int) -> Callable:
-		asked.append("%d:%d:%d:%d" % [tick, players.size(), players[0].player_id, minds.size()])
-		return Callable()
 
 
 ## Every switch read from it is off.
@@ -107,17 +98,18 @@ static func run(check: Callable, done: Array) -> void:
 		minds.append(Mind.new())
 	var setup := Setup.new()
 	var off := Off.new()
+	var bots := Bots.new()
 	var native: RefCounted = ClassDB.instantiate(&"GSSimFcBotTick")
 	native.call(&"setup", {
-		"bots": Bots.new(), "mind": Mind, "state": State, "roster_setup": setup, "world": State, "threads": off,
+		"bots": bots, "mind": Mind, "state": State, "roster_setup": setup, "world": State, "threads": off,
 		"probe": off, "cost": off, "log": off, "stagger_above": 24, "attack": 1,
 	})
 	var made: Array = []
 	for tick: int in [1, 2]:
 		for i in 2:
 			made.append(native.call(&"think_one", game, game._all[i], minds[i], tick, 66.0))
-	check.call(",".join(setup.asked) == "1:1:7:1,1:1:9:1,2:1:7:1,2:1:9:1",
-			"think_one: the typed maker is asked for each bot", str(setup.asked))
+	check.call(",".join(bots.asked) == "1:7,1:9,2:7,2:9",
+			"think_one: a brain is asked for each bot, with typed values", str(bots.asked))
 	var stood := made.all(func(pair: Variant) -> bool:
 		return pair is Array and pair.size() == 2 and pair[0].move == Vector2.ZERO and pair[1].buttons == 0)
 	check.call(stood, "think_one: each bot gets its command pair", str(made))
