@@ -16,10 +16,15 @@ static MODULE: Stock = Stock::new(
 static VOTE: Stock = Stock::new("gs_vote_timed_game.gd", &["advance"]);
 static DELIVERY_VOTE: Stock = Stock::new("dd_vote.gd", &["is_waiting_for_road", "note_road_clear"]);
 
-fn hauling(module: &mut Obj) -> bool {
+/// Whether a person is on a road and not yet delivered: `_anyone_hauling` of a module's own class, else [`hauled`].
+pub(crate) fn hauling(module: &mut Obj) -> bool {
     if MODULE.own(module) & 4 != 0 {
         return module.call("_anyone_hauling", &[]).booleanize();
     }
+    hauled(module)
+}
+
+pub(crate) fn hauled(module: &Obj) -> bool {
     let Some(game) = obj(module, "game") else {
         return false;
     };

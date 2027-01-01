@@ -244,6 +244,16 @@ fn side(host: &Obj, peer: i64) -> i64 {
         .try_to_relaxed()
         .unwrap_or_default()
 }
+/// Murder Mystery's public side: the router only hears who is out of the round, never who the murderer is.
+static MURDER: Stock = Stock::new("mm_services.gd", &["_team_of"]);
+fn murder(callback: &Callable) -> Option<Obj> {
+    if callback.is_custom() || callback.method_name().is_none_or(|name| name != "_team_of") {
+        return None;
+    }
+    callback
+        .object()
+        .filter(|host| MURDER.extends(host) && MURDER.own(host) == 0)
+}
 /// The host behind a `_team_of` callback no script answers.
 fn sided(callback: &Callable) -> Option<Obj> {
     if callback.method_name().is_none_or(|name| name != "_team_of") {
@@ -254,6 +264,9 @@ fn sided(callback: &Callable) -> Option<Obj> {
     })
 }
 pub(super) fn team(callback: &Callable, peer: i64) -> Variant {
+    if let Some(host) = murder(callback) {
+        return i64::from(side(&host, peer) > 0).to_variant();
+    }
     if let Some(host) = sided(callback) {
         return side(&host, peer).to_variant();
     }

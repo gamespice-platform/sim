@@ -20,7 +20,7 @@ static PH: Stock = Stock::new(
         "_wheel_pressed",
     ],
 );
-static HS: Stock = Stock::new("hs_client.gd", &["_key_pressed"]);
+static HS: Stock = Stock::new("hs_client.gd", &["_key_pressed", "is_seeker"]);
 static HS_BASE: Stock = Stock::new(
     "hs_client_build.gd",
     &["_pointer_ours", "_touch_sampler", "is_seeker"],
@@ -143,6 +143,15 @@ fn handled(host: &Obj) {
     }
 }
 
+/// Whether a class of its own answers `is_seeker`: the game's stock client is answered here, from `sides`.
+fn own_seeker(host: &Obj) -> bool {
+    if HS.extends(host) {
+        HS.own(host) & 2 != 0
+    } else {
+        HS_BASE.own(host) & 4 != 0
+    }
+}
+
 pub(crate) fn input(mut host: Obj, event: Event, game: Game) {
     let prop = game == Game::Prop;
     let hide = game == Game::Hide;
@@ -194,7 +203,7 @@ pub(crate) fn input(mut host: Obj, event: Event, game: Game) {
     };
     let hunter = if prop && hooks & 32 != 0 {
         host.call("is_hunter", &[]).booleanize()
-    } else if hide && HS_BASE.own(&host) & 4 != 0 {
+    } else if hide && own_seeker(&host) {
         host.call("is_seeker", &[]).booleanize()
     } else {
         player.as_ref().is_some_and(|p| {
@@ -224,7 +233,7 @@ pub(crate) fn input(mut host: Obj, event: Event, game: Game) {
     {
         let custom = match game {
             Game::Prop => hooks & 4 != 0,
-            Game::Hide => HS.own(&host) != 0,
+            Game::Hide => HS.own(&host) & 1 != 0,
             Game::Murder => MM.own(&host) != 0,
         };
         let taken = if custom {

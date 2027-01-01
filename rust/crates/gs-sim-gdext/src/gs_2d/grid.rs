@@ -9,26 +9,57 @@ use crate::names::{held, names, read};
 use crate::stock::Stock;
 
 static GRID: Stock = Stock::new("gs_2d_grid.gd", &["place", "remove"]);
+/// Hungry's world grid, whose `place` also gives what the bots forage in a worth.
+static HUNGRY: Stock = Stock::new("hungry_grid.gd", &["place", "_worth"]);
+/// `HungryField.PIECE_ID_LIMIT`: below it an id is a player's piece, which has no worth.
+const PIECES: i64 = 1_000_000;
 
 names!(Keys {
     native = "_sim",
     active,
     position,
     radius,
+    foraged = "_native",
 });
 
 thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
+fn stocked(grid: &Gd<Object>) -> bool {
+    HUNGRY.extends(grid) && HUNGRY.own(grid) == 0
+}
+
+/// The worth of an id just placed, once a bot has asked for the grid's foraging state.
+fn weigh(grid: &Gd<Object>, id: i64) {
+    if !stocked(grid) {
+        return;
+    }
+    let Some(mut native) = KEYS.with(|k| held::<GSSimGrid2D>(grid, &k.foraged)) else {
+        return;
+    };
+    let mut worth = 0.0;
+    if id >= PIECES
+        && let Ok(asks) = grid.get("worth_of").try_to::<Callable>()
+        && asks.is_valid()
+    {
+        worth = asks
+            .call(vslice![id])
+            .try_to_relaxed()
+            .unwrap_or_default();
+    }
+    native.bind_mut().set_worth(id, worth);
+}
+
 pub(crate) fn place(grid: &Gd<Object>, id: i64, at: Vector2, radius: f64) {
-    if GRID.own(grid) & 1 != 0 {
+    if GRID.own(grid) & 1 != 0 && !stocked(grid) {
         grid.clone().call(
             "place",
             &[id.to_variant(), at.to_variant(), radius.to_variant()],
         );
     } else if let Some(mut native) = KEYS.with(|k| held::<GSSimGrid2D>(grid, &k.native)) {
         native.bind_mut().place_sized(id, at, radius);
+        weigh(grid, id);
     }
 }
 

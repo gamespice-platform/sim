@@ -8,6 +8,8 @@ use godot::prelude::*;
 use crate::any_dict;
 use crate::stock::Stock;
 
+pub(crate) mod hosts;
+
 type Obj = Gd<Object>;
 
 /// One tick of a ballot's feed: what changed since the last send goes out. A feed of a game's own class is asked in script.
@@ -66,6 +68,9 @@ pub(crate) fn module(module: &Obj, delta: f64) -> bool {
 static ROUND: Stock = Stock::new("gs_vote_round_game.gd", &["_ticked", "_ballot_may_open"]);
 const TICKED: u32 = 1;
 const MAY_OPEN: u32 = 2;
+/// Buses From Hell's vote: the ballot's timer waits for the first round, and its answer is read here.
+static BOWLS: Stock = Stock::new("bfh_vote.gd", &["_ticked", "_ballot_may_open"]);
+static DIRECTOR: Stock = Stock::new("gs_vote_director.gd", &["current_id"]);
 /// Smash Copter's vote, whose layout list is watched: `sv_map_rotation` changes which layouts rotate without telling the
 /// ballot, and a nomination in between would name a stale list.
 static LAYOUTS: Stock = Stock::new("sc_vote.gd", &["_ticked"]);
@@ -136,9 +141,12 @@ fn size(list: &Variant) -> i64 {
 /// callable instead of through the script.
 fn wrapper(director: &Obj, key: &str) -> Option<(Obj, String)> {
     static TIMED: Stock = Stock::new("gs_vote_timed_game.gd", &["_voters", "_player_count"]);
-    static WRAPPED: Stock = Stock::new("gs_vote_round_game.gd", &["_voters"]);
+    static WRAPPED: Stock = Stock::new("gs_vote_round_game.gd", &["_voters", "_round_playing"]);
+    static DELIVERY: Stock = Stock::new("dd_vote.gd", &["_round_playing"]);
+    static ZOMBIES: Stock = Stock::new("zz_vote.gd", &["_round_playing"]);
     let asks = director.get(key).try_to::<Callable>().ok()?;
-    if !asks.is_valid() {
+    // A lambda or a bound callable has no stock method to recognise.
+    if asks.is_custom() || !asks.is_valid() {
         return None;
     }
     let method = asks.method_name()?.to_string();
@@ -146,7 +154,12 @@ fn wrapper(director: &Obj, key: &str) -> Option<(Obj, String)> {
     let stock = match method.as_str() {
         "_voters" => {
             TIMED.extends(&game) && TIMED.own(&game) & 1 == 0
-                || WRAPPED.extends(&game) && WRAPPED.own(&game) == 0
+                || WRAPPED.extends(&game) && WRAPPED.own(&game) & 1 == 0
+        }
+        "_round_playing" => {
+            WRAPPED.extends(&game) && WRAPPED.own(&game) & 2 == 0
+                || DELIVERY.extends(&game) && DELIVERY.own(&game) == 0
+                || ZOMBIES.extends(&game) && ZOMBIES.own(&game) == 0
         }
         "_player_count" => TIMED.extends(&game) && TIMED.own(&game) == 0,
         _ => false,
@@ -159,7 +172,39 @@ fn listed(director: &Obj) -> Option<i64> {
     if let Some((game, _)) = wrapper(director, "voters_fn") {
         return Some(asked(&game, "voters_fn").map_or(0, |list| size(&list)));
     }
+    if let Some(racing) = racing(director, "voters_fn") {
+        return Some(racing);
+    }
     asked(director, "voters_fn").map(|list| size(&list))
+}
+/// How many vote when `key` of `director` is the stock `_voters` of Airdrift's map vote.
+fn racing(director: &Obj, key: &str) -> Option<i64> {
+    let asks = director.get(key).try_to::<Callable>().ok()?;
+    if asks.is_custom() || asks.method_name()?.to_string() != "_voters" {
+        return None;
+    }
+    hosts::racers(&asks.object()?)
+}
+/// What `round_in_progress_fn` answers, or None without one. A game that hands on its host's callable says true
+/// without one.
+fn round_on(director: &Obj) -> Option<bool> {
+    let asks = |of: &Obj| asked(of, "round_in_progress_fn").map(|playing| playing.booleanize());
+    match wrapper(director, "round_in_progress_fn") {
+        Some((game, _)) => Some(asks(&game).unwrap_or(true)),
+        None => asks(director),
+    }
+}
+/// `_ballot_may_open` of a game that overrides it: Buses From Hell's own is answered here, any other class is asked.
+fn may_open(game: &mut Obj) -> bool {
+    if BOWLS.extends(game)
+        && BOWLS.own(game) & MAY_OPEN == 0
+        && let Some(director) = obj(game, "director")
+        && DIRECTOR.extends(&director)
+        && DIRECTOR.own(&director) == 0
+    {
+        return !director.get("_current_id").stringify().is_empty();
+    }
+    game.call("_ballot_may_open", &[]).booleanize()
 }
 /// What `player_count_fn` answers, or None without one.
 fn counted(director: &Obj) -> Option<i64> {
@@ -198,7 +243,7 @@ fn finishing(director: &Obj) -> bool {
         || !flag(director, "round_based")
         || !obj(director, "clock").is_some_and(|clock| flag(&clock, "_expired"))
         || flag(director, "_round_ended_since_expiry")
-        || asked(director, "round_in_progress_fn").is_some_and(|playing| !playing.booleanize())
+        || round_on(director) == Some(false)
     {
         return false;
     }
@@ -768,7 +813,7 @@ impl GSSimVoteTick {
         if own & TICKED != 0 {
             game.call("_ticked", &[delta.to_variant()]);
         }
-        if own & MAY_OPEN != 0 && !game.call("_ballot_may_open", &[]).booleanize() {
+        if own & MAY_OPEN != 0 && !may_open(&mut game) {
             return;
         }
         if obj(&game, "director").is_none_or(|d| flag(&d, "hibernating")) {

@@ -680,6 +680,7 @@ mod snow_live;
 mod stall_watch;
 #[cfg(feature = "present")]
 mod stat_graph;
+mod static_call;
 mod stock;
 #[cfg(feature = "crowd")]
 mod stomp_pairs;

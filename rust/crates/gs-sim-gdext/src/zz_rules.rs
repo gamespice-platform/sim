@@ -5,7 +5,7 @@
 use crate::stock::Stock;
 pub(crate) mod objective;
 mod roster;
-use godot::builtin::{AnyArray, AnyDictionary, VarDictionary};
+use godot::builtin::{AnyArray, VarDictionary};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -447,32 +447,6 @@ impl GSSimZzRules {
     fn voter_count_of(vote: i64) -> i64 {
         crate::calls::hit("GSSimZzRules.voter_count_of");
         by_id(vote).map_or(0, |mut vote| voters(&mut vote).len() as i64)
-    }
-
-    /// `ZzVote.voters_fn` of the ZzGame with this instance id: the session number of everybody who is not a bot.
-    #[func]
-    fn humans_of(world: i64) -> VarArray {
-        crate::calls::hit("GSSimZzRules.humans_of");
-        let mut out = VarArray::new();
-        let Some(players) =
-            by_id(world).and_then(|w| w.get("players").try_to::<AnyDictionary>().ok())
-        else {
-            return out;
-        };
-        for (id, player) in players.iter_shared() {
-            let Ok(Some(player)) = player.try_to::<Option<Obj>>() else {
-                continue;
-            };
-            if flag(&player, "is_bot") {
-                continue;
-            }
-            let id = id.stringify().to_string();
-            let seat = id.strip_prefix('u').unwrap_or(&id).parse::<i64>();
-            if let Some(seat) = seat.ok().filter(|seat| *seat > 0) {
-                out.push(&StringName::from(seat.to_string().as_str()).to_variant());
-            }
-        }
-        out
     }
 }
 
