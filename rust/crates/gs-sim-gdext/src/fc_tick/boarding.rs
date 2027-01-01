@@ -1,7 +1,8 @@
 //! The game owns its seated roster and restores the player's previous protection on exit.
 mod wreck;
+use crate::any_dict::Opt;
 use crate::fc_tick::{fleet, who};
-use crate::game_frame::{OptValue, num, obj};
+use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
 use crate::vehicle_ride::{enter, exit, seat_name};
@@ -334,7 +335,7 @@ impl GSSimFcVehicles {
         board(&mut this.upcast(), &player, &mut vehicle, &seat_id)
     }
     #[func(gd_self)]
-    fn _unseat(this: Gd<Self>, id: i64, #[opt(default=OptValue::default())] at: OptValue) {
+    fn _unseat(this: Gd<Self>, id: i64, #[opt(default=Opt(Variant::nil()))] at: Opt<Variant>) {
         let _entered = crate::stock::entered(&this, "_unseat");
         unseat(&mut this.upcast(), id, at.0);
     }

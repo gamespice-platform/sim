@@ -1,5 +1,6 @@
 use super::{flag, strategy as rule, visibility, whole};
-use crate::game_frame::{OptDict, num, obj};
+use crate::any_dict::Opt;
+use crate::game_frame::{num, obj};
 use godot::classes::Resource;
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -331,7 +332,7 @@ impl GSSimNetInterestHost {
         limit: i64,
         context: VarDictionary,
         #[opt(default = 0)] peer_id: i64,
-        #[opt(default=OptDict::default())] scores: OptDict,
+        #[opt(default=Opt(VarDictionary::new()))] scores: Opt<VarDictionary>,
     ) -> Variant {
         let _entered = crate::stock::entered(&this, "prioritise");
         rule::prioritise(
@@ -351,7 +352,7 @@ impl GSSimNetInterestHost {
         entities: Variant,
         limit: i64,
         context: VarDictionary,
-        #[opt(default=OptDict::default())] scores: OptDict,
+        #[opt(default=Opt(VarDictionary::new()))] scores: Opt<VarDictionary>,
     ) -> Variant {
         if limit <= 0 || crate::net_glue::len(&entities) <= limit {
             return entities;
@@ -373,7 +374,7 @@ impl GSSimNetInterestHost {
         entities: Variant,
         limit: i64,
         context: VarDictionary,
-        #[opt(default=OptDict::default())] scores: OptDict,
+        #[opt(default=Opt(VarDictionary::new()))] scores: Opt<VarDictionary>,
     ) {
         let _entered = crate::stock::entered(&this, "_rank_into");
         append(
