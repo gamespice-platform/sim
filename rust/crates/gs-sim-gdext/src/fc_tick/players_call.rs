@@ -711,7 +711,7 @@ impl GSSimFcPlayersCall {
             sums.let_go,
         );
         if sums.ctl_spent != 0 {
-            spent(k, classes, "p_controller", sums.ctl_spent);
+            spent(classes, "p_controller", sums.ctl_spent);
         }
         if sums.posts != [0; 3] {
             GSSimFcClientBits {}.count_posts(t.game.clone(), PackedInt64Array::from(&sums.posts));
