@@ -2,25 +2,31 @@
 //! Shot room sampling follows the active camera once the first shot has played.
 use super::{child, flag, object};
 use godot::builtin::AnyDictionary;
-use godot::classes::{ClassDb, IRigidBody3D, Node, RigidBody3D};
+use godot::classes::{ClassDb, Node, RigidBody3D};
 use godot::prelude::*;
 
+/// A balloon's pull: a child of the prop body, so any body (a vehicle too) keeps its own base class.
 #[derive(GodotClass)]
-#[class(base=RigidBody3D,init)]
-pub struct GSSimPlaylotPropNode {
-    base: Base<RigidBody3D>,
+#[class(base=Node,init)]
+pub struct GSSimPlaylotBalloonLift {
+    base: Base<Node>,
 }
 
 #[godot_api]
-impl IRigidBody3D for GSSimPlaylotPropNode {
+impl INode for GSSimPlaylotBalloonLift {
     fn physics_process(&mut self, _delta: f64) {
-        let body = self.to_gd();
-        if !body.get("_balloon_lift").booleanize() || body.get("freeze").booleanize() {
+        let Some(mut body) = self
+            .base()
+            .get_parent()
+            .and_then(|parent| parent.try_cast::<RigidBody3D>().ok())
+        else {
+            return;
+        };
+        if body.is_freeze_enabled() {
             return;
         }
         let lift = body.get("lift").to::<f64>();
-        self.base_mut()
-            .apply_central_force(Vector3::UP * lift as f32);
+        body.apply_central_force(Vector3::UP * lift as f32);
     }
 }
 
