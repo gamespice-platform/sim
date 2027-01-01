@@ -238,10 +238,11 @@ pub(super) fn refresh(view: &mut Gd<Control>, force: bool) {
         return;
     }
     if fresh {
-        let cmp = view.get("_cmp");
-        let best = view.get("_best");
-        view.set("_snap_cmp", &cmp);
-        view.set("_snap_best", &best);
+        // Through the array type: a Variant copy would share the script's array.
+        let cmp = view.get("_cmp").to::<PackedFloat64Array>();
+        let best = view.get("_best").to::<PackedFloat64Array>();
+        put(view, "_snap_cmp", cmp);
+        put(view, "_snap_best", best);
     }
     if structural {
         put(view, "_sig_run", id);
