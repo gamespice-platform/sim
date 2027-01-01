@@ -125,7 +125,7 @@ pub(super) fn event(bridge: &mut Obj, kind: i64, r: &mut Reader) -> bool {
         11 => views::receive(bridge, r),
         4 => {
             let id = r.read_varint();
-            let side = r.read_bits(3);
+            let side = r.read_varint();
             if !r.exhausted {
                 game.get("sides")
                     .call("set", &[key(id).to_variant(), side.to_variant()]);
@@ -273,7 +273,7 @@ fn round(bridge: &Obj, number: i64, began: bool, winner: i64, why: &str) {
     let mut w = Writer::new();
     w.write_varint(number);
     w.write_bits(i64::from(began), 1);
-    w.write_varint(winner);
+    w.write_varint(winner.max(0));
     write_text(&mut w, why, 256);
     broadcast(bridge, 6, &PackedByteArray::from(w.bytes));
 }
@@ -330,7 +330,7 @@ impl GSSimHsBridge {
     fn _on_side_changed(this: Gd<Self>, id: StringName, side: i64) {
         let mut w = Writer::new();
         w.write_varint(session(&id));
-        w.write_bits(side.clamp(0, 7), 3);
+        w.write_varint(side.max(0));
         broadcast(&this.upcast(), 4, &PackedByteArray::from(w.bytes));
     }
     #[func(gd_self)]

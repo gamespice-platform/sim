@@ -432,7 +432,7 @@ fn clock(bridge: &Obj) -> PackedByteArray {
     }
     w.write_bits(m::int(&game, "phase").clamp(0, 7), 3);
     for side in [1, 2] {
-        w.write_bits(alive(&mut game, side).clamp(0, 255), 8);
+        w.write_bits(alive(&mut game, side).clamp(0, 4095), 12);
     }
     let playable = if GAME.own(&game) & 4 != 0 {
         game.call("sides_are_playable", &[]).booleanize()
@@ -452,8 +452,8 @@ fn adopt(bridge: &Obj, r: &mut Reader) {
     let elapsed = r.read_float_range(0., 1800., 15);
     let seek = r.read_float_range(0., 1800., 15);
     let phase = r.read_bits(3);
-    let hiders = r.read_bits(8);
-    let seekers = r.read_bits(8);
+    let hiders = r.read_bits(12);
+    let seekers = r.read_bits(12);
     let playable = r.read_bits(1) != 0;
     if r.exhausted {
         return;
