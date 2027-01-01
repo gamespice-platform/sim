@@ -12,7 +12,7 @@ static CLIENT: Stock = Stock::new(
     "gs_chat_client.gd",
     &["apply_policy", "_self_muted", "unread"],
 );
-static MUTE: Stock = Stock::new("gs_chat_self_mute.gd", &["is_muted"]);
+static MUTE: Stock = Stock::new("gs_chat_self_mute.gd", &["is_muted", "is_muted_line"]);
 static HISTORY: Stock = Stock::new("gs_chat_history.gd", &["append"]);
 thread_local! {
  static MESSAGE:Option<Gd<Script>>=try_load::<Script>("res://addons/gs_chat/core/gs_chat_message.gd").ok();
@@ -117,25 +117,19 @@ impl GSSimChatMessage {
     }
 }
 fn policy(client: &mut Obj, wire: &VarDictionary) {
-    let mut changed = false;
-    for (name, key, field) in [
-        ("emoji", "emoji_allowed", "allow_emoji"),
-        ("links", "links_allowed", "allow_links"),
-    ] {
-        let Some(value) = wire.get(name).map(|v| v.booleanize()) else {
-            continue;
-        };
-        if value != client.get(key).booleanize() {
-            changed = true;
-            client.set(key, &value.to_variant());
-            if let Some(mut rules) = obj(client, "rules") {
-                rules.set(field, &value.to_variant())
-            }
-        }
+    let told = [("emoji", "emoji_allowed"), ("links", "links_allowed")]
+        .map(|(name, key)| wire.get(name).unwrap_or_else(|| client.get(key)).booleanize());
+    let held = ["emoji_allowed", "links_allowed"].map(|key| client.get(key).booleanize());
+    if told == held {
+        return;
     }
-    if changed {
-        client.emit_signal("policy_changed", &[]);
+    client.set("emoji_allowed", &told[0].to_variant());
+    client.set("links_allowed", &told[1].to_variant());
+    if let Some(mut rules) = obj(client, "rules") {
+        rules.set("allow_emoji", &told[0].to_variant());
+        rules.set("allow_links", &told[1].to_variant());
     }
+    client.emit_signal("policy_changed", &[]);
 }
 fn muted(client: &mut Obj, message: &Obj) -> bool {
     if CLIENT.own(client) & 2 != 0 {

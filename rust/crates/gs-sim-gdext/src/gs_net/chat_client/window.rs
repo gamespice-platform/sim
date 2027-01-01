@@ -89,8 +89,12 @@ impl GSSimGameFrameNode {
         };
         if wire.contains_key("p") && !wire.contains_key("m") {
             if window.has_method("set_policy") {
-                let enabled = |name: &str| wire.get(name).is_none_or(|v| v.booleanize());
-                window.call("set_policy", vslice![enabled("emoji"), enabled("links")]);
+                // What a server leaves out: emoji on, links off.
+                let told = |name: &str, or: bool| wire.get(name).map_or(or, |v| v.booleanize());
+                window.call(
+                    "set_policy",
+                    vslice![told("emoji", true), told("links", false)],
+                );
             }
             return;
         }
