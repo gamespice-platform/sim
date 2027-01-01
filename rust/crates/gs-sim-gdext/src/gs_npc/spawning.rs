@@ -204,13 +204,36 @@ fn pacing(s: &Obj, npc: &Obj, attached: bool) {
     }
 }
 
+/// The NPC stays when its brain does not load: an inert one beside this line says which script is broken.
+fn brainless(def: &Obj, why: &str) {
+    if let Some(mut log) = crate::zz_tick::global("GSLog") {
+        let id = def.get("id").stringify().to_variant();
+        let fields = vdict! {"npc": &id, "why": &why.to_variant()};
+        log.call(
+            "warn",
+            &[
+                "npc".to_variant(),
+                "an NPC spawned without its brain".to_variant(),
+                fields.to_variant(),
+            ],
+        );
+    }
+}
+
 fn attach(layer: &mut Obj, s: &mut Obj, npc: &mut Obj, def: &Obj) {
     let path = def.get("brain_script_path").to::<GString>();
     if path.is_empty() {
         return;
     }
     let fallback = |layer: &mut Obj, npc: &Obj| {
-        layer.call("attach_brain", vslice![*npc]);
+        let Ok(result) = layer.call("attach_brain", vslice![*npc]).try_to::<Obj>() else {
+            return;
+        };
+        if !result.get("ok").booleanize() {
+            let why = obj(&result, "error")
+                .map_or_else(String::new, |error| error.get("message").to_string());
+            brainless(def, &why);
+        }
     };
     let Some(mut script) = table(s, "_held")
         .get(&path)
@@ -229,6 +252,7 @@ fn attach(layer: &mut Obj, s: &mut Obj, npc: &mut Obj, def: &Obj) {
         .ok()
         .filter(|b| BRAIN.extends(b))
     else {
+        brainless(def, "A brain must extend gs_npc_brain.gd.");
         return;
     };
     npc.set("brain", &brain.to_variant());
