@@ -479,6 +479,12 @@ impl GSSimZzSmallTicks {
         crate::zz_killcam_play::apply(killcam, &sample);
     }
 
+    /// The same as the replay's `frame_drawn`, with the killcam bound.
+    #[func]
+    fn replayed(sample: VarDictionary, killcam: Obj) {
+        Self::replay(killcam, sample);
+    }
+
     /// `ZzPlayer.step_controller`: one motor tick at the pace of the rig in hand.
     #[func]
     fn step(player: Obj, tick: i64, delta: f64) {

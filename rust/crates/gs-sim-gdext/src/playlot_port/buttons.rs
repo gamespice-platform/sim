@@ -227,6 +227,64 @@ fn seat(client: &mut Obj, grip: Vector3) {
 
 #[godot_api(secondary)]
 impl GSSimPlaylotClientNode {
+    /// The bridge's `combat_received`: somebody's health changed, or they died. Drawn, never decided. Anybody's body goes
+    /// down the way the server picked and is drawn again with their health.
+    #[func(gd_self)]
+    fn _on_combat(this: Gd<Self>, state: VarDictionary) {
+        static BASE: Stock = Stock::new("playlot_client_base.gd", &["rise"]);
+        crate::calls::hit("GSSimPlaylotClientNode._on_combat");
+        let whole = |key: &str| -> i64 {
+            state
+                .get(key)
+                .and_then(|value| value.try_to_relaxed().ok())
+                .unwrap_or_default()
+        };
+        let mut client: Obj = this.upcast();
+        let (who, now) = (whole("player_id"), whole("health"));
+        let died = state.get("died").is_some_and(|value| value.booleanize());
+        let id = StringName::from(format!("u{who}").as_str());
+        if died {
+            let death = state.get("death").unwrap_or_default();
+            client.call("fall", vslice![id, death]);
+        } else if now > 0 {
+            if BASE.own(&client) != 0 {
+                client.call("rise", vslice![id]);
+            } else if let Some(mut body) = child(&client, "playlot")
+                .and_then(|game| {
+                    game.get("players")
+                        .try_to::<godot::builtin::AnyDictionary>()
+                        .ok()
+                })
+                .and_then(|players| object(&players.get(&id.to_variant())?))
+                .and_then(|player| child(&player, "character"))
+                .and_then(|character| child(&character, "_parts"))
+            {
+                body.set("visible", &true.to_variant());
+            }
+        }
+
+        let me = child(&client, "bridge")
+            .and_then(|bridge| bridge.get("local_player_id").try_to_relaxed::<i64>().ok());
+        if me != Some(who) {
+            return;
+        }
+        let before: i64 = client.get("health").try_to_relaxed().unwrap_or_default();
+        if now < before
+            && let Some(mut platform) = child(&client, "platform")
+        {
+            #[allow(clippy::cast_precision_loss)] // health is eight bits
+            platform.call("note_hit", vslice![(before - now) as f64]);
+        }
+        client.set("health", &now.to_variant());
+        client.set("armour", &whole("armour").to_variant());
+        if let Some(mut hud) = child(&client, "hud") {
+            hud.call("set_alive", vslice![now > 0]);
+            if died {
+                hud.call("notice", vslice!["You were killed."]);
+            }
+        }
+    }
+
     /// The weapon rig in the local player's hands, or null.
     #[func(gd_self)]
     fn _zee_rig(this: Gd<Self>) -> Option<Gd<Node>> {
