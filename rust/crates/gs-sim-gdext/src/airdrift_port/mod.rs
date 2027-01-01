@@ -21,6 +21,7 @@ mod crew;
 mod drops;
 mod keys;
 mod pass_through;
+mod positions;
 pub(crate) mod kits;
 #[cfg(all(
     feature = "killview",

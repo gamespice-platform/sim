@@ -104,6 +104,14 @@ fn key_of(feed: &mut Obj, session: &Obj) -> StringName {
     {
         return StringName::from(&known.stringify());
     }
+    // A stock feed only forwards to its callable, so a native one is reached without a script call.
+    if asked
+        && FEED.extends(feed)
+        && FEED.own(feed) & 1 == 0
+        && let Ok(ask) = feed.get("player_key_fn").try_to::<Callable>()
+    {
+        return StringName::from(&ask.call(&[session.to_variant()]).stringify());
+    }
     StringName::from(&feed.call("key_for", &[session.to_variant()]).stringify())
 }
 
