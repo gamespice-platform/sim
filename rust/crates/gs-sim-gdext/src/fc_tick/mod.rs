@@ -52,6 +52,7 @@ mod map_clock;
 mod map_props;
 mod net;
 mod objectives;
+pub(crate) mod paths;
 pub(crate) mod player_net;
 #[cfg(all(feature = "players", feature = "events"))]
 pub(crate) mod player_row;
@@ -87,7 +88,8 @@ use godot::classes::{ClassDb, ProjectSettings, ResourceLoader};
 use godot::prelude::*;
 
 thread_local! {
-    static GLOBALS: RefCell<HashMap<&'static str, Option<Gd<Object>>>> = RefCell::default();
+    /// What [`global`] found, and the mount it was found under.
+    static GLOBALS: RefCell<(u64, HashMap<&'static str, Option<Gd<Object>>>)> = RefCell::default();
 }
 
 /// `FcWeaponRoles.wire_ids()`: every weapon in wire order.
@@ -136,12 +138,20 @@ pub(super) fn alive(player: &Gd<Object>) -> bool {
     object(player, "health").is_some_and(|health| health.get("alive").booleanize())
 }
 
-/// The script of the project's global class `name`, or the script at a `res://` path, looked up once.
+/// The script of the project's global class `name`, or the script at a `res://` path of the game as it
+/// was authored, looked up once per mount.
 pub(crate) fn global(name: &'static str) -> Option<Gd<Object>> {
-    if let Some(known) = GLOBALS.with(|all| all.borrow().get(name).cloned()) {
+    let mounts = paths::mounts();
+    let known = GLOBALS.with(|all| {
+        let all = all.borrow();
+        (all.0 == mounts).then(|| all.1.get(name).cloned()).flatten()
+    });
+    if let Some(known) = known {
         return known;
     }
-    let mut file = name.starts_with("res://").then(|| GString::from(name));
+    let mut file = name
+        .starts_with("res://")
+        .then(|| GString::from(&paths::rebase(name)));
     for row in ProjectSettings::singleton()
         .get_global_class_list()
         .iter_shared()
@@ -153,7 +163,14 @@ pub(crate) fn global(name: &'static str) -> Option<Gd<Object>> {
     let found = file
         .and_then(|file| ResourceLoader::singleton().load(&file))
         .map(|script| script.upcast::<Object>());
-    GLOBALS.with(|all| all.borrow_mut().insert(name, found.clone()));
+    let old = GLOBALS.with(|all| {
+        let mut all = all.borrow_mut();
+        let old = (all.0 != mounts).then(|| std::mem::take(&mut all.1));
+        all.0 = mounts;
+        all.1.insert(name, found.clone());
+        old
+    });
+    drop(old);
     found
 }
 

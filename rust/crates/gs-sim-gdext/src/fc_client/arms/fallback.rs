@@ -9,8 +9,7 @@ type Material = Gd<ShaderMaterial>;
 const CLASS: &str = "res://game/fc_view_arms_fallback.gd";
 
 fn plain_shader(source: Gd<Shader>) -> Gd<Shader> {
-    let mut cache = try_load::<godot::classes::Script>(CLASS)
-        .ok()
+    let mut cache = crate::fc_tick::global(CLASS)
         .and_then(|class| class.get("_plain_shaders").try_to::<VarDictionary>().ok())
         .unwrap_or_default();
     if let Some(value) = cache.get(&source) {

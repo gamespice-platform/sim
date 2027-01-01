@@ -287,8 +287,8 @@ fn motion(player: &Gd<Object>, k: &Names) -> Option<Gd<Object>> {
     let mut motion = class.call("new", &[]).try_to::<Gd<Object>>().ok()?;
     let mut body = player.clone();
     body.set(&k.body_motion, &motion.to_variant());
-    let rules = try_load::<Script>("res://game/fc_player_tunables.gd")
-        .ok()
+    let rules = crate::fc_tick::global("res://game/fc_player_tunables.gd")
+        .and_then(|script| script.try_cast::<Script>().ok())
         .and_then(|script| script.get_script_constant_map().get("BODY_RULES"))
         .and_then(|value| value.try_to::<VarDictionary>().ok())
         .unwrap_or_default();

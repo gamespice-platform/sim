@@ -6,7 +6,7 @@ type Rig = Gd<Node3D>;
 const CVARS: &str = "res://game/fc_hitch_cvars.gd";
 
 fn active() -> bool {
-    try_load::<godot::classes::Script>(CVARS).is_ok_and(|s| s.get("killview_cache").booleanize())
+    crate::fc_tick::global(CVARS).is_some_and(|s| s.get("killview_cache").booleanize())
 }
 
 fn row(screen: &Script, id: &StringName) -> Option<Script> {

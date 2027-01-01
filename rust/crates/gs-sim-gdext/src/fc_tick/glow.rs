@@ -135,8 +135,7 @@ fn judge(rules: &Gd<Object>, mut body: Gd<Object>, drawn: bool) {
 pub(crate) fn refresh(body: &Gd<Object>, on: bool) {
     if !on {
         material::dress(&mut body.clone(), false);
-    } else if let Ok(rules) = try_load::<godot::classes::Script>("res://game/fc_name_tag_rules.gd")
-    {
-        judge(&rules.upcast(), body.clone(), true);
+    } else if let Some(rules) = super::global("res://game/fc_name_tag_rules.gd") {
+        judge(&rules, body.clone(), true);
     }
 }

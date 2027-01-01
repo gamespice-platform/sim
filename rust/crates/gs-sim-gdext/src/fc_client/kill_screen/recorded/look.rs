@@ -9,6 +9,11 @@ const LOOK: &str = "res://addons/gs_player_char/core/gs_humanoid_look.gd";
 const SIDES: &str = "res://game/fc_team_bodies.gd";
 const AVATARS: &str = "res://game/fc_avatars.gd";
 
+/// One of the game's own scripts.
+fn class(path: &'static str) -> Option<Gd<Class>> {
+    crate::fc_tick::global(path)?.try_cast().ok()
+}
+
 fn part(avatar: &Script, slot: &str) -> String {
     let name = voice::part(avatar, slot).to_string();
     name.strip_prefix("arena_")
@@ -65,7 +70,7 @@ fn ffa(sides: &Class, id: i64, avatar: Option<&Script>) -> Option<StringName> {
         {
             entry.at(1).booleanize()
         } else {
-            let constants = try_load::<Class>(AVATARS).ok()?.get_script_constant_map();
+            let constants = class(AVATARS)?.get_script_constant_map();
             let active = !voice::stock_avatar(&constants, id, avatar)?;
             seen.set(id, &varray![instance, active]);
             active
@@ -86,7 +91,7 @@ fn ffa(sides: &Class, id: i64, avatar: Option<&Script>) -> Option<StringName> {
     Some(bodies[id.unsigned_abs() as usize % bodies.len()].clone())
 }
 fn wear(id: i64, team: i64, avatar: Option<&Script>) -> Option<(StringName, Color, String)> {
-    let sides = try_load::<Class>(SIDES).ok()?;
+    let sides = class(SIDES)?;
     if !sides.get("forced").booleanize() {
         return None;
     }

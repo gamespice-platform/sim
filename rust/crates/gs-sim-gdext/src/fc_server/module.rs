@@ -15,6 +15,7 @@ use crate::fc_tick::{float, global, int, object, path};
 use crate::stock::Stock;
 
 const CHECK_SEC: f64 = 1.0;
+const PROBE: &str = "res://game/fc_frame_probe.gd";
 
 /// The rewind counts that mean a shot was not stood where its shooter drew the target.
 const SHOT_FALLBACKS: [&str; 8] = [
@@ -151,7 +152,7 @@ impl GSSimFcServerModule {
             let spent = (Probe::now() - since) as i32;
             self.costs.borrow_mut().push(spent);
         }
-        let mut probe = global("FcFrameProbe").map(Probe::new);
+        let mut probe = global(PROBE).map(Probe::new);
         self.once_a_second(module, &mut probe, delta);
         self.log_rewinds(module, delta);
         // One clock, and it is the vote's when there is a vote: two would open a second ballot over a chosen winner.
@@ -185,7 +186,7 @@ impl GSSimFcServerModule {
         }
         let tick = int(&module.get("_tick")) + 1;
         module.set("_tick", &tick.to_variant());
-        let script = global("FcFrameProbe");
+        let script = global(PROBE);
         let limit = script.as_ref().map_or(0, |s| int(&s.get("slow_tick_usec")));
         let Some(mut script) = script.filter(|_| limit > 0) else {
             self.run(&mut module, delta);

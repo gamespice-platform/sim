@@ -1,7 +1,7 @@
 //! HUD control point and flag status. Read the mirrored objective state directly.
 use crate::hud_piece::GSSimHudPiece;
 use super::*;
-use godot::classes::{ColorRect, Label, Label3D, Script, ShaderMaterial};
+use godot::classes::{ColorRect, Label, Label3D, ShaderMaterial};
 static POINTS: Stock = Stock::new(
     "fc_hud_control_points.gd",
     &["present", "_show_rows", "_new_emblem"],
@@ -265,7 +265,7 @@ pub(super) fn follow(game: &Obj, items: &[Obj]) {
         return;
     }
     if view.is_none() {
-        let Ok(mut script) = try_load::<Script>("res://game/fc_cp_view.gd") else {
+        let Some(mut script) = crate::fc_tick::global("res://game/fc_cp_view.gd") else {
             return;
         };
         let Ok(mut node) = script.call("new", &[]).try_to::<Gd<Node>>() else {

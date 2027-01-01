@@ -2,9 +2,9 @@
 //! plays, the body record or re-pose, the camera fade at the replay's lens, the HUD left hidden with no screen up and
 //! the solo match's end.
 
-use crate::fc_tick::who;
+use crate::fc_tick::{global, who};
 use crate::roster_tick::{field, put};
-use godot::classes::{Camera3D, Node, ResourceLoader, Time};
+use godot::classes::{Camera3D, Node, Time};
 use godot::prelude::*;
 
 crate::killview_roster::names! {
@@ -18,12 +18,6 @@ type Script = Gd<Object>;
 
 fn yes(of: &Script, name: &StringName) -> bool {
     of.clone().call(name, &[]).try_to_relaxed().unwrap_or(false)
-}
-
-fn load(path: &str) -> Option<Script> {
-    ResourceLoader::singleton()
-        .load(path)
-        .map(|r| r.upcast::<Object>())
 }
 
 /// What the killcam's frame keeps between frames.
@@ -85,7 +79,7 @@ impl Killcam {
         let bodies = who::players(&mut game);
         let count = bodies.try_to::<VarArray>().map_or(0, |a| a.len()) as i64;
         if self.bodies_rate.is_none() {
-            self.bodies_rate = load("res://game/fc_killcam_bodies.gd");
+            self.bodies_rate = global("res://game/fc_killcam_bodies.gd");
         }
         let hz = self.bodies_rate.as_ref().map_or(0.0, |s| {
             let crowd = field::<i64>(s, &k.crowd_players).unwrap_or(0);
@@ -123,7 +117,7 @@ impl Killcam {
 
         self.fade(client, client.get_process_delta_time());
         if self.player_class.is_none() {
-            self.player_class = load("res://game/fc_player.gd");
+            self.player_class = global("res://game/fc_player.gd");
         }
         let replaying = replay_lens(&me).is_some();
         if let Some(players) = self.player_class.as_mut() {
