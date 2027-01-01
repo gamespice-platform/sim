@@ -219,6 +219,131 @@ impl INode for GSSimLoadGateNode {
 pub struct GSSimRenderWarmupNode {
     base: Base<Node3D>,
 }
+
+fn put(of: &mut Obj, key: &str, value: i64) {
+    of.set(key, &value.to_variant());
+}
+
+/// Sizes the next budgeted round from the last: its first frame less the cheapest frame seen is what its
+/// items cost, priced at the dearer of that mean and the dearest seen lately.
+fn resize(warm: &mut Obj) {
+    let placed = whole(warm, "_round_placed");
+    if placed <= 0 {
+        return;
+    }
+    let budget = num(warm, "budget_msec");
+    let base = whole(warm, "_base_usec").max(0);
+    // A bare frame past the budget still gives the warm-up half of it.
+    let room = (budget * 1000. - base as f64).max(budget * 500.);
+    let cost = (whole(warm, "_first_cost_usec") - base) as f64;
+    let mean = (cost / placed as f64).max(1.);
+    let mut dear = num(warm, "_dear_usec");
+    if cost > room {
+        dear = dear.max(mean);
+    } else {
+        dear *= num(warm, "dear_decay");
+    }
+    warm.set("_dear_usec", &dear.to_variant());
+    let mut n = (room / mean.max(dear)) as i64;
+    let growth = num(warm, "growth");
+    if growth > 0. {
+        n = n.min((placed as f64 * growth) as i64);
+    }
+    // At least one item a round: a round must make progress.
+    let mut cap = n.max(1);
+    let batch = whole(warm, "batch_size");
+    if batch > 0 {
+        cap = cap.min(batch);
+    }
+    put(warm, "_cap", cap);
+}
+#[godot_api]
+impl GSSimRenderWarmupNode {
+    #[func]
+    fn _resize(&mut self) {
+        let mut warm = self.to_gd().upcast::<Object>();
+        let _free = self.base_mut();
+        resize(&mut warm);
+    }
+
+    /// One drawn frame of the warm-up (connected to RenderingServer.frame_post_draw while it runs).
+    #[func]
+    fn _on_drawn(&mut self) {
+        let mut node = self.to_gd().upcast::<Node>();
+        let _free = self.base_mut();
+        let mut warm = node.clone().upcast::<Object>();
+        warm.set("_start_msec", &tick().to_variant());
+        let now = Time::singleton().get_ticks_usec() as i64;
+        let mut drawn = whole(&warm, "_drawn");
+        if drawn == 0 {
+            let first = now - whole(&warm, "_round_usec");
+            put(&mut warm, "_first_cost_usec", first);
+            if first > whole(&warm, "_longest_usec") {
+                let items = whole(&warm, "_round_placed");
+                put(&mut warm, "_longest_usec", first);
+                put(&mut warm, "_longest_items", items);
+            }
+            let budget = num(&warm, "budget_msec");
+            if budget > 0. && first > (budget * 1000.) as i64 {
+                let over = whole(&warm, "_over_rounds") + 1;
+                put(&mut warm, "_over_rounds", over);
+            }
+            let slow = num(&warm, "slow_round_msec");
+            if slow > 0. && first >= (slow * 1000.) as i64 {
+                warm.call("_log_slow_round", &[first.to_variant()]);
+            }
+        } else {
+            let base = whole(&warm, "_base_usec");
+            let frame = now - whole(&warm, "_draw_usec");
+            if base < 0 || frame < base {
+                put(&mut warm, "_base_usec", frame);
+            }
+        }
+        put(&mut warm, "_draw_usec", now);
+        drawn += 1;
+        put(&mut warm, "_drawn", drawn);
+        let total = whole(&warm, "_frames_total") + 1;
+        put(&mut warm, "_frames_total", total);
+        if drawn < whole(&warm, "frames") {
+            return;
+        }
+        let items = list(&warm, "_items").len() as i64;
+        let pass_done = whole(&warm, "_next") >= items;
+        if pass_done && whole(&warm, "_pass") >= list(&warm, "_passes").len() as i64 {
+            warm.call("_finish", &[]);
+            return;
+        }
+        put(&mut warm, "_drawn", 0);
+        let stage = obj(&warm, "_own_stage").map(|stage| stage.instance_id());
+        let lights = list(&warm, "_pass_lights");
+        for mut child in node.get_children().iter_shared() {
+            if stage == Some(child.instance_id()) || lights.contains(&child.to_variant()) {
+                continue;
+            }
+            child.queue_free();
+        }
+        if pass_done {
+            warm.call("_begin_light_pass", &[]);
+        }
+        if let Some(mut load) = progress() {
+            let done = items * whole(&warm, "_pass") + whole(&warm, "_next");
+            let all = items * (1 + list(&warm, "_passes").len() as i64);
+            load.call(
+                "report",
+                &[
+                    StringName::from("materials").to_variant(),
+                    done.to_variant(),
+                    all.to_variant(),
+                ],
+            );
+        }
+        if num(&warm, "budget_msec") > 0. {
+            resize(&mut warm);
+        }
+        warm.call("_place_batch", &[]);
+    }
+}
+
 #[godot_api]
 impl INode3D for GSSimRenderWarmupNode {
     fn process(&mut self, _delta: f64) {
