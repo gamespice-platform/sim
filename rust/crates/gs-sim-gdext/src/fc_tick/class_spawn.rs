@@ -329,6 +329,7 @@ fn alive(roster: &mut Obj, key: &GString) {
             &spawn_count,
         );
         roster.emit_signal("alive_changed", vslice![*key, true]);
+        roster.emit_signal("changed", vslice![*key, StringName::from("alive")]);
     }
 }
 
@@ -345,7 +346,13 @@ fn finish(spectate: &mut Obj, key: &GString) {
         return;
     }
     #[cfg(feature = "players")]
-    if crate::spectate::manager::view(&mut host, key, false).is_some_and(|v| whole(&v, "mode") != 0)
+    // Read, never made: a player who has not watched gets no view from a spawn.
+    if host
+        .get("_views")
+        .to::<VarDictionary>()
+        .get(key)
+        .and_then(|v| v.try_to::<Obj>().ok())
+        .is_some_and(|v| whole(&v, "mode") != 0)
     {
         crate::spectate::stop(&mut host, key, false);
         spectate.emit_signal("ended", vslice![*key]);
