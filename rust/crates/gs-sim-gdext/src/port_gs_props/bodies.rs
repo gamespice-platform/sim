@@ -137,7 +137,13 @@ fn paint(toy: &Obj, part: &str, index: usize, emit: f32) {
         .get("colours")
         .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
         .unwrap_or_else(crate::any_dict::no_array);
-    let colour = if colours.is_empty() {
+    let colour = if TOY.own(toy) & LOOKS != 0 {
+        // A script with its own `_colour` still picks the bulb's.
+        toy.clone()
+            .call("_colour", vslice![index as i64])
+            .try_to()
+            .unwrap_or(Color::WHITE)
+    } else if colours.is_empty() {
         Color::WHITE
     } else {
         colours
