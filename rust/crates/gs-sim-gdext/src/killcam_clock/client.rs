@@ -204,23 +204,19 @@ pub(crate) fn play(view: &mut Obj, clip: VarDictionary, info: VarDictionary) -> 
 
 fn play_stock(view: &mut Obj, clip: VarDictionary, info: VarDictionary) -> Option<()> {
     let mut player = child(view, "kv")?;
-    let mut parent = view.clone().try_cast::<Node>().ok();
-    while let Some(node) = parent {
-        if node.has_meta("gs_load_gate")
-            && let Ok(mut gate) = node.get_meta("gs_load_gate").try_to::<Obj>()
-        {
-            static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
-            let open = if GATE.extends(&gate) && GATE.own(&gate) == 0 {
-                gate.get("_state").to::<i64>() == 2
-            } else {
-                gate.call("is_open", &[]).booleanize()
-            };
-            if !open {
-                return None;
-            }
-            break;
+    // The registered gate, as the script asked it: a gate under another branch of the tree counts too.
+    if let Some(mut gate) =
+        crate::gs_net::service("gs_load_gate").filter(|gate| gate.has_method("is_open"))
+    {
+        static GATE: Stock = Stock::new("gs_load_gate.gd", &["is_open"]);
+        let open = if GATE.extends(&gate) && GATE.own(&gate) == 0 {
+            gate.get("_state").to::<i64>() == 2
+        } else {
+            gate.call("is_open", &[]).booleanize()
+        };
+        if !open {
+            return None;
         }
-        parent = node.get_parent();
     }
     if child(&player, "killcam").is_some_and(|cam| cam.get("state").to::<i64>() != IDLE) {
         return None;
