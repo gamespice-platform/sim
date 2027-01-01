@@ -68,6 +68,17 @@ fn body_transform(server: &Gd<PhysicsServer3D>, rid: Rid) -> Transform3D {
         .unwrap_or(Transform3D::IDENTITY)
 }
 
+/// Drops the native grid of a `GSPlayerHullView` whose snap rule changed. The script is asked on a change only.
+#[allow(dead_code)] // Its callers sit behind other features.
+pub(crate) fn check_grid(view: &mut Gd<Object>) {
+    if let Ok(grid) = view.get("_grid_snap_fn").try_to::<Callable>()
+        && grid.is_valid()
+        && grid.to_variant() != view.get("snap_fn")
+    {
+        view.call("_check_grid", &[]);
+    }
+}
+
 impl GSSimHullView {
     fn ring(&self, key: &Variant) -> Option<&Ring> {
         let row = self.rows.get(key)?.try_to::<i64>().ok()?;

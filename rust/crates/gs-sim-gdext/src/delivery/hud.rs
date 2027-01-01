@@ -3,6 +3,7 @@
 use super::tick::GSSimDeliveryTick;
 use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
+use godot::builtin::AnyArray;
 use godot::classes::{Control, Label};
 use godot::global::Side;
 use godot::prelude::*;
@@ -214,8 +215,28 @@ fn covered(garage: &Gd<Control>) -> Rect2 {
     bounds
 }
 
+static CHAT: Stock = Stock::new("gs_chat_window.gd", &["line_count"]);
+static FEED: Stock = Stock::new("gs_feed_view.gd", &["line_count"]);
+
+/// The chat log's rows: read from the stock window, asked of one that counts its own.
+fn chat_rows(log: &mut Obj) -> f64 {
+    if CHAT.extends(log) && CHAT.own(log) == 0 {
+        let Some(mut feed) = obj(log, "_feed") else {
+            return 0.;
+        };
+        if FEED.extends(&feed) && FEED.own(&feed) == 0 {
+            return feed
+                .get("_lines")
+                .try_to::<AnyArray>()
+                .map_or(0., |lines| lines.len() as f64);
+        }
+        return float(&feed.call("line_count", &[]));
+    }
+    float(&log.call("line_count", &[]))
+}
+
 fn chat(garage: &Gd<Control>) -> Rect2 {
-    let Some(mut log) =
+    let Some(log) =
         obj(&garage.clone().upcast(), "chat_window").and_then(|log| log.try_cast::<Control>().ok())
     else {
         return Rect2::default();
@@ -223,7 +244,7 @@ fn chat(garage: &Gd<Control>) -> Rect2 {
     if !garage.is_inside_tree() || !log.is_visible_in_tree() || !log.has_method("line_count") {
         return Rect2::default();
     }
-    let rows = float(&log.call("line_count", &[])).min(num(&log.clone().upcast(), "max_lines")) as f32;
+    let rows = chat_rows(&mut log.clone().upcast()).min(num(&log.clone().upcast(), "max_lines")) as f32;
     if rows <= 0. {
         return Rect2::default();
     }

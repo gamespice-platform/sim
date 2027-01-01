@@ -206,7 +206,7 @@ fn record(bridge: &Obj, game: &Obj, tick: i64) {
         .get("_native")
         .try_to::<Gd<crate::hull_view::GSSimHullView>>()
     {
-        view.call("_check_grid", &[]);
+        crate::hull_view::check_grid(&mut view);
         crate::hull_view::GSSimHullView::record(
             history,
             tick,

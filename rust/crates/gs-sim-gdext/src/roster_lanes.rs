@@ -550,13 +550,7 @@ pub(crate) mod stock_rows {
         if !flag(view, "is_server") {
             return None;
         }
-        // A snap rule that changed drops the grid, once.
-        if let Ok(grid) = view.get("_grid_snap_fn").try_to::<Callable>()
-            && grid.is_valid()
-            && grid.to_variant() != view.get("snap_fn")
-        {
-            view.clone().call("_check_grid", &[]);
-        }
+        crate::hull_view::check_grid(&mut view.clone());
         if let Ok(native) = view.get("_native").try_to::<Gd<GSSimHullView>>() {
             return Some(native);
         }

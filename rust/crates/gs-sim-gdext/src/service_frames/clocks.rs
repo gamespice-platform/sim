@@ -85,19 +85,17 @@ fn steps(config: &mut Obj) -> Vec<i64> {
     out
 }
 
-fn update(node: &mut Obj, _delta: f64) {
+static UPDATE: Stock = Stock::new(
+    "gs_cloud_auto_update.gd",
+    &["step", "now", "_players", "_start_countdown", "_reset"],
+);
+
+/// One pass of the auto-update state machine, without asking an overridden `step`.
+fn update(node: &mut Obj) {
     const IDLE: i64 = 0;
     const WAITING: i64 = 1;
     const COUNTDOWN: i64 = 2;
-    static UPDATE: Stock = Stock::new(
-        "gs_cloud_auto_update.gd",
-        &["step", "now", "_players", "_start_countdown", "_reset"],
-    );
     let hooks = UPDATE.own(node);
-    if hooks & 1 != 0 {
-        node.call("step", &[]);
-        return;
-    }
     let state = whole(node, "state");
     if state > COUNTDOWN {
         return;
@@ -274,13 +272,39 @@ impl INode for GSSimTelemetryNode {
 #[derive(GodotClass)]
 #[class(base=Node,init)]
 pub struct GSSimCloudAutoUpdateNode {
+    /// Seconds until a found update looks at the clock and the head count again.
+    wait: f64,
     base: Base<Node>,
+}
+#[godot_api]
+impl GSSimCloudAutoUpdateNode {
+    /// One pass of the state machine, now.
+    #[func(gd_self)]
+    fn step(this: Gd<Self>) {
+        update(&mut this.upcast::<Object>());
+    }
 }
 #[godot_api]
 impl INode for GSSimCloudAutoUpdateNode {
     fn process(&mut self, delta: f64) {
+        /// `players_fn` is the host's script: a waiting update must not ask it every frame.
+        const LOOK_EVERY: f64 = 0.25;
         let mut node = self.to_gd().upcast::<Object>();
+        if UPDATE.own(&node) & 1 != 0 {
+            let _free = self.base_mut();
+            node.call("step", &[]);
+            return;
+        }
+        if whole(&node, "state") == 0 {
+            self.wait = 0.0;
+        } else {
+            self.wait -= delta;
+            if self.wait > 0.0 {
+                return;
+            }
+            self.wait = LOOK_EVERY;
+        }
         let _free = self.base_mut();
-        update(&mut node, delta);
+        update(&mut node);
     }
 }

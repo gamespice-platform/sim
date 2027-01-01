@@ -341,7 +341,7 @@ fn record(game: &Obj, hulls: &Obj, tick: i64) {
     };
     let feet = round.bind().feet(game.get("players").to::<AnyDictionary>());
     #[cfg(feature = "hull_view")]
-    view.call("_check_grid", &[]);
+    crate::hull_view::check_grid(&mut view);
     #[cfg(feature = "hull_view")]
     if let Ok(native) = view
         .get("_native")
