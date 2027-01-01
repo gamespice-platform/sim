@@ -698,7 +698,7 @@ pub(crate) fn give(arsenal: &mut Obj, id: &StringName, full: bool) -> Obj {
                 &format!(
                     "Too heavy: {name} weighs {weight:.1} and you carry {current:.1} of {limit:.1}."
                 ),
-                "",
+                &id.to_string(),
             );
         }
     }

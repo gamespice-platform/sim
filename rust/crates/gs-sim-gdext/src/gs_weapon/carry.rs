@@ -138,8 +138,20 @@ pub(super) fn definition_weight(rules: &mut Obj, def: &Variant) -> f64 {
     if CARRY.own(rules) & 1 != 0 {
         return rules.call("weight_of", std::slice::from_ref(def)).to();
     }
-    def.try_to::<Obj>()
-        .map_or(0.0, |def| def.get("weight").to())
+    let Ok(def) = def.try_to::<Obj>() else {
+        return 0.0;
+    };
+    let factor = if CARRY.own(rules) & 2 != 0 {
+        rules.call("weight_factor", &[]).to::<f64>()
+    } else {
+        let mut factor = rules.get("multiplier").to::<f64>();
+        let mods = rules.get("_mods").to::<VarDictionary>();
+        for (_, modifier) in mods.iter_shared() {
+            factor *= modifier.to::<VarDictionary>().at("weight").to::<f64>();
+        }
+        factor
+    };
+    def.get("weight").to::<f64>() * factor
 }
 
 pub(crate) fn weight(arsenal: &Obj) -> f64 {

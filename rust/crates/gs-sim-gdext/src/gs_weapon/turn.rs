@@ -372,7 +372,7 @@ impl Turn<'_> {
             let mut pools = read::<VarDictionary>(&ammo, &self.k._pools);
             let have = pools
                 .get(pool)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0);
             let took = have.min(amount);
             pools.set(pool, have - took);
