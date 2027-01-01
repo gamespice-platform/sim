@@ -587,8 +587,19 @@ pub(crate) fn apply_toys(bridge: &mut Obj, level: StringName, ids: PackedInt64Ar
     }
     pair(bridge);
 }
+/// Murder Mystery and Hide-n-Seek send the level after the ids, and a reader takes a message without one.
+fn level_last(bridge: &Obj) -> bool {
+    MM.extends(bridge) || HS.extends(bridge)
+}
 pub(crate) fn read_toys(bridge: &mut Obj, r: &mut Reader) {
-    let level = StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8());
+    let last = level_last(bridge);
+    let text = |r: &mut Reader| {
+        StringName::from(&PackedByteArray::from(r.read_bytes(64)).get_string_from_utf8())
+    };
+    let mut level = StringName::default();
+    if !last {
+        level = text(r);
+    }
     let n = r.read_varint();
     if !(0..=256).contains(&n) {
         return;
@@ -596,6 +607,9 @@ pub(crate) fn read_toys(bridge: &mut Obj, r: &mut Reader) {
     let mut ids = PackedInt64Array::new();
     for _ in 0..n {
         ids.push(r.read_varint());
+    }
+    if last && !r.exhausted && r.end - r.bit_pos >= 8 {
+        level = text(r);
     }
     if !r.exhausted {
         apply_toys(bridge, level, ids);
@@ -621,10 +635,16 @@ pub(crate) fn register_toys(bridge: &mut Obj) -> PackedByteArray {
         }
     }
     let mut w = Writer::new();
-    write_text(&mut w, &level(&game).to_string(), 64);
+    let last = level_last(bridge);
+    if !last {
+        write_text(&mut w, &level(&game).to_string(), 64);
+    }
     w.write_varint(ids.len() as i64);
     for id in ids {
         w.write_varint(id.max(0));
+    }
+    if last {
+        write_text(&mut w, &level(&game).to_string(), 64);
     }
     let bytes = PackedByteArray::from(w.bytes);
     bridge.set("_toys_body", &bytes.to_variant());
