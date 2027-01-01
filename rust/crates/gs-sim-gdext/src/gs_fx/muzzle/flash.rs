@@ -326,6 +326,10 @@ pub(super) fn play(node: &mut Flash, lit: bool) {
         node.call("play", &[]);
         return;
     }
+    // The art's own switch, which its lamp follows; written only when a shot changes it.
+    if node.get("light_enable").booleanize() != lit {
+        node.set("light_enable", &lit.to_variant());
+    }
     if let Some(mut lamp) = node
         .get_node_or_null("Light")
         .and_then(|n| n.try_cast::<Node3D>().ok())
