@@ -674,10 +674,12 @@ impl GSSimPlaylotGame {
     }
     #[func(gd_self)]
     fn tick_once(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "tick_once");
         tick_once(this.upcast(), tick)
     }
     #[func(gd_self)]
     fn tick_timers_only(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "tick_timers_only");
         timers(this.upcast(), tick)
     }
     #[func(gd_self)]

@@ -221,6 +221,7 @@ pub(super) fn picked(bridge: &mut Obj, player_id: StringName, state: VarDictiona
 impl GSSimPlaylotNet {
     #[func(gd_self)]
     fn _select_tool(this: Gd<Self>, session_id: i64, id: StringName, tool_id: StringName) {
+        let _entered = crate::stock::entered(&this, "_select_tool");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             select(&mut bridge, &game, session_id, &id.to_variant(), &tool_id);
@@ -228,6 +229,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _give_weapon(this: Gd<Self>, session_id: i64, id: StringName, weapon_id: StringName) {
+        let _entered = crate::stock::entered(&this, "_give_weapon");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             give(&mut bridge, &game, session_id, &id.to_variant(), &weapon_id);
@@ -250,6 +252,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _sync_multi(this: Gd<Self>, session_id: i64, id: StringName) {
+        let _entered = crate::stock::entered(&this, "_sync_multi");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             sync(&mut bridge, &game, session_id, &id.to_variant());
@@ -257,6 +260,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _restore_tool_mode(this: Gd<Self>, session_id: i64, toy: Obj) {
+        let _entered = crate::stock::entered(&this, "_restore_tool_mode");
         restore(&mut this.upcast(), session_id, toy)
     }
 }

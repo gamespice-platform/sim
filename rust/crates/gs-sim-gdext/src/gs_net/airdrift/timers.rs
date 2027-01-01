@@ -290,6 +290,7 @@ pub(super) fn receive(bridge: &mut Obj, game: &Obj, kind: i64, r: &mut Reader) {
 impl GSSimAirdriftNet {
     #[func(gd_self)]
     fn _apply_timer(this: Gd<Self>, session_id: i64, state: Obj) {
+        let _entered = crate::stock::entered(&this, "_apply_timer");
         let mut bridge = this.upcast::<Object>();
         if let Some(game) = obj(&bridge, "game") {
             apply(&mut bridge, &game, session_id, &state);

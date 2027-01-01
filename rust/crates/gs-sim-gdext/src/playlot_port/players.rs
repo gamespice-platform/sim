@@ -350,6 +350,7 @@ impl GSSimPlaylotPlayer {
 
     #[func(gd_self)]
     fn step_controller(this: Gd<Self>, tick: i64, delta: f64) {
+        let _entered = crate::stock::entered(&this, "step_controller");
         move_player(&this.upcast(), tick, delta);
     }
 

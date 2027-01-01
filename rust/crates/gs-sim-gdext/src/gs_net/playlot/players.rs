@@ -178,6 +178,7 @@ impl GSSimPlaylotNet {
         display_name: GString,
         #[opt(default=StringName::default())] record_key: StringName,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "add_player");
         add(
             &mut this.upcast(),
             peer_id,
@@ -196,6 +197,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn remove_peer(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "remove_peer");
         let mut bridge = this.upcast();
         table(&bridge, "_ready_unseated").remove(peer_id);
         if let Some(id) = table(&bridge, "_player_of_peer").get(peer_id) {
@@ -204,10 +206,12 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn remove_player(this: Gd<Self>, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "remove_player");
         remove(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]
     fn _drop_toy(this: Gd<Self>, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "_drop_toy");
         drop_toy(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]

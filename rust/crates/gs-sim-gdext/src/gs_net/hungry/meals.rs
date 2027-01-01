@@ -264,18 +264,22 @@ pub(super) fn feed(world: &mut Obj, id: i64, mass: f64) -> bool {
 impl GSSimHungryWorldNode {
     #[func(gd_self)]
     fn _eat_food(this: Gd<Self>, mut monster: Obj, piece: Obj, grid_id: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_eat_food");
         food(&mut this.upcast(), &mut monster, &piece, grid_id)
     }
     #[func(gd_self)]
     fn _eat_fruit(this: Gd<Self>, mut monster: Obj, piece: Obj, grid_id: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_eat_fruit");
         fruit(&mut this.upcast(), &mut monster, &piece, grid_id)
     }
     #[func(gd_self)]
     fn _take_item(this: Gd<Self>, mut monster: Obj, grid_id: i64) -> bool {
+        let _entered = crate::stock::entered(&this, "_take_item");
         item(&mut this.upcast(), &mut monster, grid_id)
     }
     #[func(gd_self)]
     fn _absorb(this: Gd<Self>, eater: Obj, victim: Obj, rules: Obj) {
+        let _entered = crate::stock::entered(&this, "_absorb");
         absorb(&mut this.upcast(), &eater, &victim, &rules)
     }
     #[func(gd_self)]
@@ -284,10 +288,12 @@ impl GSSimHungryWorldNode {
         piece_id: i64,
         #[opt(default=Vector2::splat(f32::NAN))] from: Vector2,
     ) -> bool {
+        let _entered = crate::stock::entered(&this, "devour_piece");
         devour(&mut this.upcast(), piece_id, from)
     }
     #[func(gd_self)]
     fn feed_player(this: Gd<Self>, player_id: i64, mass: f64) -> bool {
+        let _entered = crate::stock::entered(&this, "feed_player");
         feed(&mut this.upcast(), player_id, mass)
     }
 }

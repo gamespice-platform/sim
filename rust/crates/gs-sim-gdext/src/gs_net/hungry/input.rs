@@ -128,6 +128,7 @@ pub struct GSSimHungrySampler {}
 impl GSSimHungrySampler {
     #[func]
     fn sample(&self, sampler: Obj, delta: f64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&sampler, "sample");
         sample(&sampler, delta)
     }
 }

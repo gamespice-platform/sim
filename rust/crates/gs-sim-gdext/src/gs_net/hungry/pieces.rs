@@ -321,14 +321,17 @@ pub(super) fn spawn(world: &mut Obj, id: i64, at: Vector2) {
 impl GSSimHungryWorldNode {
     #[func(gd_self)]
     fn add_player(this: Gd<Self>, id: i64, display_name: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "add_player");
         add(&mut this.upcast(), id, display_name)
     }
     #[func(gd_self)]
     fn remove_player(this: Gd<Self>, id: i64) {
+        let _entered = crate::stock::entered(&this, "remove_player");
         remove(&mut this.upcast(), id)
     }
     #[func(gd_self)]
     fn spawn(this: Gd<Self>, id: i64, #[opt(default=Vector2::INF)] at: Vector2) {
+        let _entered = crate::stock::entered(&this, "spawn");
         spawn(&mut this.upcast(), id, at)
     }
     #[func(gd_self)]
@@ -339,18 +342,22 @@ impl GSSimHungryWorldNode {
         mass: f64,
         #[opt(default = 0)] forced_id: i64,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "attach_piece");
         attach(&mut this.upcast(), &monster, at, mass, forced_id)
     }
     #[func(gd_self)]
     fn _destroy_piece(this: Gd<Self>, piece: Obj) {
+        let _entered = crate::stock::entered(&this, "_destroy_piece");
         destroy(&mut this.upcast(), &piece)
     }
     #[func(gd_self)]
     fn _grow(this: Gd<Self>, piece: Obj, mass: f64) {
+        let _entered = crate::stock::entered(&this, "_grow");
         grow(&mut this.upcast(), &piece, mass)
     }
     #[func(gd_self)]
     fn forget_piece(this: Gd<Self>, piece_id: i64) {
+        let _entered = crate::stock::entered(&this, "forget_piece");
         forget(&mut this.upcast(), piece_id)
     }
 }

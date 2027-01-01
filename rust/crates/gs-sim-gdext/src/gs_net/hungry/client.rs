@@ -373,22 +373,27 @@ impl INode2D for GSSimHungryClientNode {
 impl GSSimHungryClientNode {
     #[func(gd_self)]
     fn _local_player(this: Gd<Self>) -> i64 {
+        let _entered = crate::stock::entered(&this, "_local_player");
         local(&this.upcast())
     }
     #[func(gd_self)]
     fn _watched(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_watched");
         watched(&this.upcast())
     }
     #[func(gd_self)]
     fn _sample(this: Gd<Self>, #[opt(default = 0.)] delta: f64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_sample");
         sample(&mut this.upcast(), delta)
     }
     #[func(gd_self)]
     fn _watch_mass(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_watch_mass");
         mass(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _tick_offline(this: Gd<Self>, _delta: f64) {
+        let _entered = crate::stock::entered(&this, "_tick_offline");
         offline(&mut this.upcast());
     }
 }

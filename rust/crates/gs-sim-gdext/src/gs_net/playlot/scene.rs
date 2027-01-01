@@ -532,10 +532,12 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
 impl GSSimPlaylotNet {
     #[func(gd_self)]
     fn _admit(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_admit");
         admit(&mut this.upcast(), peer_id)
     }
     #[func(gd_self)]
     fn _tell_world_props(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_tell_world_props");
         props(&mut this.upcast(), peer_id)
     }
     #[func(gd_self)]
@@ -557,18 +559,22 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _register_toys(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_register_toys");
         register_toys(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _toy_entity(this: Gd<Self>, body: Option<Obj>, parent: Obj, net_id: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_toy_entity");
         toy(&mut this.upcast(), body, &parent, net_id)
     }
     #[func(gd_self)]
     fn _release_toys(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_release_toys");
         release(&mut this.upcast())
     }
     #[func(gd_self)]
     fn _apply_toys(this: Gd<Self>, told: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_apply_toys");
         toys(
             &mut this.upcast(),
             told.at("map_id").to(),
@@ -577,6 +583,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _pair_pending_toys(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_pair_pending_toys");
         pair(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -596,10 +603,12 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _apply_prop(this: Gd<Self>, info: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_apply_prop");
         apply_prop(&mut this.upcast(), &info)
     }
     #[func(gd_self)]
     fn _mirror_arrived(this: Gd<Self>, net_id: i64, behaviour: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "_mirror_arrived");
         arrived(&mut this.upcast(), net_id, behaviour.as_ref())
     }
 }

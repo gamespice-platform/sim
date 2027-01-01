@@ -253,18 +253,22 @@ impl GSSimPlaylotInventory {
         seq: i64,
         op: VarDictionary,
     ) {
+        let _entered = crate::stock::entered(&this, "_server_op");
         serve(&mut this.upcast(), peer, session, &key, seq, &op);
     }
     #[func(gd_self)]
     fn buy(this: Gd<Self>, peer: i64, session: i64, item: StringName) -> Variant {
+        let _entered = crate::stock::entered(&this, "buy");
         self::buy(&mut this.upcast(), peer, session, &item)
     }
     #[func(gd_self)]
     fn _on_ack(this: Gd<Self>, seq: i64, accepted: bool, reason: GString) {
+        let _entered = crate::stock::entered(&this, "_on_ack");
         received(&mut this.upcast(), seq, accepted, &reason)
     }
     #[func(gd_self)]
     fn _on_doc(this: Gd<Self>, through: i64, document: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_on_doc");
         adopt(&mut this.upcast(), through, &document)
     }
 }

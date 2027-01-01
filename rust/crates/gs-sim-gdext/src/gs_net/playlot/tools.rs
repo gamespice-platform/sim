@@ -487,6 +487,7 @@ impl GSSimPlaylotNet {
         id: StringName,
         request: VarDictionary,
     ) {
+        let _entered = crate::stock::entered(&this, "_on_arm");
         let mut bridge = this.upcast();
         if let Some(mut game) = obj(&bridge, "game") {
             arm(
@@ -501,6 +502,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _spawn_for(this: Gd<Self>, id: StringName, prop_id: StringName) {
+        let _entered = crate::stock::entered(&this, "_spawn_for");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             spawn(&mut bridge, &game, &id.to_variant(), &prop_id);
@@ -508,10 +510,12 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _set_tool_mode(this: Gd<Self>, session_id: i64, mode: StringName, payload: GString) {
+        let _entered = crate::stock::entered(&this, "_set_tool_mode");
         tool_mode(&mut this.upcast(), session_id, mode, payload)
     }
     #[func(gd_self)]
     fn _tell_selection(this: Gd<Self>, session_id: i64, report: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_tell_selection");
         selection(&mut this.upcast(), session_id, report)
     }
     #[func(gd_self)]
@@ -542,6 +546,7 @@ impl GSSimPlaylotNet {
         kind: GString,
         item_id: StringName,
     ) {
+        let _entered = crate::stock::entered(&this, "_set_multi_spawn");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             multi_spawn(
@@ -563,6 +568,7 @@ impl GSSimPlaylotNet {
         id: StringName,
         tool: StringName,
     ) {
+        let _entered = crate::stock::entered(&this, "_set_multi_mode");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             mode(
@@ -577,6 +583,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _multi_pick_refusal(this: Gd<Self>, kind: GString, item_id: StringName) -> GString {
+        let _entered = crate::stock::entered(&this, "_multi_pick_refusal");
         let mut bridge = this.upcast();
         obj(&bridge, "game").map_or_else(GString::new, |game| {
             GString::from(refusal(&mut bridge, &game, &kind, &item_id).as_str())

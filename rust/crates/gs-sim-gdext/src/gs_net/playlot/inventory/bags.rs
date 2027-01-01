@@ -179,6 +179,7 @@ pub(super) fn local(inventory: &mut Obj) -> Option<Obj> {
 impl GSSimPlaylotInventory {
     #[func(gd_self)]
     fn local_manager(this: Gd<Self>) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "local_manager");
         local(&mut this.upcast())
     }
     #[func(gd_self)]

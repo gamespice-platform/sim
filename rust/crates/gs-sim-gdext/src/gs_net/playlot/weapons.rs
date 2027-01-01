@@ -162,6 +162,7 @@ impl GSSimPlaylotWeaponNet {
     }
     #[func(gd_self)]
     fn watch(this: Gd<Self>, layer: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "watch");
         watch(this.upcast(), layer)
     }
     #[func(gd_self)]

@@ -318,6 +318,7 @@ pub struct GSSimPlaylotArenaNode {
 impl GSSimPlaylotArenaNode {
     #[func(gd_self)]
     fn tick(this: Gd<Self>, current_tick: i64, delta: f64) {
+        let _entered = crate::stock::entered(&this, "tick");
         let host = this.upcast::<Object>();
         if let Some(game) = child(&host, "game") {
             arena_turn(host, &game, current_tick, delta);
@@ -384,7 +385,7 @@ impl GSSimPlaylotDownsNode {
             let key = crate::gs_entity::key_for_id(&mut child(&game, "entity_table")?, entity);
             let players: AnyDictionary = game.get("players").try_to().ok()?;
             let state = state_of(&object(&players.get(&key.to_variant())?)?)?;
-            Some(super::vector(&state, "position"))
+            Some(crate::fps_state::value::<Vector3>(&state, "position"))
         };
         find().unwrap_or(Vector3::splat(1e9))
     }

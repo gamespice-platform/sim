@@ -372,35 +372,43 @@ pub(super) fn hello(inventory: &mut Obj, id: i64) {
 impl GSSimPlaylotInventory {
     #[func(gd_self)]
     fn bag_key(this: Gd<Self>, session_id: i64) -> StringName {
+        let _entered = crate::stock::entered(&this, "bag_key");
         bag(&this.upcast(), session_id)
     }
     #[func(gd_self)]
     fn admit(this: Gd<Self>, peer_id: i64, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "admit");
         admit(&mut this.upcast(), peer_id, session_id)
     }
     #[func(gd_self)]
     fn release(this: Gd<Self>, peer_id: i64, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "release");
         release(&mut this.upcast(), peer_id, session_id)
     }
     #[func(gd_self)]
     fn on_hello(this: Gd<Self>, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "on_hello");
         hello(&mut this.upcast(), session_id);
     }
 
     #[func(gd_self)]
     fn flush(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "flush");
         flush(this.upcast());
     }
     #[func(gd_self)]
     fn poll(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "poll");
         poll(this.upcast());
     }
     #[func(gd_self)]
     fn resync(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "resync");
         resync(&mut this.upcast());
     }
     #[func(gd_self)]
     fn _send_doc(this: Gd<Self>, peer_id: i64, key: StringName, through: i64) {
+        let _entered = crate::stock::entered(&this, "_send_doc");
         document(&mut this.upcast(), peer_id, key, through);
     }
     #[func(gd_self)]

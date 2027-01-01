@@ -537,6 +537,7 @@ impl GSSimPlaylotNet {
 
     #[func(gd_self)]
     fn _broadcast(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "_broadcast");
         broadcast(&this.upcast(), kind, &body);
     }
 
@@ -597,6 +598,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _pull_props(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_pull_props");
         pull(&this.upcast())
     }
 }

@@ -451,6 +451,7 @@ impl GSSimSpectatorHost {
     }
     #[func(gd_self)]
     fn toggle_roam(this: Gd<Self>, key: GString) -> Variant {
+        let _entered = crate::stock::entered(&this, "toggle_roam");
         toggle(&mut this.upcast(), &key)
     }
     #[func(gd_self)]

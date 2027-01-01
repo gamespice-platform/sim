@@ -366,10 +366,12 @@ pub(super) fn plant(
 impl GSSimHungryField {
     #[func(gd_self)]
     fn plant(this: Gd<Self>, centre: Vector2, count: i64, tier: i64, bounds: Rect2) -> Array<i64> {
+        let _entered = crate::stock::entered(&this, "plant");
         plant(&mut this.upcast(), centre, count, tier, bounds)
     }
     #[func(gd_self)]
     fn position_of(this: Gd<Self>, grid_id: i64) -> Vector2 {
+        let _entered = crate::stock::entered(&this, "position_of");
         position(&this.upcast(), grid_id)
     }
     #[func(gd_self)]
@@ -405,6 +407,7 @@ impl GSSimHungryField {
     /// Places up to each scatter's budget; the grid ids placed.
     #[func(gd_self)]
     fn refill(this: Gd<Self>) -> Array<i64> {
+        let _entered = crate::stock::entered(&this, "refill");
         scattered(&this.upcast())
     }
     #[func(gd_self)]

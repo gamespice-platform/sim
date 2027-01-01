@@ -95,6 +95,7 @@ impl GSSimChatRelay {
     }
     #[func(gd_self)]
     fn _enqueue(this: Gd<Self>, row: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_enqueue");
         enqueue(&mut this.upcast(), row)
     }
     #[func(gd_self)]

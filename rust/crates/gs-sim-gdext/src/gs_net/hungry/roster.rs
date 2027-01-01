@@ -250,20 +250,24 @@ impl GSSimHungryNet {
     }
     #[func(gd_self)]
     fn remove_peer(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "remove_peer");
         remove(&mut this.upcast(), peer_id)
     }
     #[func(gd_self)]
     fn _join_body(this: Gd<Self>, monster: Obj) -> PackedByteArray {
+        let _entered = crate::stock::entered(&this, "_join_body");
         body(&mut this.upcast(), &monster)
     }
     #[func(gd_self)]
     fn _announce(this: Gd<Self>, monster: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "_announce");
         if let Some(monster) = monster {
             announce(&mut this.upcast(), &monster)
         }
     }
     #[func(gd_self)]
     fn _ensure_monster(this: Gd<Self>, player_id: i64, display_name: GString) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_ensure_monster");
         let mut bridge = this.upcast();
         let mut world = obj(&bridge, "world")?;
         ensure(&mut bridge, &mut world, player_id, display_name)
@@ -279,6 +283,7 @@ impl GSSimHungryNet {
     }
     #[func(gd_self)]
     fn _apply_avatar(this: Gd<Self>, player_id: i64, mut reader: Gd<GSSimNetReader>) {
+        let _entered = crate::stock::entered(&this, "_apply_avatar");
         reader
             .bind_mut()
             .cursor(|r| avatar(&mut this.upcast(), player_id, r));

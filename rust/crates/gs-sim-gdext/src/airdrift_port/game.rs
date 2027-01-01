@@ -417,22 +417,27 @@ fn simulate(mut game: Obj, delta: f64) {
 impl GSSimAirdriftGame {
     #[func(gd_self)]
     fn tick_once(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "tick_once");
         tick_once(this.upcast(), tick)
     }
     #[func(gd_self)]
     fn tick_timers_only(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "tick_timers_only");
         timers(this.upcast(), tick)
     }
     #[func(gd_self)]
     fn _simulate_tick(this: Gd<Self>, step: f64) {
+        let _entered = crate::stock::entered(&this, "_simulate_tick");
         simulate(this.upcast(), step)
     }
     #[func(gd_self)]
     fn _feed_timers(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_feed_timers");
         feed(&mut this.upcast())
     }
     #[func(gd_self)]
     fn is_covered(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "is_covered");
         covered(&this.upcast())
     }
     #[func(gd_self)]

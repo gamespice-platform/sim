@@ -255,9 +255,9 @@ pub(super) fn checkpoint(bridge: &mut Obj, game: &Obj, id: &Variant, action: i64
             checkpoints.call(
                 "save",
                 vslice![
-                    state.get("position"),
-                    state.get("velocity"),
-                    state.get("yaw"),
+                    crate::fps_state::get(&state, "position"),
+                    crate::fps_state::get(&state, "velocity"),
+                    crate::fps_state::get(&state, "yaw"),
                     state.get("pitch"),
                     grounded,
                     crouched
@@ -297,14 +297,17 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _on_map_reply(this: Gd<Self>, peer_id: i64, payload: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_on_map_reply");
         reply(&mut this.upcast(), peer_id, payload)
     }
     #[func(gd_self)]
     fn _on_map_message(this: Gd<Self>, payload: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_on_map_message");
         receive(&mut this.upcast(), payload)
     }
     #[func(gd_self)]
     fn transit_text(this: Gd<Self>) -> GString {
+        let _entered = crate::stock::entered(&this, "transit_text");
         cover(&this.upcast())
     }
     #[func(gd_self)]
@@ -319,6 +322,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _apply_spectate(this: Gd<Self>, target: GString, mode: i64, name: GString) {
+        let _entered = crate::stock::entered(&this, "_apply_spectate");
         mirror(&mut this.upcast(), target, mode, name)
     }
     #[func(gd_self)]
@@ -329,6 +333,7 @@ impl GSSimAirdriftNet {
         id: StringName,
         step: i64,
     ) {
+        let _entered = crate::stock::entered(&this, "_on_spectate_asked");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             spectate(&mut bridge, &game, peer_id, session_id, id, step)
@@ -336,6 +341,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _checkpoint(this: Gd<Self>, id: StringName, action: i64) {
+        let _entered = crate::stock::entered(&this, "_checkpoint");
         let mut bridge = this.upcast();
         if let Some(game) = obj(&bridge, "game") {
             checkpoint(&mut bridge, &game, &id.to_variant(), action)

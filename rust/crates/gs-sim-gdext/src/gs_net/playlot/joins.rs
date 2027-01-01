@@ -330,6 +330,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _join_body(this: Gd<Self>, session_id: i64) -> PackedByteArray {
+        let _entered = crate::stock::entered(&this, "_join_body");
         join_body(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]
@@ -338,10 +339,12 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _mirror_owner(this: Gd<Self>, session_id: i64) -> i64 {
+        let _entered = crate::stock::entered(&this, "_mirror_owner");
         owner(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]
     fn _claim_local_player(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_claim_local_player");
         claim(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -350,6 +353,7 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _adopt_movement(this: Gd<Self>, movement: Vector3) {
+        let _entered = crate::stock::entered(&this, "_adopt_movement");
         let mut bridge = this.upcast::<Object>();
         if let Some(mut game) = obj(&bridge, "game") {
             adopt(&mut bridge, &mut game, movement);

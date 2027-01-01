@@ -1,6 +1,7 @@
 //! Which of a node's methods an addon's or a game's own class overrides, so a batch can do every stock row itself and call
 //! the script only for the rows that override the hook.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
@@ -43,6 +44,27 @@ pub(crate) fn beside(
     }
 }
 
+thread_local! {
+    /// The object and the hook whose own native method runs now.
+    static ENTERED: Cell<Option<(i64, &'static str)>> = const { Cell::new(None) };
+}
+
+/// Puts back what [`entered`] replaced.
+pub(crate) struct Entered(Option<(i64, &'static str)>);
+
+impl Drop for Entered {
+    fn drop(&mut self) {
+        ENTERED.set(self.0);
+    }
+}
+
+/// For a `#[func]` whose body is shared with Rust callers that ask a script's override first. Godot calls the native
+/// method of an overridden hook only for the override's own `super`, so while this lives [`Stock::own`] leaves `hook` of
+/// `of` out; otherwise the two would call each other until the stack is full.
+pub(crate) fn entered(of: &Gd<impl GodotClass>, hook: &'static str) -> Entered {
+    Entered(ENTERED.replace(Some((of.instance_id().to_i64(), hook))))
+}
+
 /// The hooks of one stock script. `file` is its file name: a class that extends it further is compared with it.
 pub(crate) struct Stock {
     file: &'static str,
@@ -69,11 +91,23 @@ impl Stock {
     }
 
     /// Bit `i` for the `i`th hook when `of`'s class overrides it. A class that does not extend the stock script has a bit
-    /// for every hook it declares.
+    /// for every hook it declares. The hook of `of` that is [`entered`] has none.
     pub(crate) fn own(&self, of: &Gd<impl Inherits<Object>>) -> u32 {
-        of.upcast_ref()
+        let bits = of
+            .upcast_ref()
             .get_script()
-            .map_or(0, |script| self.own_script(script))
+            .map_or(0, |script| self.own_script(script));
+        if bits == 0 {
+            return 0;
+        }
+        match ENTERED.get() {
+            Some((id, hook)) if id == of.upcast_ref().instance_id().to_i64() => self
+                .hooks
+                .iter()
+                .position(|name| *name == hook)
+                .map_or(bits, |i| bits & !(1 << i)),
+            _ => bits,
+        }
     }
 
     /// [`Stock::own`], asked of a script.

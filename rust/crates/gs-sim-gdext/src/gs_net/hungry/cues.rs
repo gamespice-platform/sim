@@ -395,6 +395,7 @@ impl GSSimHungryPresentation {
     }
     #[func(gd_self)]
     fn on_burst(this: Gd<Self>, at: Vector2, mine: bool) {
+        let _entered = crate::stock::entered(&this, "on_burst");
         burst(&mut this.upcast(), at, mine)
     }
     #[func(gd_self)]
@@ -415,6 +416,7 @@ impl GSSimHungryPresentation {
     }
     #[func(gd_self)]
     fn on_died(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "on_died");
         died(&mut this.upcast())
     }
     #[func(gd_self)]
@@ -423,6 +425,7 @@ impl GSSimHungryPresentation {
     }
     #[func(gd_self)]
     fn on_beacon(this: Gd<Self>, at: Vector2) -> i64 {
+        let _entered = crate::stock::entered(&this, "on_beacon");
         beacon(&mut this.upcast(), at)
     }
 }

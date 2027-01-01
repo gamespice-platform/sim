@@ -205,32 +205,39 @@ pub(super) fn position(shot: &Obj, tick: i64, rate: i64) -> Vector2 {
 impl GSSimHungryWorldNode {
     #[func(gd_self)]
     fn set_tick(this: Gd<Self>, value: i64) {
+        let _entered = crate::stock::entered(&this, "set_tick");
         tick(&mut this.upcast(), value)
     }
     #[func(gd_self)]
     fn adopt_world_size(this: Gd<Self>, value: Vector2) {
+        let _entered = crate::stock::entered(&this, "adopt_world_size");
         size(&mut this.upcast(), value)
     }
     #[func(gd_self)]
     fn adopt_layout(this: Gd<Self>, layout_id: StringName) {
+        let _entered = crate::stock::entered(&this, "adopt_layout");
         layout(&mut this.upcast(), layout_id)
     }
     #[func(gd_self)]
     fn adopt_field_seed(this: Gd<Self>, new_seed: i64) {
+        let _entered = crate::stock::entered(&this, "adopt_field_seed");
         seed(&mut this.upcast(), new_seed)
     }
     #[func(gd_self)]
     fn adopt_predicted(this: Gd<Self>, carried: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "adopt_predicted");
         if let Some(carried) = carried {
             rules(&mut this.upcast(), &carried)
         }
     }
     #[func(gd_self)]
     fn adopt_projectile(this: Gd<Self>, projectile: Option<Obj>) {
+        let _entered = crate::stock::entered(&this, "adopt_projectile");
         shot(&mut this.upcast(), &projectile.to_variant())
     }
     #[func(gd_self)]
     fn drop_projectile(this: Gd<Self>, shot_id: i64) {
+        let _entered = crate::stock::entered(&this, "drop_projectile");
         drop_shot(&mut this.upcast(), shot_id)
     }
 }

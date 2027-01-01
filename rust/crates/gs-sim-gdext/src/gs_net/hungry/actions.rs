@@ -476,18 +476,22 @@ impl GSSimHungryWorldNode {
     }
     #[func(gd_self)]
     fn _split(this: Gd<Self>, mut monster: Obj, command: Obj) -> i64 {
+        let _entered = crate::stock::entered(&this, "_split");
         split(&mut this.upcast(), &mut monster, &command)
     }
     #[func(gd_self)]
     fn _throw(this: Gd<Self>, mut monster: Obj, command: Obj) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_throw");
         throw(&mut this.upcast(), &mut monster, &command)
     }
     #[func(gd_self)]
     fn _eject(this: Gd<Self>, mut monster: Obj, command: Obj) -> i64 {
+        let _entered = crate::stock::entered(&this, "_eject");
         eject(&mut this.upcast(), &mut monster, &command)
     }
     #[func(gd_self)]
     fn _land(this: Gd<Self>, shot: Obj, at: Vector2, hit_player: i64) {
+        let _entered = crate::stock::entered(&this, "_land");
         land(&mut this.upcast(), shot, at, hit_player)
     }
     #[func(gd_self)]
@@ -497,12 +501,14 @@ impl GSSimHungryWorldNode {
         by_player: i64,
         #[opt(default = 0)] into: i64,
     ) -> i64 {
+        let _entered = crate::stock::entered(&this, "burst");
         monster.map_or(0, |mut m| {
             burst(&mut this.upcast(), &mut m, by_player, into)
         })
     }
     #[func(gd_self)]
     fn _delay_merge(this: Gd<Self>, parent: Obj, child: Obj) {
+        let _entered = crate::stock::entered(&this, "_delay_merge");
         let mut world = this.upcast();
         if let Some(rules) = rules(&world) {
             delay(&mut world, &parent, &child, &rules);

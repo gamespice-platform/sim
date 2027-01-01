@@ -218,6 +218,7 @@ impl GSSimGameModuleNode {
     }
     #[func(gd_self)]
     fn _welcome(this: Gd<Self>, session: Obj) {
+        let _entered = crate::stock::entered(&this, "_welcome");
         welcome(&mut this.upcast(), &session)
     }
     #[func(gd_self)]
@@ -300,10 +301,12 @@ impl GSSimGameModuleNode {
     }
     #[func(gd_self)]
     fn _stat_key(this: Gd<Self>, player_id: i64) -> StringName {
+        let _entered = crate::stock::entered(&this, "_stat_key");
         key(&this.upcast(), player_id)
     }
     #[func(gd_self)]
     fn _note_mass(this: Gd<Self>, player_id: i64) {
+        let _entered = crate::stock::entered(&this, "_note_mass");
         note_mass(&mut this.upcast(), player_id)
     }
     #[func(gd_self)]

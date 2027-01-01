@@ -540,10 +540,12 @@ impl GSSimHungryNet {
     }
     #[func(gd_self)]
     fn _broadcast(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "_broadcast");
         broadcast(&this.upcast(), kind, &body);
     }
     #[func(gd_self)]
     fn _tell(this: Gd<Self>, peer: i64, kind: i64, body: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "_tell");
         tell(&this.upcast(), peer, kind, &body);
     }
     #[func(gd_self)]

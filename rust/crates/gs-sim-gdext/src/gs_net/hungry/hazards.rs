@@ -116,14 +116,17 @@ impl GSSimHungryHazards {
     }
     #[func(gd_self)]
     fn _on_placements_changed(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "_on_placements_changed");
         changed(&mut this.upcast())
     }
     #[func(gd_self)]
     fn adopt(this: Gd<Self>, place_id: i64, hazard_id: StringName, at: Vector2) {
+        let _entered = crate::stock::entered(&this, "adopt");
         adopt(&mut this.upcast(), place_id, hazard_id, at)
     }
     #[func(gd_self)]
     fn drop(this: Gd<Self>, place_id: i64) {
+        let _entered = crate::stock::entered(&this, "drop");
         clear(&mut this.upcast(), place_id)
     }
     #[func(gd_self)]

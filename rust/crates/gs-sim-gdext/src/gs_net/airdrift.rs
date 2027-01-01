@@ -490,6 +490,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _broadcast(this: Gd<Self>, kind: i64, body: PackedByteArray) {
+        let _entered = crate::stock::entered(&this, "_broadcast");
         broadcast(&this.upcast(), kind, &body)
     }
     #[func(gd_self)]
@@ -538,10 +539,12 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn in_transit(this: Gd<Self>) -> bool {
+        let _entered = crate::stock::entered(&this, "in_transit");
         in_transit(&this.upcast())
     }
     #[func(gd_self)]
     fn feed_client_timers(this: Gd<Self>, tick: i64) {
+        let _entered = crate::stock::entered(&this, "feed_client_timers");
         timers(this.upcast(), tick)
     }
     #[func(gd_self)]

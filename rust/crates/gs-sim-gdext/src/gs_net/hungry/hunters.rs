@@ -178,6 +178,7 @@ impl GSSimHungryHunters {
     /// What gs-npc and the director call player `id`, spelled once.
     #[func(gd_self)]
     fn _tag(this: Gd<Self>, id: i64) -> StringName {
+        let _entered = crate::stock::entered(&this, "_tag");
         tag(&mut this.upcast(), id)
     }
     /// Where a candidate is, in gs-npc's plane; `Vector3.INF` when it has gone.
@@ -190,10 +191,12 @@ impl GSSimHungryHunters {
     }
     #[func(gd_self)]
     fn _on_players_changed(this: Gd<Self>, ids: PackedInt64Array) {
+        let _entered = crate::stock::entered(&this, "_on_players_changed");
         players(&mut this.upcast(), ids)
     }
     #[func(gd_self)]
     fn _apply_meetings(this: Gd<Self>, monsters: AnyArray, met: PackedInt64Array) {
+        let _entered = crate::stock::entered(&this, "_apply_meetings");
         meetings(&mut this.upcast(), monsters, met)
     }
     #[func(gd_self)]
@@ -213,6 +216,7 @@ impl GSSimHungryHunters {
         radius: f64,
         alive: bool,
     ) {
+        let _entered = crate::stock::entered(&this, "adopt");
         adopt(&mut this.upcast(), wire_id, kind, at, radius, alive)
     }
     #[func(gd_self)]

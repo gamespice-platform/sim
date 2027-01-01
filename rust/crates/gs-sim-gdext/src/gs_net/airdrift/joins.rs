@@ -544,6 +544,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _admit(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_admit");
         admit(&mut this.upcast(), peer_id)
     }
     #[func(gd_self)]
@@ -564,6 +565,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _join_body(this: Gd<Self>, session_id: i64) -> PackedByteArray {
+        let _entered = crate::stock::entered(&this, "_join_body");
         join_body(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]

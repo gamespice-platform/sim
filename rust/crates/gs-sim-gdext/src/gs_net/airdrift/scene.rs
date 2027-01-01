@@ -295,6 +295,7 @@ impl GSSimAirdriftNet {
         #[opt(default=None)] avatar: Option<Obj>,
         #[opt(default=StringName::default())] record_key: StringName,
     ) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "add_player");
         add(
             &mut this.upcast(),
             peer_id,
@@ -306,6 +307,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn remove_peer(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "remove_peer");
         let mut bridge = this.upcast::<Object>();
         bridge
             .get("_ready_unseated")
@@ -321,6 +323,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn remove_player(this: Gd<Self>, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "remove_player");
         remove(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]
@@ -364,6 +367,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn dress(this: Gd<Self>, session_id: i64, avatar: Option<Obj>) -> bool {
+        let _entered = crate::stock::entered(&this, "dress");
         avatar.is_some_and(|v| dress(&mut this.upcast(), session_id, &v))
     }
     #[func(gd_self)]
@@ -377,6 +381,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn peer_for_player(this: Gd<Self>, session_id: i64) -> i64 {
+        let _entered = crate::stock::entered(&this, "peer_for_player");
         peer(&this.upcast(), session_id)
     }
     #[func(gd_self)]
@@ -404,10 +409,12 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _mirror_hunter(this: Gd<Self>, info: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_mirror_hunter");
         hunter(&mut this.upcast(), &info)
     }
     #[func(gd_self)]
     fn _drop_hunter_mirror(this: Gd<Self>, net_id: i64) {
+        let _entered = crate::stock::entered(&this, "_drop_hunter_mirror");
         drop_hunter(&mut this.upcast(), net_id)
     }
     #[func(gd_self)]

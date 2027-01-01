@@ -167,6 +167,7 @@ impl INode2D for GSSimHungryRiderNode {
 impl GSSimHungryRiderNode {
     #[func(gd_self)]
     fn resize(this: Gd<Self>, radius: f64) {
+        let _entered = crate::stock::entered(&this, "resize");
         resize(&mut this.upcast(), radius);
     }
     #[func(gd_self)]

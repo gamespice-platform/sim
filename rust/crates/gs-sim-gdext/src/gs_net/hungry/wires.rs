@@ -539,6 +539,7 @@ impl GSSimHungryNet {
     }
     #[func(gd_self)]
     fn _admit(this: Gd<Self>, peer_id: i64, player_id: i64) {
+        let _entered = crate::stock::entered(&this, "_admit");
         admit(&mut this.upcast(), peer_id, player_id);
     }
     #[func(gd_self)]
@@ -555,14 +556,17 @@ impl GSSimHungryNet {
     }
     #[func(gd_self)]
     fn _build_piece_entity(this: Gd<Self>, piece: Obj, peer_id: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_build_piece_entity");
         build(&mut this.upcast(), &piece, peer_id)
     }
     #[func(gd_self)]
     fn _mirror_match_entity(this: Gd<Self>, net_id: i64) -> Variant {
+        let _entered = crate::stock::entered(&this, "_mirror_match_entity");
         match_entity(&mut this.upcast(), net_id).unwrap_or_default()
     }
     #[func(gd_self)]
     fn _release_piece_entity(this: Gd<Self>, piece_id: i64, announce: bool) -> i64 {
+        let _entered = crate::stock::entered(&this, "_release_piece_entity");
         release(&mut this.upcast(), piece_id, announce)
     }
     #[func(gd_self)]
