@@ -184,9 +184,6 @@ pub(crate) fn prepare_grid(_interest: &mut Obj, _identities: &Variant) {}
 
 #[cfg(feature = "interest")]
 pub(crate) fn grid_candidates(interest: &Obj, observer: &Variant, identities: &Variant) -> Variant {
-    if whole(interest, "far_every") <= 1 {
-        return identities.clone();
-    }
     let Ok(view) = observer.try_to::<Obj>() else {
         return Variant::nil();
     };
@@ -587,6 +584,9 @@ pub(crate) fn thin(
             ],
         );
         return out;
+    }
+    if whole(interest, "far_every") <= 1 {
+        return entities.clone();
     }
     let Ok(view) = observer.try_to::<Obj>() else {
         return entities.clone();
