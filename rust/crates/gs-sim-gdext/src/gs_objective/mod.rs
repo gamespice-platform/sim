@@ -176,7 +176,8 @@ fn gates(this: &mut Gd<GSSimObjectives>, objects: &AnyArray, own: &[u8], made: &
         let gate = gate.try_to::<Callable>().ok().filter(Callable::is_valid);
         let mut teams = u64::MAX;
         if asks || gate.is_some() {
-            for team in this.bind().teams_met(i) {
+            let met = this.bind().teams_met(i);
+            for team in met {
                 let team_v = team.to_variant();
                 let may = match &gate {
                     _ if asks => object.call("team_allowed", &[team_v]),
