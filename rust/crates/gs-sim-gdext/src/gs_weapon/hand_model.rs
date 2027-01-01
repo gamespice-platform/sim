@@ -749,6 +749,7 @@ impl GSSimRigHooks {
 
     #[func]
     fn aw_equip_head(mut model: Obj, art: Option<Obj>, reuse: bool) -> Option<Obj> {
+        let _entered = crate::stock::entered(&model, "_equip_head");
         first(&mut model, art, reuse, false)
     }
 }

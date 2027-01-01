@@ -334,7 +334,10 @@ pub(super) fn report(fx: &mut Gd<Node3D>, id: &StringName, kind: &StringName, at
     }
     let class = class(id, kind);
     if layered(fx, id, kind, &class, at) {
-        fx.emit_signal("heard", vslice![single(id, &class)]);
+        // An override that plays the layers through super has told of them already.
+        if AUDIO.own(fx) & 1024 == 0 {
+            fx.emit_signal("heard", vslice![single(id, &class)]);
+        }
         return;
     }
     let far = if crate::shot_play::away(fx, at).is_some_and(|d| d > 60.0)
@@ -465,10 +468,12 @@ impl GSSimRigHooks {
     }
     #[func]
     fn zee_report(mut fx: Gd<Node3D>, id: StringName, kind: StringName, at: Vector3) {
+        let _entered = crate::stock::entered(&fx, "_report");
         report(&mut fx, &id, &kind, at)
     }
     #[func]
     fn zee_schedule_case(mut fx: Gd<Node3D>, at: Vector3, delay: f64) {
+        let _entered = crate::stock::entered(&fx, "_schedule_casing");
         casing(&mut fx, at, delay)
     }
     #[func]
@@ -485,6 +490,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn zee_layered(mut fx: Gd<Node3D>, id: StringName, kind: StringName, at: Vector3) -> bool {
+        let _entered = crate::stock::entered(&fx, "_layered");
         let class = class(&id, &kind);
         let played = layered(&mut fx, &id, &kind, &class, at);
         if played {

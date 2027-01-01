@@ -419,18 +419,22 @@ impl GSSimRigHooks {
     }
     #[func]
     fn equip_cache_key(mut view: Obj, art: Obj) -> GString {
+        let _entered = crate::stock::entered(&view, "_equip_key");
         key(&mut view, &art)
     }
     #[func]
     fn equip_cache_note(mut view: Obj, art: Obj) {
+        let _entered = crate::stock::entered(&view, "_note_built");
         note(&mut view, &art)
     }
     #[func]
     fn equip_cache_stow(mut view: Obj) {
+        let _entered = crate::stock::entered(&view, "_stow");
         stow(&mut view)
     }
     #[func]
     fn equip_cache_unstow(mut view: Obj, key: GString) -> bool {
+        let _entered = crate::stock::entered(&view, "_unstow");
         unstow(&mut view, key)
     }
 }

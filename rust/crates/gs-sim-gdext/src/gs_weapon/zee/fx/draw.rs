@@ -448,12 +448,13 @@ fn pack(
     };
     let key = GString::from(format!("{category}/{name}/{first}").as_str());
     let mut flashes = fx.get("_pack_flashes").to::<VarDictionary>();
-    if !flashes.contains_key(&key)
-        || flashes
-            .at(&key)
-            .try_to::<Fx>()
-            .is_ok_and(|node| !node.is_instance_valid())
-    {
+    // A freed flash no longer converts to a node; a stored null (no such flash in the pack) stays as it is.
+    if flashes.get(&key).is_none_or(|kept| {
+        !kept.is_nil()
+            && !kept
+                .try_to::<Fx>()
+                .is_ok_and(|node| node.is_instance_valid())
+    }) {
         let made = crate::gs_weapon::muzzle::attach(
             fx,
             category,

@@ -189,6 +189,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn world_matte(mut model: Gun, art: Obj) {
+        let _entered = crate::stock::entered(&model, "_apply_matte");
         apply(&mut model, &art)
     }
     #[func]

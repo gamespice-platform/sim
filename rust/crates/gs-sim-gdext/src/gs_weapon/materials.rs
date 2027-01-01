@@ -473,6 +473,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn model_material(mut view: Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
+        let _entered = crate::stock::entered(&view, "_view_material");
         material(&mut view, source, zee)
     }
     #[func]
@@ -481,6 +482,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn aw_tints(mut view: Obj, art: Obj) {
+        let _entered = crate::stock::entered(&view, "_set_view_tints");
         tints(&mut view, &art)
     }
 }

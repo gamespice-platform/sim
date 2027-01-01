@@ -205,6 +205,7 @@ impl GSSimRigHooks {
     }
     #[func]
     fn aw_casing(mut fx: Fx, at: Vector3) {
+        let _entered = crate::stock::entered(&fx, "_play_casing");
         sound(&mut fx, at)
     }
 }

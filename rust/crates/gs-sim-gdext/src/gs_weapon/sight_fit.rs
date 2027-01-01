@@ -845,14 +845,17 @@ impl GSSimRigHooks {
     }
     #[func]
     fn model_sight(mut view: Obj, art: Obj, zee: bool) {
+        let _entered = crate::stock::entered(&view, "_fit_sight");
         sight(&mut view, &art, zee)
     }
     #[func]
     fn model_sight_line(mut view: Obj, art: Obj) {
+        let _entered = crate::stock::entered(&view, "_fit_sight_line");
         line(&mut view, &art, false)
     }
     #[func]
     fn model_sight_cut(mut view: Obj, art: Obj) {
+        let _entered = crate::stock::entered(&view, "_cut_sight");
         cut(&mut view, &art, false)
     }
 }
