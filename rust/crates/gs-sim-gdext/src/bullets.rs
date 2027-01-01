@@ -4,6 +4,7 @@
 //! `expired`, `tracer` and `rewinding`; any handler may add or drop bullets.
 
 use crate::bullet_flight::{spheres, v3, vector};
+use crate::drop_rays::GSSimDropRays;
 use crate::roster_tick::field;
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -18,6 +19,9 @@ type Obj = Gd<Object>;
 /// The methods of a `GSTracePhysics` that decide what a ray meets: a class that overrides one has every bullet cast by the
 /// game, except that `_world_ray` may differ when the class has `batch_mask() -> int`, every layer its world ray ever tests.
 static TRACE: Stock = Stock::new("gs_trace_physics.gd", &["ray", "_world_ray"]);
+/// Fatal Contact's trace: its mask also holds the jail glass, and what its observer acts on is the lying weapons.
+static GLASS: Stock = Stock::new("fc_glass_trace.gd", &["batch_mask", "watched_bounds"]);
+static DROPS: Stock = Stock::new("gs_weapon_drops_push.gd", &["bounds"]);
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -36,8 +40,39 @@ names! {
     cast_fn, rewind_fn, restore_fn, rewound_bounds_fn, hit, expired, tracer, rewinding, _fly_tick, _remove,
     // The `GSWeaponBulletWorld`, its combat manager's trace.
     combat, trace, _world, collision_mask, exclude_rids, ray_observer, batch_mask, watched_bounds,
+    glass, glass_mask, drops, drops_observer, bounds, _rays, is_authority, rules, shootable,
     // A tuning, a cast's answer, the hitbox sets.
     bullet_gravity, drag, max_range, falloff_start, falloff_min, position, bounds_offset, bounds_radius, bounds_centre, GSHitboxSet,
+}
+
+fn relaxed(value: &Variant) -> i64 {
+    value.try_to_relaxed::<i64>().unwrap_or(0)
+}
+
+/// What a glass trace's `ray_observer` acts on: `[centres, radii]` of the lying weapons a shot can push. Empty for an
+/// observer that is not the trace's own.
+fn lying(trace: &Obj, k: &Names) -> VarArray {
+    let Ok(mut drops) = trace.get(&k.drops).try_to::<Obj>() else {
+        return VarArray::new();
+    };
+    if trace.get(&k.ray_observer) != trace.get(&k.drops_observer) {
+        return VarArray::new();
+    }
+    if !DROPS.extends(&drops) || DROPS.own(&drops) != 0 {
+        return drops
+            .call(&k.bounds, &[])
+            .try_to::<VarArray>()
+            .unwrap_or_default();
+    }
+    let on = drops.get(&k.is_authority).booleanize()
+        && drops
+            .get(&k.rules)
+            .try_to::<Obj>()
+            .is_ok_and(|rules| rules.get(&k.shootable).booleanize());
+    match drops.get(&k._rays).try_to::<Gd<GSSimDropRays>>() {
+        Ok(rays) if on => rays.bind().bounds(),
+        _ => varray![&PackedVector3Array::new(), &PackedFloat64Array::new()],
+    }
 }
 
 struct Row {
@@ -302,7 +337,19 @@ impl GSSimBullets {
         if own & 1 != 0 {
             return false;
         }
-        let mask = if trace.has_method(&k.batch_mask) {
+        // The glass trace's own two answers are read here; a class that overrides one is asked.
+        let glass = if GLASS.extends(&trace) {
+            !GLASS.own(&trace)
+        } else {
+            0
+        };
+        let mask = if glass & 1 != 0 {
+            let more = trace
+                .get(&k.glass)
+                .try_to::<Obj>()
+                .map_or(0, |g| relaxed(&g.get(&k.glass_mask)));
+            (relaxed(&trace.get(&k.collision_mask)) | more).to_variant()
+        } else if trace.has_method(&k.batch_mask) {
             trace.call(&k.batch_mask, &[])
         } else if own & 2 != 0 {
             return false;
@@ -316,7 +363,9 @@ impl GSSimBullets {
             .try_to::<Callable>()
             .is_ok_and(|c| c.is_valid());
         if observed {
-            if trace.has_method(&k.watched_bounds)
+            if glass & 2 != 0 {
+                watched = lying(&trace, k);
+            } else if trace.has_method(&k.watched_bounds)
                 && let Ok(found) = trace.call(&k.watched_bounds, &[]).try_to::<VarArray>()
             {
                 watched = found;

@@ -65,7 +65,7 @@ impl GSSimDropRays {
 
     /// A sphere round each box, in the order added: [centres, radii].
     #[func]
-    fn bounds(&self) -> VarArray {
+    pub(crate) fn bounds(&self) -> VarArray {
         crate::calls::hit("GSSimDropRays.bounds");
         let mut centres = PackedVector3Array::new();
         let mut radii = PackedFloat64Array::new();
