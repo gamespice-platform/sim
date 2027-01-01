@@ -532,10 +532,12 @@ pub(crate) fn late(model: &mut Model) {
 impl GSSimRigHooks {
     #[func]
     fn aw_support_for(mut model: Model, art: Obj) -> Vector3 {
+        let _entered = crate::stock::entered(&model, "_support_point_for");
         support_point(&mut model, &art)
     }
     #[func]
     fn aw_support_changed(mut model: Model) {
+        let _entered = crate::stock::entered(&model, "_support_changed");
         if let Ok(art) = model.get("_art").try_to::<Obj>() {
             let point = model.get("_support_local").to::<Vector3>();
             support(&mut model, &art, point);
@@ -543,24 +545,29 @@ impl GSSimRigHooks {
     }
     #[func]
     fn aw_shadows(mut model: Model) {
+        let _entered = crate::stock::entered(&model, "_apply_shadows");
         shadows(&mut model)
     }
     #[func]
     fn aw_motion(mut model: Model) {
+        let _entered = crate::stock::entered(&model, "_cache_motion");
         if let Ok(art) = model.get("_art").try_to::<Obj>() {
             motion(&mut model, &art)
         }
     }
     #[func]
     fn aw_clear_models(mut model: Model) {
+        let _entered = crate::stock::entered(&model, "_clear_models");
         clear(&mut model)
     }
     #[func]
     fn aw_deferred(mut model: Model) {
+        let _entered = crate::stock::entered(&model, "_build_deferred");
         deferred(&mut model)
     }
     #[func]
     fn aw_late(mut model: Model) {
+        let _entered = crate::stock::entered(&model, "_finish_late_mount");
         late(&mut model)
     }
     #[func]
