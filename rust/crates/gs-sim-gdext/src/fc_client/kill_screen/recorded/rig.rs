@@ -163,7 +163,17 @@ pub(super) fn park(screen: &mut Gd<Node>, mut rig: Gd<Node3D>) {
             );
         }
     }
-    while pool.call("size", &[]).to::<i64>() > 10 {
+    let cap = if screen
+        .get("_replay_hitch")
+        .try_to::<Script>()
+        .ok()
+        .is_some_and(|script| flag(&script, "killview_cache"))
+    {
+        10
+    } else {
+        4
+    };
+    while pool.call("size", &[]).to::<i64>() > cap {
         if let Ok(mut old) = pool.call("pop_front", &[]).try_to::<Gd<Node>>()
             && !old.is_queued_for_deletion()
         {

@@ -28,7 +28,7 @@ fn read_id(screen: &Script) -> i64 {
         && let Ok(data) = target.call("describe", &[]).try_to::<VarDictionary>()
         && let Some(killer) = data.get("killer")
     {
-        return killer.to();
+        return crate::net_glue::int(&killer);
     }
     let Some(mut buffer) = obj(&target, "buffer") else {
         return 0;
@@ -50,7 +50,7 @@ fn read_id(screen: &Script) -> i64 {
     data.get("data")
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .and_then(|v| v.get("killer"))
-        .map_or(0, |v| v.to())
+        .map_or(0, |v| crate::net_glue::int(&v))
 }
 
 fn recoil(screen: &Script) {
