@@ -323,10 +323,12 @@ impl GSSimFcVehicles {
     }
     #[func(gd_self)]
     fn honk(this: Gd<Self>, mut player: Obj) {
+        let _entered = crate::stock::entered(&this, "honk");
         action(&mut this.upcast(), &mut player, 2);
     }
     #[func(gd_self)]
     fn next_seat(this: Gd<Self>, mut player: Obj) {
+        let _entered = crate::stock::entered(&this, "next_seat");
         action(&mut this.upcast(), &mut player, 1);
     }
     #[func(gd_self)]

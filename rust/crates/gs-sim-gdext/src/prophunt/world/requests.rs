@@ -410,10 +410,12 @@ impl GSSimPhPlayer {
 impl GSSimPhGame {
     #[func(gd_self)]
     fn queue_disguise(this: Gd<Self>, id: StringName) {
+        let _entered = crate::stock::entered(&this, "queue_disguise");
         queue(&mut this.upcast(), &id, false)
     }
     #[func(gd_self)]
     fn queue_reveal(this: Gd<Self>, id: StringName) {
+        let _entered = crate::stock::entered(&this, "queue_reveal");
         queue(&mut this.upcast(), &id, true)
     }
     #[func(gd_self)]
