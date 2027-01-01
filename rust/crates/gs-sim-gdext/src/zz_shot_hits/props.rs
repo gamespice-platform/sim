@@ -31,7 +31,7 @@ pub(crate) fn factor(crates: &mut Obj, id: i64, key: &str, low: f64, high: f64) 
     let item = object(&game, "loot")
         .and_then(|loot| loot.get("entries").to::<VarDictionary>().get(id))
         .and_then(|row| row.to::<VarDictionary>().get("item"))
-        .and_then(|value| value.try_to::<StringName>().ok())
+        .and_then(|value| value.try_to_relaxed::<StringName>().ok())
         .unwrap_or_default();
     let Some(mut boxes) = object(&game, "boxes")
         .filter(|boxes| boxes.get("types").to::<VarDictionary>().contains_key(&item))

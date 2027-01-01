@@ -181,7 +181,7 @@ fn apply(manager: &mut Obj) {
     let names = mixer.get("bus_names").to::<godot::builtin::AnyArray>();
     let bus = names
         .get(1)
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .unwrap_or_else(|| StringName::from("Music"));
     let index = AudioServer::singleton().get_bus_index(&bus);
     if index < 0 {

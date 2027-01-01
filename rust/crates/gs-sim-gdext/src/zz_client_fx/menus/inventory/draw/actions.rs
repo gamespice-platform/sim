@@ -185,7 +185,7 @@ fn dragged(data: &Variant) -> Option<StringName> {
     data.try_to::<VarDictionary>()
         .ok()?
         .get("zz_inv")?
-        .try_to()
+        .try_to_relaxed()
         .ok()
 }
 

@@ -255,7 +255,7 @@ fn perceive(
             let args = [value, list.clone(), now.to_variant(), cap.to_variant()];
             let after: StringName = senses
                 .call(&k.update_target, &args)
-                .try_to()
+                .try_to_relaxed()
                 .unwrap_or_default();
             write(
                 &mut npc,

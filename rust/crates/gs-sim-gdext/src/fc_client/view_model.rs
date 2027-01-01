@@ -43,7 +43,7 @@ const VIEW_DEGREES: f64 = 0.35;
 type Script = Gd<Object>;
 
 fn ask<T: FromGodot>(of: &Script, name: &StringName) -> Option<T> {
-    of.clone().call(name, &[]).try_to().ok()
+    of.clone().call(name, &[]).try_to_relaxed().ok()
 }
 
 fn yes(of: &Script, name: &StringName) -> bool {

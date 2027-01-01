@@ -72,7 +72,7 @@ fn initial(panel: &mut Panel, voter: &GString, custom: bool) -> GString {
             .get(voter)
             .and_then(|v| v.try_to::<VarDictionary>().ok())
             .and_then(|row| row.get("name"))
-            .and_then(|v| v.try_to::<GString>().ok())
+            .and_then(|v| v.try_to_relaxed::<GString>().ok())
             .unwrap_or_default();
         let clean:String=name.to_string().chars().filter(|ch| !matches!(*ch,'\0'..='\u{1f}'|'\u{7f}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'|'\u{feff}')).collect();
         if clean.trim().is_empty() {

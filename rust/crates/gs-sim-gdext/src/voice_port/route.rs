@@ -174,7 +174,7 @@ pub(crate) fn capture_frame(chat: &Obj, bytes: PackedByteArray) {
     let Some(mut bridge) = field(chat, "bridge") else {
         return;
     };
-    let Ok(method) = chat.get("voice_method").try_to::<StringName>() else {
+    let Ok(method) = chat.get("voice_method").try_to_relaxed::<StringName>() else {
         return;
     };
     if !bridge.has_method(&method) {

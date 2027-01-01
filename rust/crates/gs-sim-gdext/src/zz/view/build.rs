@@ -331,7 +331,7 @@ fn stock(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
     owner.set("kind", &kind.to_variant());
     owner.set("variant", &variant.to_variant());
     let look = look(&view, kind, variant);
-    let Some(body) = look.get("body").and_then(|v| v.try_to::<StringName>().ok()) else {
+    let Some(body) = look.get("body").and_then(|v| v.try_to_relaxed::<StringName>().ok()) else {
         return;
     };
     owner.set("_look", &look.to_variant());

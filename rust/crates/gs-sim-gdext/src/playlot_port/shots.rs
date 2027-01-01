@@ -402,7 +402,7 @@ pub(super) fn prop_for(spawner: &Gd<Object>, node: &Gd<Node>) -> Option<Gd<Objec
 /// `Playlot.npc_id_of`: the candidate id an armed NPC is known by.
 fn npc_id(k: &Keys, entity: &Gd<Object>) -> StringName {
     if entity.has_meta(&k.pg_npc_id) {
-        return entity.get_meta(&k.pg_npc_id).try_to().unwrap_or_default();
+        return entity.get_meta(&k.pg_npc_id).try_to_relaxed().unwrap_or_default();
     }
     let id = StringName::from(&format!("n{}", entity.instance_id().to_i64()));
     entity.clone().set_meta(&k.pg_npc_id, &id.to_variant());

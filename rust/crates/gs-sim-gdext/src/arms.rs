@@ -142,7 +142,7 @@ impl GSSimViewArms {
         crate::any_dict::read(kinds)
             .get(&id)
             .or_else(|| crate::any_dict::read(poses).get(&pose.to_variant()))
-            .and_then(|v| v.try_to::<StringName>().ok())
+            .and_then(|v| v.try_to_relaxed::<StringName>().ok())
             .unwrap_or_else(|| StringName::from("rifle"))
     }
 

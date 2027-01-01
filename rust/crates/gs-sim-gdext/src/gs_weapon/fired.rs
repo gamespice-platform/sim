@@ -278,7 +278,7 @@ pub(crate) fn loaded_round(arsenal: &Gd<Object>, weapon: &StringName) -> Option<
     }
     KEYS.with(|k| {
         let loaded = entry(arsenal, &k.loaded_ammo, weapon)
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .unwrap_or_default();
         round_for(arsenal, weapon, &loaded, k)
     })
@@ -303,7 +303,7 @@ fn stamp(
     k: &Keys,
 ) {
     let loaded = entry(arsenal, &k.loaded_ammo, weapon)
-        .try_to::<StringName>()
+        .try_to_relaxed::<StringName>()
         .unwrap_or_default();
     let simulated = held::<Object>(arsenal, &k.ballistics_rules)
         .is_some_and(|r| read::<bool>(&r, &k.enabled))

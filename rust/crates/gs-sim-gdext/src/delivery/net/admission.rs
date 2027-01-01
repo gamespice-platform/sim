@@ -107,7 +107,7 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
     }
     let name = dict(bridge, "_player_of_peer")
         .get(peer)
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .unwrap_or_default();
     if name.is_empty() {
         if peer > 0 {

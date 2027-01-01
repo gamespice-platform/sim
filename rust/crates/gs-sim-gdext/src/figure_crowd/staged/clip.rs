@@ -29,7 +29,7 @@ fn played(k: &Kit, n: &Names, f: &mut Script) {
     let wanted = field::<VarArray>(f, &b._st_wanted).unwrap_or_default();
     let clip: StringName = wanted
         .get(0)
-        .and_then(|name| name.try_to().ok())
+        .and_then(|name| name.try_to_relaxed().ok())
         .unwrap_or_default();
     let rate: f64 = wanted
         .get(1)

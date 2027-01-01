@@ -182,7 +182,7 @@ pub(crate) fn reserve(arsenal: &Gd<Object>, kind: &Variant) -> Option<i64> {
         };
         let mut store: Gd<Object> = store.try_to().ok()?;
         if STORE.extends(&store) && STORE.own(&store) == 0 {
-            let kind = kind.try_to::<StringName>().ok()?.to_variant();
+            let kind = kind.try_to_relaxed::<StringName>().ok()?.to_variant();
             return read_dict(&store, &k._pools)
                 .get(&kind)
                 .map_or(Some(0), |n| n.try_to().ok());

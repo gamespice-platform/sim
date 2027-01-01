@@ -114,7 +114,7 @@ struct Ads {
 }
 
 fn ads(rules: &Gd<Object>, id: &Variant) -> Option<Ads> {
-    let row = super::ads::aim_row(rules, &id.try_to::<StringName>().ok()?)
+    let row = super::ads::aim_row(rules, &id.try_to_relaxed::<StringName>().ok()?)
         .try_to::<AnyArray>()
         .ok()?;
     let n = row.get(0)?.try_to::<PackedFloat64Array>().ok()?;

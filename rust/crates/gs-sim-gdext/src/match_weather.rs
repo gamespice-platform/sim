@@ -517,7 +517,7 @@ impl GSSimMatchWeather {
                 self.climate.to_variant(),
             ],
         )
-        .try_to::<StringName>()
+        .try_to_relaxed::<StringName>()
         .map_or_else(|_| String::new(), |kind| kind.to_string())
     }
 

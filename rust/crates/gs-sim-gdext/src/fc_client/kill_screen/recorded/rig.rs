@@ -338,7 +338,7 @@ fn hands(
     let kind = kinds
         .get(&id)
         .or_else(|| poses.get(&pose))
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .unwrap_or_else(|| "rifle".into());
     follow.fit_fingers(&arms, grip, kind, Some(model));
 }

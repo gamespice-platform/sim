@@ -214,7 +214,7 @@ impl Car {
         }
         self.ammo = Some(ammo);
         for gun in &self.guns {
-            let id = gun.try_to::<StringName>().unwrap_or_default();
+            let id = gun.try_to_relaxed::<StringName>().unwrap_or_default();
             let left = crate::script_answers::gun(mounts, &id).rounds.to_variant();
             self.audio.call("observe_ammo", &[gun.clone(), left]);
         }

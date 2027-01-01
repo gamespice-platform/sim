@@ -260,7 +260,7 @@ fn meta<T: FromGodot>(of: &Gd<Node3D>, name: &StringName, otherwise: T) -> T {
     if !of.has_meta(name) {
         return otherwise;
     }
-    of.get_meta(name).try_to().unwrap_or(otherwise)
+    of.get_meta(name).try_to_relaxed().unwrap_or(otherwise)
 }
 
 /// The red-dot root `sight` is or holds. By its meta, not its name: added beside the last gun's it is renamed.

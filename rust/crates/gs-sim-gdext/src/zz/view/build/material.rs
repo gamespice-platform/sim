@@ -48,7 +48,7 @@ fn load(path: &GString) -> Option<Gd<Texture2D>> {
 fn atlas(view: &Gd<Script>, look: &VarDictionary, body: &StringName) -> Variant {
     let mut name = table(view, "ATLAS_OF")
         .get(body)
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .unwrap_or_else(|| StringName::from("basic"));
     let mut path = table(view, "ATLASES")
         .get(&name)

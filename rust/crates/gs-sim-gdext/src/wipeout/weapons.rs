@@ -33,7 +33,7 @@ pub(super) fn toys_live(toys: &Obj) -> bool {
 
 fn weapon(slot: &Obj) -> StringName {
     if SLOT.own(slot) != 0 || !SLOT.extends(slot) {
-        return slot.clone().call("id", &[]).try_to().unwrap_or_default();
+        return slot.clone().call("id", &[]).try_to_relaxed().unwrap_or_default();
     }
     child(slot, "def")
         .and_then(|def| def.get("id").try_to().ok())

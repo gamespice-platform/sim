@@ -279,7 +279,7 @@ fn model(node: &Obj, actor: i64, peer: i64) {
         return;
     };
     let id = get(node, "_models", actor)
-        .try_to::<GString>()
+        .try_to_relaxed::<GString>()
         .unwrap_or_default();
     out.set("id", &id.to_variant());
     publish(node, actor, peer, out, "game.avatar_model");

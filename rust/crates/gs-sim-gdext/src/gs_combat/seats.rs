@@ -844,7 +844,7 @@ impl<'a> Turn<'a> {
                 let costs = dictionary(&table, &o.multipliers);
                 let mut new: Vec<StringName> = costs
                     .keys_shared()
-                    .filter_map(|g| g.try_to::<StringName>().ok())
+                    .filter_map(|g| g.try_to_relaxed::<StringName>().ok())
                     .filter(|g| !st.group_at.contains_key(g))
                     .collect();
                 new.sort_by_cached_key(ToString::to_string);

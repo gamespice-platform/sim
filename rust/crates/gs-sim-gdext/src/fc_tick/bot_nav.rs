@@ -107,7 +107,7 @@ fn imported(map: &Gd<Object>, method: &StringName) -> bool {
     if MAP.extends(map) && MAP.own(map) == 0 {
         return map
             .get("manifest_path")
-            .try_to::<GString>()
+            .try_to_relaxed::<GString>()
             .is_ok_and(|s| !s.is_empty());
     }
     yes(map, method)

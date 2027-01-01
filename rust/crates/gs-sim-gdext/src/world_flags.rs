@@ -63,7 +63,7 @@ pub(crate) struct Flags {
 }
 
 fn get<T: FromGodot>(from: &Gd<Object>, name: &StringName) -> Option<T> {
-    from.get(name).try_to::<T>().ok()
+    from.get(name).try_to_relaxed::<T>().ok()
 }
 
 impl Flags {

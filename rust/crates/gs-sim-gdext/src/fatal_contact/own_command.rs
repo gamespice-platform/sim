@@ -374,5 +374,5 @@ fn in_hand(k: &Keys, player: Option<&Obj>, tick: i64, weapons: &VarDictionary) -
 }
 
 fn ask<T: FromGodot + Default>(of: &mut Obj, method: &StringName, args: &[Variant]) -> T {
-    of.call(method, args).try_to().unwrap_or_default()
+    of.call(method, args).try_to_relaxed().unwrap_or_default()
 }

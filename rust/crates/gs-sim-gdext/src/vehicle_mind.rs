@@ -609,7 +609,7 @@ fn pick(vehicle: &Gd<Object>, may_drive: bool, empty: bool) -> Option<StringName
             1
         };
         if first[kind].is_none() {
-            first[kind] = id.try_to::<StringName>().ok().filter(|v| !v.is_empty())
+            first[kind] = id.try_to_relaxed::<StringName>().ok().filter(|v| !v.is_empty())
         }
     }
     if may_drive && empty && first[2].is_some() {
@@ -646,7 +646,7 @@ pub(crate) fn board(
             .ok()?;
         return Some((
             found.get("vehicle")?.try_to().ok()?,
-            found.get("seat")?.try_to().ok()?,
+            found.get("seat")?.try_to_relaxed().ok()?,
         ));
     }
     choose(crew, at, team, &vehicles, drive, ride, person)
@@ -698,7 +698,7 @@ fn choose(
         }
         let seat = if told {
             crew.call("pick_seat", vslice![vehicle, drive])
-                .try_to::<StringName>()
+                .try_to_relaxed::<StringName>()
                 .ok()
                 .filter(|seat| !seat.is_empty())
         } else {

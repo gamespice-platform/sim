@@ -583,7 +583,7 @@ impl Pass<'_> {
         if state.get(&k.surface) != before || state.get(&k.modifiers) != c.get(&k.last_modifiers) {
             // The change of a crouch is an edge of the tick's row, not this report's.
             let crouched = f[CROUCH] > 0.001;
-            let before: StringName = before.try_to().unwrap_or_default();
+            let before: StringName = before.try_to_relaxed().unwrap_or_default();
             controller_row::report(c, crouched, &before);
         }
         let replaying: bool = read(c, &k.replaying);

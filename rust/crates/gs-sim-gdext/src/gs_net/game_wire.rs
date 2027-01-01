@@ -351,7 +351,7 @@ impl GSSimNetMessage {
     #[func(gd_self)]
     fn _type_name(this: Gd<Self>) -> StringName {
         crate::net_packets::stock_name(&this.upcast())
-            .and_then(|v| v.try_to().ok())
+            .and_then(|v| v.try_to_relaxed().ok())
             .unwrap_or_default()
     }
     #[func(gd_self)]

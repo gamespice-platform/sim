@@ -197,7 +197,7 @@ impl GSSimAudioDesk {
             let same = b
                 .playing
                 .get(&handle)
-                .is_some_and(|v| v.try_to::<StringName>().is_ok_and(|v| v == id));
+                .is_some_and(|v| v.try_to_relaxed::<StringName>().is_ok_and(|v| v == id));
             if same && let Ok(handle) = handle.try_to::<i64>() {
                 crate::audio_nodes::stop(&mut manager, handle);
             }

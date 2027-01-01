@@ -88,7 +88,7 @@ thread_local! {
 
 /// Calls `name`, `None` when it returned no `T`.
 pub(super) fn ask<T: FromGodot>(of: &Script, name: &StringName, args: &[Variant]) -> Option<T> {
-    of.clone().call(name, args).try_to().ok()
+    of.clone().call(name, args).try_to_relaxed().ok()
 }
 
 /// Calls `name` for what it does.
@@ -206,7 +206,7 @@ impl Parts {
         fn part<T: FromGodot>(given: &VarDictionary, key: &str) -> Result<T, String> {
             given
                 .get(key)
-                .and_then(|v| v.try_to::<T>().ok())
+                .and_then(|v| v.try_to_relaxed::<T>().ok())
                 .ok_or_else(|| format!("GSSimFcClientLoop.setup: \"{key}\" is missing"))
         }
         let glow: Script = part(given, "glow")?;

@@ -247,7 +247,7 @@ fn surface(native: &Obj) -> Callable {
             .filter(Callable::is_valid)
             .and_then(|call| {
                 crate::port_gs_physics::told(&call, &collider.to_variant())
-                    .try_to::<StringName>()
+                    .try_to_relaxed::<StringName>()
                     .ok()
             })
             .unwrap_or_default();

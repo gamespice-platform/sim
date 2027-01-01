@@ -87,7 +87,7 @@ pub(super) fn keys(native: &GSSimWipeoutAfter, player: &Obj, delta: f64) {
         return;
     }
     if let Some(wrapper) = child(player, "_solo_after")
-        && let Ok(meta) = wrapper.get("_settling").try_to::<StringName>()
+        && let Ok(meta) = wrapper.get("_settling").try_to_relaxed::<StringName>()
         && player.has_meta(&meta)
     {
         #[cfg(all(

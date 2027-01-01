@@ -115,7 +115,7 @@ impl GSSimAirdriftCrew {
         crate::calls::hit("GSSimAirdriftCrew.voters");
         let mut out = Array::new();
         for (id, player) in players.iter_shared() {
-            let Ok(id) = id.try_to::<StringName>() else {
+            let Ok(id) = id.try_to_relaxed::<StringName>() else {
                 continue;
             };
             if id == ghost || object(&player).is_some_and(|p| p.get("is_bot").booleanize()) {

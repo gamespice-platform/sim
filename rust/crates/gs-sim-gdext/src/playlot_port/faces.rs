@@ -267,7 +267,7 @@ fn hold_of(k: &Keys, player: &mut Gd<Node>) -> i64 {
     } else {
         model.get(&k.equipped_id)
     };
-    let id = id.try_to::<StringName>().unwrap_or_default();
+    let id = id.try_to_relaxed::<StringName>().unwrap_or_default();
     if id != read::<StringName>(player, &k.hold_id) {
         player.call(&k.look_up_hold, &[id.to_variant()]);
     }

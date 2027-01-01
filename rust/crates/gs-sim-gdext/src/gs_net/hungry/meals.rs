@@ -117,7 +117,7 @@ fn item(world: &mut Obj, monster: &mut Obj, id: i64) -> bool {
                 .iter_shared()
             {
                 if let Ok(row) = row.try_to::<Obj>()
-                    && let Ok(id) = row.get("id").try_to::<StringName>()
+                    && let Ok(id) = row.get("id").try_to_relaxed::<StringName>()
                     && !id.is_empty()
                 {
                     indexed.set(&id, &row);

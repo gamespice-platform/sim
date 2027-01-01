@@ -82,7 +82,7 @@ fn child(obj: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
 }
 
 fn field<T: FromGodot>(obj: &Gd<Object>, name: &StringName) -> Option<T> {
-    obj.get(name).try_to::<T>().ok()
+    obj.get(name).try_to_relaxed::<T>().ok()
 }
 
 fn yes(obj: &Gd<Object>, name: &StringName) -> bool {

@@ -257,7 +257,7 @@ impl Paint<'_> {
             let transport = self
                 .fig
                 .get_or_nil("transport")
-                .try_to::<GString>()
+                .try_to_relaxed::<GString>()
                 .unwrap_or_default()
                 .to_string();
             self.label(

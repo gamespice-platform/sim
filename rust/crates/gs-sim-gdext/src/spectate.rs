@@ -90,7 +90,10 @@ impl GSSimSpectate {
         crate::calls::hit("GSSimSpectate.due");
         let mut out = Dictionary::<GString, i64>::new();
         for (key, view) in views.iter_shared() {
-            let (Ok(key), Ok(view)) = (key.try_to::<GString>(), view.try_to::<Gd<Object>>()) else {
+            let (Ok(key), Ok(view)) = (
+                key.try_to_relaxed::<GString>(),
+                view.try_to::<Gd<Object>>(),
+            ) else {
                 continue;
             };
             let what =
@@ -136,7 +139,10 @@ impl GSSimSpectate {
         crate::calls::hit("GSSimSpectate.turns");
         let mut out = PackedStringArray::new();
         for (name, view) in views.iter_shared() {
-            let (Ok(key), Ok(view)) = (name.try_to::<GString>(), view.try_to::<Gd<Object>>())
+            let (Ok(key), Ok(view)) = (
+                name.try_to_relaxed::<GString>(),
+                view.try_to::<Gd<Object>>(),
+            )
             else {
                 continue;
             };

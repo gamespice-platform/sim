@@ -54,7 +54,7 @@ fn object(v: &Variant) -> Option<Gd<Object>> {
 }
 
 fn read<T: FromGodot>(from: &Gd<Object>, name: &StringName) -> Option<T> {
-    from.get(name).try_to::<T>().ok()
+    from.get(name).try_to_relaxed::<T>().ok()
 }
 
 fn number(from: &Gd<Object>, name: &StringName) -> Option<f64> {

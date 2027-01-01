@@ -440,7 +440,7 @@ fn release(b: &Bound, handle: &Variant) {
         return;
     };
     b.voice_base.clone().remove(handle);
-    if id.try_to::<StringName>().is_ok_and(|id| !id.is_empty()) {
+    if id.try_to_relaxed::<StringName>().is_ok_and(|id| !id.is_empty()) {
         let left = (count(&b.concurrent, &id) - 1).max(0);
         b.concurrent.clone().set(&id, left);
     }
@@ -676,11 +676,11 @@ impl GSSimAudioDesk {
         let variants: Array<GString> = def.get(&n.variants).try_to().unwrap_or_default();
         let path = match desk::pick_variant(variants.len(), roll_a) {
             Some(i) => variants.at(i),
-            None => def.get(&n.path).try_to().unwrap_or_default(),
+            None => def.get(&n.path).try_to_relaxed().unwrap_or_default(),
         };
         let voice = Voice {
             path,
-            bus: def.get(&n.bus).try_to().unwrap_or_default(),
+            bus: def.get(&n.bus).try_to_relaxed().unwrap_or_default(),
             volume_db: desk::start_gain_db(gain_db, ask.volume),
             pitch: desk::start_pitch(own_pitch, ask.pitch),
             kind: if ask.positioned {

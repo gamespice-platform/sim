@@ -56,7 +56,7 @@ fn ring(client: &Obj) -> Array<StringName> {
 }
 
 fn tool(client: &Obj) -> StringName {
-    client.get("tool").try_to().unwrap_or_default()
+    client.get("tool").try_to_relaxed().unwrap_or_default()
 }
 
 fn set_flag(client: &mut Obj, field: &str, on: bool) {
@@ -240,7 +240,7 @@ pub(super) fn cancel(client: &mut Obj) {
 fn step_of(wheel: &Obj, event: &Gd<InputEvent>) -> i64 {
     let actions = InputMap::singleton();
     let hit = |field: &str| {
-        let name: StringName = wheel.get(field).try_to().unwrap_or_default();
+        let name: StringName = wheel.get(field).try_to_relaxed().unwrap_or_default();
         actions.has_action(&name) && event.is_action_pressed(&name)
     };
     if hit("next_action") {

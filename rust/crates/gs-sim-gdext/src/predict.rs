@@ -178,12 +178,12 @@ fn part_of(part: &VarArray, slots: &mut Vec<StringName>) -> Option<Part> {
         return None;
     }
     let mut rows = Vec::new();
-    for row in part.at(4).try_to::<VarArray>().ok()?.iter_shared() {
-        let row = row.try_to::<VarArray>().ok()?;
+    for row in part.at(4).try_to_relaxed::<VarArray>().ok()?.iter_shared() {
+        let row = row.try_to_relaxed::<VarArray>().ok()?;
         if row.len() != 4 {
             return None;
         }
-        let property = row.at(0).try_to::<StringName>().ok()?;
+        let property = row.at(0).try_to_relaxed::<StringName>().ok()?;
         let spec = row.at(3).try_to::<PackedFloat64Array>().ok()?;
         rows.push(Row {
             slot: slot_of(slots, &property),
@@ -434,7 +434,7 @@ impl GSSimPredictor {
         let mut held = Vec::with_capacity(parts.len());
         for part in parts.iter_shared() {
             let Some(part) = part
-                .try_to::<VarArray>()
+                .try_to_relaxed::<VarArray>()
                 .ok()
                 .and_then(|p| part_of(&p, &mut slots))
             else {

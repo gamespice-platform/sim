@@ -752,7 +752,10 @@ fn groups_of(k: &Keys, resolver: &Obj) -> (GroupScales, Vec<StringName>) {
     }
     if let Some(groups) = held::<Object>(resolver, &k.hit_groups) {
         for (name, scale) in dictionary(&groups, &k.multipliers).iter_shared() {
-            let (Ok(name), Ok(scale)) = (name.try_to::<StringName>(), scale.try_to_relaxed::<f64>()) else {
+            let (Ok(name), Ok(scale)) = (
+                name.try_to_relaxed::<StringName>(),
+                scale.try_to_relaxed::<f64>(),
+            ) else {
                 continue;
             };
             let group = numbered(&name, &mut own);

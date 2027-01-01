@@ -22,7 +22,7 @@ fn constants(file: &str, key: &str) -> VarDictionary {
 pub(super) fn stream(cue: &StringName, id: &StringName) -> Option<Gd<AudioStream>> {
     let mut name = CUES
         .with(|c| c.get(cue))
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .unwrap_or_default();
     if name.is_empty() && cue.to_string().starts_with("hit_") {
         name = "impact".into();

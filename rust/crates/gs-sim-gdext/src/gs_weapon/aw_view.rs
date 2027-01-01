@@ -188,7 +188,7 @@ pub(super) fn charge(view: &mut Obj, fraction: f64, strain: f64) {
     };
     let thrown = view.get("_art").try_to::<Obj>().is_ok_and(|a| {
         a.get("pose")
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .is_ok_and(|p| p == "thrown")
     });
     let strain = if thrown {
@@ -474,7 +474,7 @@ fn carry(world: &mut Obj) {
         && current.is_nil()
         && world
             .get("_carry_for")
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .is_ok_and(|name| name == "off")
     {
         return;

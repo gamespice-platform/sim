@@ -89,7 +89,7 @@ fn fill(s: &Special, delta: f64) {
     let mut blame: VarDictionary = z.get(&s.m.blame);
     let mut anyone = false;
     for key in z.survivors().keys_array().iter_shared() {
-        let id = key.try_to::<StringName>().unwrap_or_default();
+        let id = key.try_to_relaxed::<StringName>().unwrap_or_default();
         let gap = s.gap(&id);
         if gap > near {
             continue;
@@ -136,7 +136,7 @@ fn most_blamed(s: &Special) -> StringName {
     let mut best = StringName::default();
     let mut most = -1.0;
     for (key, value) in blame.iter_shared() {
-        let id = key.try_to::<StringName>().unwrap_or_default();
+        let id = key.try_to_relaxed::<StringName>().unwrap_or_default();
         let share = value.try_to_relaxed::<f64>().unwrap_or(0.0);
         if share > most && z.survivor_is(&id, "alive") {
             most = share;

@@ -467,7 +467,7 @@ impl GSSimFlights {
         if let Some(row) = self.rows.last_mut() {
             row.passing.owner = owner;
         }
-        let Ok(kind) = spawn.get("id").try_to::<StringName>() else {
+        let Ok(kind) = spawn.get("id").try_to_relaxed::<StringName>() else {
             return;
         };
         let thrown: Vector3 = spawn.get("velocity").try_to().unwrap_or(velocity);

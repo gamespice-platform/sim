@@ -99,7 +99,7 @@ fn roster(module: &mut Obj) {
     let wanted = crate::gs_bot::quota::wanted(quota, humans, slots);
     while (keys.len() as i64) < wanted {
         let name = crate::gs_bot::quota::pick(module, &world, &drivers, "name");
-        let Ok(key) = bridge.call("add_bot", vslice![name]).try_to::<StringName>() else {
+        let Ok(key) = bridge.call("add_bot", vslice![name]).try_to_relaxed::<StringName>() else {
             break;
         };
         keys.push(&key);

@@ -1030,7 +1030,7 @@ impl SlideVoice {
                 trim_db: voice.trim_db,
                 gain_db: voice.gain_db,
                 pitch: voice.pitch,
-                surface: of(&state, &word("surface")).try_to().ok()?,
+                surface: of(&state, &word("surface")).try_to_relaxed().ok()?,
                 opts: of(&state, &word("opts")).try_to().ok()?,
             })
         });
@@ -1146,7 +1146,7 @@ fn still_silent(
         return false;
     }
     let (Ok(surface), Ok(opts)) = (
-        of(&state, "surface").try_to::<StringName>(),
+        of(&state, "surface").try_to_relaxed::<StringName>(),
         of(&state, "opts").try_to::<VarDictionary>(),
     ) else {
         return false;

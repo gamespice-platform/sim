@@ -125,7 +125,7 @@ impl Impacts {
             self.headroom_db
         };
         let level = heard.volume_db + if body { -10.0 } else { -8.0 } + make_up;
-        voice.set_bus(&owner.get("bus").try_to::<StringName>().unwrap_or_default());
+        voice.set_bus(&owner.get("bus").try_to_relaxed::<StringName>().unwrap_or_default());
         voice.set_stream(&played);
         voice.set_volume_db(level as f32);
         voice.set_max_db((3.0 + make_up) as f32);

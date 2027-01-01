@@ -28,7 +28,7 @@ struct Body {
 }
 
 fn field<T: FromGodot>(obj: &Gd<Object>, name: &StringName) -> Option<T> {
-    obj.get(name).try_to::<T>().ok()
+    obj.get(name).try_to_relaxed::<T>().ok()
 }
 
 /// What a caller last saw of the target in one rig row.

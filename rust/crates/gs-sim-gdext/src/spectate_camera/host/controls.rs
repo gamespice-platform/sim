@@ -407,7 +407,7 @@ impl INode for GSSimSpectatorHost {
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {
         let node = self.to_gd().upcast::<Node>();
         let mut host = node.clone().upcast::<Object>();
-        let Ok(key) = host.get("tap_key").try_to::<GString>() else {
+        let Ok(key) = host.get("tap_key").try_to_relaxed::<GString>() else {
             return;
         };
         if key.is_empty() || !next(&event) {

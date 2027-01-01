@@ -39,7 +39,7 @@ pub(super) fn modern(id: &StringName) -> StringName {
     let lookup = |name: &StringName| {
         crate::any_dict::element(&rows.get(name)?)
             .get("stand")?
-            .try_to()
+            .try_to_relaxed()
             .ok()
     };
     if let Some(stand) = lookup(id) {
@@ -56,7 +56,7 @@ fn named(id: &StringName, table: &VarDictionary) -> Option<StringName> {
     table
         .keys_array()
         .iter_shared()
-        .filter_map(|key| key.try_to::<StringName>().ok())
+        .filter_map(|key| key.try_to_relaxed::<StringName>().ok())
         .filter(|key| text.ends_with(&format!("_{key}")))
         .max_by_key(|key| key.to_string().len())
 }

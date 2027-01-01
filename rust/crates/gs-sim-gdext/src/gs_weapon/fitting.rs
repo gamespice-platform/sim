@@ -262,7 +262,7 @@ pub(crate) fn from_state(class: &mut Obj, data: &VarDictionary) -> Option<Obj> {
     let id = data
         .get("weapon")
         .unwrap_or_else(|| GString::new().to_variant())
-        .try_to::<GString>()
+        .try_to_relaxed::<GString>()
         .ok()?;
     let mounts = data
         .get("mounts")
@@ -272,8 +272,8 @@ pub(crate) fn from_state(class: &mut Obj, data: &VarDictionary) -> Option<Obj> {
     let fit = fitting(class, &StringName::from(&id).to_variant());
     let mut fitted = fit.get("_fitted").to::<VarDictionary>();
     for (key, value) in mounts.iter_shared() {
-        let key = StringName::from(&key.try_to::<GString>().ok()?);
-        let value = StringName::from(&value.try_to::<GString>().ok()?);
+        let key = StringName::from(&key.try_to_relaxed::<GString>().ok()?);
+        let value = StringName::from(&value.try_to_relaxed::<GString>().ok()?);
         fitted.set(&key, &value);
     }
     Some(fit)
@@ -449,7 +449,7 @@ fn conform(catalogue: &mut Obj, def: &Obj, requested: &Obj) -> Option<Obj> {
     let mut mounts = raw
         .keys_array()
         .iter_shared()
-        .filter_map(|m| m.try_to::<StringName>().ok())
+        .filter_map(|m| m.try_to_relaxed::<StringName>().ok())
         .collect::<Vec<_>>();
     mounts.sort_by_key(|m| m.to_string());
     let mut accepted: Vec<(StringName, Array<StringName>)> = Vec::new();

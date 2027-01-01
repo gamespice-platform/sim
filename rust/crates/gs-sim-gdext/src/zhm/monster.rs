@@ -288,7 +288,7 @@ fn hunted(host: &mut Gd<Object>, k: &MonsterKeys) -> Vec<Victim> {
                     return None;
                 }
                 Some(Victim {
-                    id: id.try_to().ok()?,
+                    id: id.try_to_relaxed().ok()?,
                     at: row.get("position")?.try_to().ok()?,
                 })
             })

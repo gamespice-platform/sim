@@ -565,7 +565,7 @@ impl GSSimDeliveryStandIns {
             .try_to::<AnyArray>()
             .ok()?
             .iter_shared()
-            .filter_map(|id| id.try_to().ok())
+            .filter_map(|id| id.try_to_relaxed().ok())
             .collect();
         let mut rules = game.clone();
         let open: Vec<&StringName> = order

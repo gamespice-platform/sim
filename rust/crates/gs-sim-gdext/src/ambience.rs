@@ -138,7 +138,7 @@ fn held(holders: &VarDictionary, key: &Variant) -> VarDictionary {
 }
 
 fn read<T: FromGodot + Default>(o: &Gd<Object>, name: &StringName) -> T {
-    o.get(name).try_to().unwrap_or_default()
+    o.get(name).try_to_relaxed().unwrap_or_default()
 }
 
 /// The voices' player settings: through the desk when the manager and its sink are the stock ones, else the game's own
@@ -378,7 +378,7 @@ impl GSSimAmbience {
         let n = &self.names;
         voices.iter_shared().any(|(key, value)| {
             let voice: VarDictionary = value.try_to().unwrap_or_default();
-            let id: Option<StringName> = voice.get(&n.key_id).and_then(|v| v.try_to().ok());
+            let id: Option<StringName> = voice.get(&n.key_id).and_then(|v| v.try_to_relaxed().ok());
             id.as_ref() == Some(bed)
                 && real(&voice, &n.key_target) > 0.0
                 && key.try_to::<i64>().is_ok_and(|h| sound.playing(h))

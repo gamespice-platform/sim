@@ -37,7 +37,7 @@ pub(crate) fn flag(o: &Gd<Object>, name: &str) -> bool {
 }
 
 pub(crate) fn text(o: &Gd<Object>, name: &str) -> GString {
-    o.get(name).try_to().unwrap_or_default()
+    o.get(name).try_to_relaxed().unwrap_or_default()
 }
 
 fn whole(v: &Variant) -> i64 {

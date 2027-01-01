@@ -46,7 +46,7 @@ fn held_id(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> StringName {
         player
             .clone()
             .call("held_id", &[])
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .unwrap_or_default()
     };
     if says_again(player, &["held_id", "_rig"]) {
@@ -69,7 +69,7 @@ fn held_id(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> StringName {
         .and_then(|slots| slots.get(&arsenal.get("_current")))
         .and_then(object)
         .and_then(|slot| object(slot.get("def")))
-        .and_then(|def| def.get("id").try_to::<StringName>().ok())
+        .and_then(|def| def.get("id").try_to_relaxed::<StringName>().ok())
         .unwrap_or_default()
 }
 
@@ -607,7 +607,7 @@ impl GSSimZzHandsWatch {
         let mut out = VarArray::new();
         let mut present = 0;
         for (id, player) in players.iter_shared() {
-            let (Ok(key), Some(player)) = (id.try_to::<StringName>(), object(player)) else {
+            let (Ok(key), Some(player)) = (id.try_to_relaxed::<StringName>(), object(player)) else {
                 continue;
             };
             present += 1;

@@ -352,7 +352,7 @@ pub(crate) fn note_probe(probe: &mut Gd<Object>, class: &Variant, out: bool, byt
             return;
         }
     }
-    if let Ok(class) = class.try_to::<StringName>()
+    if let Ok(class) = class.try_to_relaxed::<StringName>()
         && object(probe, "_script").is_some_and(|script| counts_natively(&script))
     {
         crate::port_gs_profiler::tally::packet(&class, out, bytes);

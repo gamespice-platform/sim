@@ -18,7 +18,7 @@ fn persist(items: &Obj) {
 fn assign(items: &Obj, id: &StringName, key: i64) {
     let assigned = dict(items, "assigned");
     if let Some(old) = assigned.iter_shared().find_map(|(slot, item)| {
-        (item.try_to::<StringName>().ok().as_ref() == Some(id)).then_some(slot)
+        (item.try_to_relaxed::<StringName>().ok().as_ref() == Some(id)).then_some(slot)
     }) {
         assigned.to_variant().call("erase", vslice![old]);
     }

@@ -342,7 +342,7 @@ pub(super) fn remove(bridge: &mut Obj, key: &StringName, announce: bool) {
             continue;
         }
         if (TRUCK.extends(&body)
-            && body.get("owner_key").try_to::<StringName>().ok().as_ref() == Some(key))
+            && body.get("owner_key").try_to_relaxed::<StringName>().ok().as_ref() == Some(key))
             || (TRAILER.extends(&body)
                 && body.get("name").stringify() == GString::from(&format!("Trailer_{key}")))
         {

@@ -23,7 +23,7 @@ pub struct Fired {
 }
 
 fn read<T: FromGodot + Default>(of: &Gd<Object>, name: &str) -> T {
-    of.get(name).try_to().unwrap_or_default()
+    of.get(name).try_to_relaxed().unwrap_or_default()
 }
 
 fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {

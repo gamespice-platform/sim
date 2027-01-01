@@ -174,7 +174,7 @@ pub(crate) fn grenade_damage(
     let Some(mut combat) = object(game.get("combat")) else {
         return false;
     };
-    let kind = kind.try_to::<StringName>().map_or_else(
+    let kind = kind.try_to_relaxed::<StringName>().map_or_else(
         |_| kind.clone(),
         |name| crate::gs_combat::direct::kind(&mut combat, name),
     );

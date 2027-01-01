@@ -297,7 +297,7 @@ impl GSSimPlayerRows {
         if !own || !who.has_method(method) {
             return None;
         }
-        who.clone().call(method, &[]).try_to::<T>().ok()
+        who.clone().call(method, &[]).try_to_relaxed::<T>().ok()
     }
 
     /// `is_alive()`: a player without health lives.

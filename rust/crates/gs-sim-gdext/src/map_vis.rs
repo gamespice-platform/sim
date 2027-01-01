@@ -35,7 +35,7 @@ fn box3(b: Aabb) -> Box3 {
 }
 
 fn take<T: FromGodot>(d: &VarDictionary, key: &str) -> Option<T> {
-    let found = d.get(key).and_then(|v| v.try_to::<T>().ok());
+    let found = d.get(key).and_then(|v| v.try_to_relaxed::<T>().ok());
     if found.is_none() {
         godot_error!("GSSimMapVis.load_map: {key} is missing or of the wrong type");
     }

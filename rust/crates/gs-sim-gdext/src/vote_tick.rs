@@ -314,7 +314,7 @@ fn ids(ballot: &Obj, shown: bool) -> Vec<StringName> {
     let own = choices(ballot).into_iter().map(|choice| {
         choice
             .get("id")
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .unwrap_or_default()
     });
     let first = shown && obj(ballot, "rules").is_some_and(|r| flag(&r, "pseudo_options_first"));

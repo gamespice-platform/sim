@@ -30,7 +30,7 @@ fn queue(o: &Obj, key: &str) -> VarArray {
     o.get(key).try_to().unwrap_or_default()
 }
 fn string(o: &Obj, key: &str) -> GString {
-    o.get(key).try_to().unwrap_or_default()
+    o.get(key).try_to_relaxed().unwrap_or_default()
 }
 fn total(o: &Obj, kind: &GString, key: &GString, field: &str) -> i64 {
     dict(o, field)

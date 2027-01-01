@@ -109,7 +109,7 @@ impl Carried {
 
     /// The rounds in reserve for `kind`; the stock arsenal's ammunition is read from its pools.
     fn reserve(&mut self, kind: &Variant, w: &Words) -> i64 {
-        if kind.try_to::<StringName>().is_ok_and(|s| s.is_empty()) {
+        if kind.try_to_relaxed::<StringName>().is_ok_and(|s| s.is_empty()) {
             return 0;
         }
         let Some(ammo) = &mut self.ammo else {
@@ -281,7 +281,7 @@ impl GSSimBotContacts {
                 Some((_, class)) => *class,
                 None => {
                     let said = class_of.call(&[def.to_variant()]);
-                    let name = said.try_to::<StringName>().unwrap_or_default();
+                    let name = said.try_to_relaxed::<StringName>().unwrap_or_default();
                     let class = self.class_index(name) as i32;
                     armed.classes.insert(def_id, (def.clone(), class));
                     class

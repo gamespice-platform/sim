@@ -62,7 +62,7 @@ impl Reader<'_> {
             self.names.push(StringName::from(name));
         }
         let v = self.object.get(&self.names[i]);
-        let got = v.try_to::<T>().ok();
+        let got = v.try_to_relaxed::<T>().ok();
         if got.is_none() {
             self.wrong.push(format!("{name} is {:?}", v.get_type()));
         }

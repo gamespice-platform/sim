@@ -395,7 +395,10 @@ impl GSSimDeliveryTick {
         told.push(seed);
 
         for (id, road) in routes.iter_shared() {
-            let (Ok(id), Ok(road)) = (id.try_to::<StringName>(), road.try_to::<Gd<Node3D>>())
+            let (Ok(id), Ok(road)) = (
+                id.try_to_relaxed::<StringName>(),
+                road.try_to::<Gd<Node3D>>(),
+            )
             else {
                 continue;
             };

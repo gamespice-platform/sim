@@ -71,7 +71,7 @@ fn prop_hint(game: &Obj, map: &Obj, eye: Vector3, aim: Vector3) -> Option<String
         return None;
     }
     let toy = collider.get_meta("gs_prop_toy").try_to::<Obj>().ok()?;
-    let kind = toy.get("kind").try_to::<StringName>().ok()?;
+    let kind = toy.get("kind").try_to_relaxed::<StringName>().ok()?;
     let def = game::dict(&toy, "def");
     let mass = def.get("mass").map_or(1.0, super::real);
     if !kinds.contains(&kind) || obj(&toy, "body").is_none() || mass > num(&carry, "max_mass") {

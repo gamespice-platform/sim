@@ -58,7 +58,7 @@ impl GSSimClipBatch {
         for f in c.as_chunks::<STRIDE>().0 {
             let mut taken = None;
             if let Ok(mut owner) = f[0].try_to::<Gd<GSSimClipPlayer>>() {
-                let clip: StringName = f[1].try_to().unwrap_or_default();
+                let clip: StringName = f[1].try_to_relaxed().unwrap_or_default();
                 let num = |i: usize| f[i].try_to_relaxed::<f64>().unwrap_or(0.0);
                 let table: PackedFloat32Array = f[2].try_to().unwrap_or_default();
                 let got = owner.bind_mut().take_job(&clip);

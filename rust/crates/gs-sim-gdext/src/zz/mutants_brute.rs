@@ -170,7 +170,7 @@ pub(super) fn choose(s: &Special) -> StringName {
     let mut most = 30.0;
     let held: Vec<(Variant, Variant)> = grudge.iter_shared().collect();
     for (key, value) in held {
-        let id = key.try_to::<StringName>().unwrap_or_default();
+        let id = key.try_to_relaxed::<StringName>().unwrap_or_default();
         if !z.survivor_is(&id, "alive") {
             grudge.remove(&key);
             continue;

@@ -140,7 +140,10 @@ fn setup(
     native.bind_mut().clear_sites();
     let seed = super::game::int(game, "seed_value");
     for (id, road) in routes.iter_shared() {
-        let (Ok(route), Ok(mut road)) = (id.try_to::<StringName>(), road.try_to::<Obj>()) else {
+        let (Ok(route), Ok(mut road)) = (
+            id.try_to_relaxed::<StringName>(),
+            road.try_to::<Obj>(),
+        ) else {
             continue;
         };
         let length = super::trip::length(&mut road);

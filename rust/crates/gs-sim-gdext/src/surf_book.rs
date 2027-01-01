@@ -64,7 +64,7 @@ fn entries(book: &Obj, key: &GString, k: &Keys) -> Vec<VarDictionary> {
 
 fn recorded(row: &VarDictionary, k: &Keys) -> bool {
     row.get(&k.source)
-        .and_then(|value| value.try_to::<GString>().ok())
+        .and_then(|value| value.try_to_relaxed::<GString>().ok())
         .is_some_and(|value| value == "recorded")
 }
 
@@ -151,7 +151,7 @@ pub(crate) fn pick(rides: &mut Obj, edge: i64) -> VarDictionary {
         .try_to::<godot::builtin::AnyDictionary>()
         .ok()
         .and_then(|keys| keys.get(edge))
-        .and_then(|key| key.try_to::<GString>().ok())
+        .and_then(|key| key.try_to_relaxed::<GString>().ok())
     else {
         return VarDictionary::new();
     };

@@ -19,7 +19,7 @@ const HANDOVER: i64 = 3;
 const FINALE: i64 = 4;
 
 fn read<T: FromGodot + Default>(of: &Obj, name: &str) -> T {
-    of.get(name).try_to::<T>().unwrap_or_default()
+    of.get(name).try_to_relaxed::<T>().unwrap_or_default()
 }
 
 fn obj(of: &Obj, name: &str) -> Option<Obj> {

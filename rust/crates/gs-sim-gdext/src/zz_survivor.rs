@@ -21,7 +21,7 @@ pub fn object(of: Variant) -> Option<Gd<Object>> {
 }
 
 pub fn read<T: FromGodot + Default>(of: &Gd<Object>, name: &str) -> T {
-    of.get(name).try_to().unwrap_or_default()
+    of.get(name).try_to_relaxed().unwrap_or_default()
 }
 
 /// A survivor without health yet counts as alive.

@@ -197,7 +197,7 @@ struct Rules {
 }
 
 fn read<T: FromGodot>(of: &Gd<impl Inherits<Object>>, name: &str) -> Option<T> {
-    of.upcast_ref().get(name).try_to().ok()
+    of.upcast_ref().get(name).try_to_relaxed().ok()
 }
 
 fn number(of: &Gd<impl Inherits<Object>>, name: &str) -> f64 {

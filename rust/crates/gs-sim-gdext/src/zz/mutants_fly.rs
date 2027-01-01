@@ -384,7 +384,7 @@ fn number(of: &VarDictionary, key: &str) -> f64 {
 
 fn name(of: &VarDictionary, key: &str) -> StringName {
     of.get(key)
-        .and_then(|value| value.try_to::<StringName>().ok())
+        .and_then(|value| value.try_to_relaxed::<StringName>().ok())
         .unwrap_or_default()
 }
 

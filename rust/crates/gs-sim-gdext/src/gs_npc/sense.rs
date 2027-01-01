@@ -561,7 +561,7 @@ fn apply(
 
 fn chosen(k: &Keys, i: usize, columns: &Columns, list: &AnyArray) -> StringName {
     match &columns.names {
-        Some(names) => names.get(i).and_then(|v| v.try_to().ok()),
+        Some(names) => names.get(i).and_then(|v| v.try_to_relaxed().ok()),
         None => list
             .get(i)
             .and_then(|v| v.try_to::<Gd<Object>>().ok())

@@ -70,7 +70,7 @@ impl Inner {
         let id = if client.get("_roam_id").try_to::<i64>().ok() == Some(player_id) {
             client
                 .get("_roam_key")
-                .try_to::<GString>()
+                .try_to_relaxed::<GString>()
                 .unwrap_or_default()
         } else {
             let id = GString::from(&player_id.to_string());

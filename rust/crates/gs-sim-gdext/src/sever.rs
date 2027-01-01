@@ -28,7 +28,7 @@ pub(crate) fn group_of(name: &str) -> Group {
 }
 
 fn field<T: FromGodot>(obj: &Gd<Object>, name: &str) -> Option<T> {
-    obj.get(name).try_to::<T>().ok()
+    obj.get(name).try_to_relaxed::<T>().ok()
 }
 
 fn pellet_of(damage: &Gd<Object>) -> Pellet {

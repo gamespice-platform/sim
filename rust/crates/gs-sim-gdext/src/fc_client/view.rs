@@ -58,7 +58,7 @@ const SWITCH_MSEC: i64 = 400;
 const BODY_REACH: f32 = 4.0;
 
 fn ask<T: FromGodot>(of: &Script, name: &StringName, args: &[Variant]) -> Option<T> {
-    of.clone().call(name, args).try_to().ok()
+    of.clone().call(name, args).try_to_relaxed().ok()
 }
 
 /// The room and the roof round the listener: the gun's tail, the shots' roof and the ambience's indoor mood.

@@ -152,7 +152,7 @@ pub struct GSSimSnapshotBatch {
 fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
     let mut held = Vec::with_capacity(parts.len());
     for row in parts.iter_shared() {
-        let row = row.try_to::<VarArray>().ok()?;
+        let row = row.try_to_relaxed::<VarArray>().ok()?;
         let sized = if predicted {
             row.len() == 8
         } else {
@@ -166,7 +166,7 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
             Ok(codec) => codec.bind().decls().to_vec(),
             Err(_) => Vec::new(),
         };
-        let names = row.at(2).try_to::<VarArray>().ok()?;
+        let names = row.at(2).try_to_relaxed::<VarArray>().ok()?;
         let flags = row.at(3).try_to::<PackedByteArray>().ok()?;
         if names.len() != decls.len() || flags.len() != decls.len() {
             return None;
@@ -196,7 +196,7 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
             decls,
             props: names
                 .iter_shared()
-                .map(|v| v.try_to::<StringName>().unwrap_or_default())
+                .map(|v| v.try_to_relaxed::<StringName>().unwrap_or_default())
                 .collect(),
             interpolated: flags.as_slice().iter().map(|&b| b != 0).collect(),
             baseline,

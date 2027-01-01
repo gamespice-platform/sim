@@ -163,7 +163,7 @@ fn flag(of: &Gd<Object>, name: &str) -> bool {
 }
 
 fn name(of: &Gd<Object>, property: &str) -> StringName {
-    of.get(property).try_to::<StringName>().unwrap_or_default()
+    of.get(property).try_to_relaxed::<StringName>().unwrap_or_default()
 }
 
 fn object(of: &Gd<Object>, property: &str) -> Option<Gd<Object>> {

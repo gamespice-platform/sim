@@ -375,7 +375,7 @@ impl GSSimShotFrame {
             0.0
         };
         let level = num(&script, "volume_db") + extra_db + make_up + own_db;
-        voice.set_bus(&fx.get("bus").try_to::<StringName>().unwrap_or_default());
+        voice.set_bus(&fx.get("bus").try_to_relaxed::<StringName>().unwrap_or_default());
         voice.set_stream(&played);
         voice.set_volume_db(level as f32);
         // The ceiling clamps after volume_db.

@@ -32,7 +32,7 @@ fn id_of(slot: &Variant) -> StringName {
     slot.try_to::<Gd<Object>>()
         .ok()
         .and_then(|s| s.get("def").try_to::<Gd<Object>>().ok())
-        .and_then(|d| d.get("id").try_to::<StringName>().ok())
+        .and_then(|d| d.get("id").try_to_relaxed::<StringName>().ok())
         .unwrap_or_default()
 }
 

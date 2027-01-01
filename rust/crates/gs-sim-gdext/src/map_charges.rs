@@ -42,7 +42,7 @@ pub(crate) fn state(node: &Obj, team: i64) -> StringName {
         return node
             .clone()
             .call("use_state_for", &[team.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or_default();
     }
     stock_state(node, team)

@@ -98,7 +98,7 @@ pub(crate) fn gv(v: Vec3) -> Vector3 {
 /// A member read as `T`, or `None` when it is missing or another type (the caller falls back to the script).
 #[inline]
 fn member<T: FromGodot>(o: &Gd<Object>, name: &StringName) -> Option<T> {
-    o.get(name).try_to::<T>().ok()
+    o.get(name).try_to_relaxed::<T>().ok()
 }
 
 impl GSSimZombieBrains {
@@ -155,7 +155,10 @@ impl GSSimZombieBrains {
         self.ids.clear();
         self.survivors.clear();
         for (id, facts) in survivors.iter_shared() {
-            let (Ok(id), Ok(facts)) = (id.try_to::<StringName>(), facts.try_to::<AnyDictionary>())
+            let (Ok(id), Ok(facts)) = (
+                id.try_to_relaxed::<StringName>(),
+                facts.try_to::<AnyDictionary>(),
+            )
             else {
                 continue;
             };

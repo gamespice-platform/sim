@@ -76,7 +76,7 @@ pub(in crate::zz) fn pinned(s: &Special) -> StringName {
         return s
             .z
             .ask(&s.m.pinning, vslice![s.z.npc])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or_default();
     }
     let Some((game, owner)) = source(s) else {

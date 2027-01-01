@@ -195,7 +195,7 @@ fn hold(item: &mut Obj, id: &StringName, weapon: Option<Gd<Node3D>>) {
     let Some(kind) = constants
         .get("KINDS")
         .and_then(|v| v.to::<VarDictionary>().get(id))
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
     else {
         return;
     };

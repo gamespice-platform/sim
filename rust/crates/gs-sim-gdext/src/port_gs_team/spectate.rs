@@ -145,7 +145,7 @@ fn side_of(roster: &Obj, key: &GString, k: &Keys) -> StringName {
         return roster
             .clone()
             .call(&k.ask_team_of, &[key.to_variant()])
-            .try_to()
+            .try_to_relaxed()
             .unwrap_or_default();
     }
     read_dict(roster, &k.team_of)
@@ -196,7 +196,7 @@ impl GSSimTeamSpectate {
         KEYS.with(|k| {
             read_array(&this, &k.playing_ids)
                 .iter_shared()
-                .position(|id| id.try_to::<StringName>().is_ok_and(|id| id == side))
+                .position(|id| id.try_to_relaxed::<StringName>().is_ok_and(|id| id == side))
                 .map_or(0, |at| at as i64 + 1)
         })
     }

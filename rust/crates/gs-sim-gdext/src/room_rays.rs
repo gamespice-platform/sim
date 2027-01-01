@@ -33,7 +33,7 @@ fn fibonacci(n: i64) -> PackedVector3Array {
 
 /// The enclosure's property `name`, or `other` when it is missing or of another type.
 fn read<T: FromGodot>(from: &Gd<Object>, name: &str, other: T) -> T {
-    from.get(name).try_to::<T>().unwrap_or(other)
+    from.get(name).try_to_relaxed::<T>().unwrap_or(other)
 }
 
 /// The room as the enclosure's properties hold it. Its class stays the default when the script's is not one of ours.

@@ -31,7 +31,7 @@ pub(crate) fn fitted(mut catalogue: Obj, mut fit: Obj, key: &str) -> Option<Vari
             .to::<VarDictionary>()
             .values_array()
             .iter_shared()
-            .filter_map(|v| v.try_to::<StringName>().ok())
+            .filter_map(|v| v.try_to_relaxed::<StringName>().ok())
             .collect()
     };
     ids.sort_by_cached_key(ToString::to_string);
@@ -71,7 +71,7 @@ pub(crate) fn dress(root: &Gd<Node>, catalogue: Option<Obj>, fit: Option<Obj>) -
     } else {
         pairs
             .keys_shared()
-            .filter_map(|v| v.try_to::<StringName>().ok())
+            .filter_map(|v| v.try_to_relaxed::<StringName>().ok())
             .collect()
     };
     mounts.sort_by_cached_key(ToString::to_string);
@@ -82,7 +82,7 @@ pub(crate) fn dress(root: &Gd<Node>, catalogue: Option<Obj>, fit: Option<Obj>) -
         } else {
             pairs.get(&mount).unwrap_or_default()
         };
-        let Ok(id) = id.try_to::<StringName>() else {
+        let Ok(id) = id.try_to_relaxed::<StringName>() else {
             continue;
         };
         let Some(att) = part(&mut catalogue, &id) else {

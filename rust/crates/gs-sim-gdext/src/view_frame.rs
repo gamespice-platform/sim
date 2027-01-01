@@ -585,7 +585,7 @@ impl Look {
         self.put("_cycle_t", &at.to_variant());
         let wait = float(&self.view.get("_cycle_wait"));
         let f = (at - wait) / float(&self.view.get("_cycle_len"));
-        let style: StringName = art.get("cycle_style").try_to().unwrap_or_default();
+        let style: StringName = art.get("cycle_style").try_to_relaxed().unwrap_or_default();
         let works = if self.own & GRIP_WORKS != 0 {
             truth(&self.ask("_grip_works_bolt"))
         } else {

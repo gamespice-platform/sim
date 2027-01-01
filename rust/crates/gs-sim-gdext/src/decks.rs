@@ -395,6 +395,6 @@ impl GSSimDecks {
 /// The `at`th packed array of `rows`, empty when it is not there.
 fn part<T: FromGodot + Default>(rows: &AnyArray, at: usize) -> T {
     rows.get(at)
-        .and_then(|v| v.try_to::<T>().ok())
+        .and_then(|v| v.try_to_relaxed::<T>().ok())
         .unwrap_or_default()
 }

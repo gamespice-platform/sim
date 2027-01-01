@@ -51,7 +51,7 @@ thread_local! {
 }
 
 fn ask<T: FromGodot + Default>(of: &mut Obj, method: &StringName, args: &[Variant]) -> T {
-    of.call(method, args).try_to().unwrap_or_default()
+    of.call(method, args).try_to_relaxed().unwrap_or_default()
 }
 
 /// Whether an action is held; false for one the `InputMap` does not have (a suite's client, built with no

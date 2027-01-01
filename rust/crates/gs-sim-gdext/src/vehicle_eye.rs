@@ -83,7 +83,7 @@ pub(crate) fn view(rig: &Gd<Object>, ask: &Ask) -> Option<Seen> {
     Some(Seen {
         transform: seen.get("transform")?.try_to().ok()?,
         fov: number(seen.get("fov"), FOV),
-        mode: seen.get("mode")?.try_to().ok()?,
+        mode: seen.get("mode")?.try_to_relaxed().ok()?,
     })
 }
 

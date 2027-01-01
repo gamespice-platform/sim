@@ -65,7 +65,7 @@ fn run_cues(view: &mut View, reloading: bool, delta: f64, k: &ViewNames) {
         cue.set(0, &left.to_variant());
         if left <= 0.0 {
             cues.remove(i);
-            if let Some(kind) = cue.get(1).and_then(|v| v.try_to::<StringName>().ok()) {
+            if let Some(kind) = cue.get(1).and_then(|v| v.try_to_relaxed::<StringName>().ok()) {
                 super::sound::play(view, kind);
             }
         }

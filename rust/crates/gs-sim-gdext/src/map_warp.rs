@@ -18,10 +18,10 @@ fn child(o: &Obj, key: &str) -> Option<Obj> {
     o.get(key).try_to().ok()
 }
 fn number(o: &Obj, key: &str) -> f64 {
-    o.get(key).try_to().unwrap_or_default()
+    o.get(key).try_to_relaxed().unwrap_or_default()
 }
 fn whole(o: &Obj, key: &str) -> i64 {
-    o.get(key).try_to().unwrap_or_default()
+    o.get(key).try_to_relaxed().unwrap_or_default()
 }
 fn clear_history(o: &mut Obj) {
     o.set(

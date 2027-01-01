@@ -93,7 +93,7 @@ impl GSSimFcRoles {
 pub(super) fn replaced(hidden: &VarDictionary, id: StringName) -> StringName {
     hidden
         .get(&id)
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .unwrap_or(id)
 }
 

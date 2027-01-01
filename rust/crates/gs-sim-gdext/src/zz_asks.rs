@@ -656,7 +656,7 @@ pub(crate) fn allowed(gate: &Callable, id: &Variant) -> bool {
         && let Some(native) = gate
             .object()
             .and_then(|o| o.try_cast::<GSSimZzHarmGate>().ok())
-        && let Ok(id) = id.try_to::<StringName>()
+        && let Ok(id) = id.try_to_relaxed::<StringName>()
     {
         return native.bind().allows(id);
     }

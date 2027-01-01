@@ -234,7 +234,7 @@ impl GSSimWipeoutRunners {
         let mut bodies = Vec::new();
         for (id, player) in players.iter_shared() {
             let row = (|| {
-                let id: StringName = id.try_to().ok()?;
+                let id: StringName = id.try_to_relaxed().ok()?;
                 let player: Obj = player.try_to().ok()?;
                 let controller: Obj = field(&player, &k.controller)?;
                 let state: Obj = field(&controller, &k.state)?;
@@ -1060,7 +1060,7 @@ impl GSSimWipeoutRunners {
         let mut order: Vec<(f64, String, StringName)> = players
             .iter_shared()
             .filter_map(|(id, player)| {
-                let id: StringName = id.try_to().ok()?;
+                let id: StringName = id.try_to_relaxed().ok()?;
                 let player: Obj = player.try_to().ok()?;
                 (!field::<bool>(&player, &k.watching)?).then_some(())?;
                 let key = if field(&player, &k.finished)? {

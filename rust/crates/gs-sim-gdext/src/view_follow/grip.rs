@@ -139,7 +139,7 @@ pub(super) fn fit(curl: &Obj, rig: &Obj, kind: &StringName, radius: f64) -> Opti
     }
     let twin = dict(curl, "FITTED")
         .get(kind)?
-        .try_to::<StringName>()
+        .try_to_relaxed::<StringName>()
         .ok()?;
     let poses = dict(rig, "hand_poses");
     let own = poses.get(kind)?.try_to::<VarDictionary>().ok()?;

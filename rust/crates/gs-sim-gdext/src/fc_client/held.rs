@@ -161,7 +161,7 @@ pub struct GSSimFcHeld {
 }
 
 fn ask<T: FromGodot>(of: &Script, name: &StringName, args: &[Variant]) -> Option<T> {
-    of.clone().call(name, args).try_to().ok()
+    of.clone().call(name, args).try_to_relaxed().ok()
 }
 
 fn yes(of: &Script, name: &StringName) -> bool {

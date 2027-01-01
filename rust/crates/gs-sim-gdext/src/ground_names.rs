@@ -136,7 +136,7 @@ impl GroundNames {
             crate::audio_passes::stock::surface(&raw)
         } else {
             let said = lookup.callv(&varray![&GString::from(raw.as_str()).to_variant()]);
-            said.try_to::<StringName>().unwrap_or_default()
+            said.try_to_relaxed::<StringName>().unwrap_or_default()
         };
         if self.memo.len() >= MEMO_CAP {
             self.memo.clear();

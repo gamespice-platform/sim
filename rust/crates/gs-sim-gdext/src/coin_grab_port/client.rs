@@ -382,7 +382,7 @@ impl GSSimCoinClient {
                     continue;
                 };
                 if shown.len() > 1 && now < shown.at(1).try_to_relaxed::<i64>().unwrap_or(0) {
-                    let text: GString = shown.at(0).try_to().unwrap_or_default();
+                    let text: GString = shown.at(0).try_to_relaxed().unwrap_or_default();
                     centred(
                         &mut canvas,
                         &font,

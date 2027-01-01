@@ -288,7 +288,7 @@ impl GSSimViewFollow {
         host.set_global_transform(place);
         let pose = fields
             .get("_pose")
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .unwrap_or_default();
         self.fit_rig(
             arms.clone(),

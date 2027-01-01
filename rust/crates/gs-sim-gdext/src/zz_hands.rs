@@ -231,10 +231,10 @@ impl GSSimZzHands {
             slot: read(&names, "slot").try_to().unwrap_or_default(),
             most: read(&names, "most").try_to().unwrap_or_default(),
             carry: read(&names, "carry").try_to().ok(),
-            medkit: read(&names, "medkit").try_to().unwrap_or_default(),
+            medkit: read(&names, "medkit").try_to_relaxed().unwrap_or_default(),
             acts: bits,
-            hold_kind: read(&names, "hold").try_to().unwrap_or_default(),
-            grab_kind: read(&names, "grab").try_to().unwrap_or_default(),
+            hold_kind: read(&names, "hold").try_to_relaxed().unwrap_or_default(),
+            grab_kind: read(&names, "grab").try_to_relaxed().unwrap_or_default(),
         };
     }
 
@@ -308,7 +308,7 @@ impl GSSimZzHands {
     #[func]
     pub(crate) fn bot_hold(&self, game: Gd<Object>, mut player: Gd<Object>) -> bool {
         crate::calls::hit("GSSimZzHands.bot_hold");
-        let kind: StringName = player.get("pin_kind").try_to().unwrap_or_default();
+        let kind: StringName = player.get("pin_kind").try_to_relaxed().unwrap_or_default();
         let held = kind == self.rules.hold_kind;
         if !held && kind != self.rules.grab_kind {
             return false;
@@ -410,7 +410,7 @@ impl GSSimZzHands {
         let Some(mut items) = get_object(&client, "_items") else {
             return 0;
         };
-        let item: StringName = items.get("held").try_to().unwrap_or_default();
+        let item: StringName = items.get("held").try_to_relaxed().unwrap_or_default();
         if item.is_empty() {
             return 0;
         }

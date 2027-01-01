@@ -65,7 +65,7 @@ fn row(at: usize) -> i32 {
 }
 
 fn field<T: FromGodot>(of: &Gd<Object>, name: &StringName) -> Option<T> {
-    of.get(name).try_to::<T>().ok()
+    of.get(name).try_to_relaxed::<T>().ok()
 }
 
 fn put(of: &mut Gd<Object>, name: &StringName, value: impl ToGodot) {

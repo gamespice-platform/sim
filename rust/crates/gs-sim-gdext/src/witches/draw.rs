@@ -103,7 +103,7 @@ thread_local! {
 fn meta<T: FromGodot>(of: &Gd<impl Inherits<Object>>, name: &StringName) -> Option<T> {
     let of = of.upcast_ref();
     if of.has_meta(name) {
-        of.get_meta(name).try_to().ok()
+        of.get_meta(name).try_to_relaxed().ok()
     } else {
         None
     }

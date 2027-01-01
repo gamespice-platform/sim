@@ -47,7 +47,7 @@ impl TagRows {
             tags.push(&tag);
             places.push(at);
             fractions.push(fraction);
-            names.push(player_name.try_to::<GString>().unwrap_or_default());
+            names.push(player_name.try_to_relaxed::<GString>().unwrap_or_default());
         }
         let friends = vec![1u8; places.len()];
         // A typed array is shared with the batch; a packed array is a value, written back.

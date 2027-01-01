@@ -310,7 +310,7 @@ fn stock_own_magazine(view: &Gd<Node3D>) -> Option<Gd<Node3D>> {
         .try_to::<Gd<Node3D>>()
         .ok()
         .or_else(|| {
-            let name = art.get("hide_during_reload").try_to::<StringName>().ok()?;
+            let name = art.get("hide_during_reload").try_to_relaxed::<StringName>().ok()?;
             if name.is_empty() {
                 return None;
             }

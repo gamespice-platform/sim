@@ -89,7 +89,7 @@ impl<'a> Read<'a> {
     /// A typed field, `None` when it is not there.
     pub(crate) fn maybe<T: FromGodot>(&mut self, key: &'static str) -> Option<T> {
         let v = self.at(key)?;
-        let got = v.try_to::<T>().ok();
+        let got = v.try_to_relaxed::<T>().ok();
         if got.is_none() {
             self.wrong
                 .push(format!("{key} has type {:?}", v.get_type()));

@@ -115,7 +115,7 @@ impl StateMirror {
             }
             guards.push((
                 row.at(0).try_to::<Gd<Object>>().ok()?,
-                row.at(1).try_to::<StringName>().ok()?,
+                row.at(1).try_to_relaxed::<StringName>().ok()?,
                 row.at(2).try_to::<bool>().ok()?,
             ));
         }
@@ -280,14 +280,14 @@ fn copy_of(props: &[StringName], row: &Variant) -> Option<(usize, Copy)> {
     if row.len() != 5 {
         return None;
     }
-    let property = row.at(0).try_to::<StringName>().ok()?;
+    let property = row.at(0).try_to_relaxed::<StringName>().ok()?;
     let index = props.iter().position(|p| *p == property)?;
     Some((
         index,
         Copy {
             property,
             object: row.at(1).try_to().ok()?,
-            target: row.at(2).try_to().ok()?,
+            target: row.at(2).try_to_relaxed().ok()?,
             offset: row.at(3).try_to().ok()?,
             float: row.at(4).try_to().ok()?,
         },

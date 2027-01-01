@@ -84,7 +84,7 @@ fn crawl_feet(k: &Kit, f: &Script, delta: f64) -> Option<()> {
     let active = downed && !yes(f, &k.b.propped) && {
         let crawls: StringName = field::<AnyDictionary>(f, &k.n.downed_clips)?
             .get(&k.n.crawl.to_variant())?
-            .try_to()
+            .try_to_relaxed()
             .ok()?;
         let plays = match field::<Gd<GSSimClipPlayer>>(f, &k.b._clips) {
             Some(player) => player.bind().current_animation(),

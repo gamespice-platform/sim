@@ -196,7 +196,7 @@ impl GSSimFiredQueue {
             .as_ref()
             .and_then(|r| field(r, &StringName::from("enabled")))
             .unwrap_or(false);
-        let gun: StringName = held.get("_id").try_to().unwrap_or_default();
+        let gun: StringName = held.get("_id").try_to_relaxed().unwrap_or_default();
         if !on || aim == Vector3::ZERO || gun.is_empty() {
             return aim;
         }

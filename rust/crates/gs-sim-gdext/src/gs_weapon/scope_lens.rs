@@ -200,7 +200,7 @@ fn arena(mut overlay: Gd<Control>, mut view: Gd<Object>) {
         overlay.set("_own_style_hash", &hash);
         let mut own = overlay.get("_own_style").to::<VarDictionary>();
         for key in style.keys_array().iter_shared() {
-            if let Ok(name) = key.try_to::<GString>()
+            if let Ok(name) = key.try_to_relaxed::<GString>()
                 && !own.contains_key(&key)
             {
                 let value = overlay.get(&StringName::from(&name));

@@ -175,7 +175,7 @@ fn nearest(survivors: &VarDictionary, at: Vector3) -> Option<(f64, StringName)> 
                 return None;
             }
             let place = facts.get("position")?.try_to::<Vector3>().ok()?;
-            let id = id.try_to::<StringName>().ok()?;
+            let id = id.try_to_relaxed::<StringName>().ok()?;
             Some((f64::from(place.distance_to(at)), id))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -210,7 +210,7 @@ pub(crate) fn measure(
             return None;
         }
         // A lure draws it away from the survivors on purpose.
-        if state.try_to::<StringName>().ok() == Some(StringName::from("lure")) {
+        if state.try_to_relaxed::<StringName>().ok() == Some(StringName::from("lure")) {
             rescue.watch.bind_mut().forget(id);
             return None;
         }

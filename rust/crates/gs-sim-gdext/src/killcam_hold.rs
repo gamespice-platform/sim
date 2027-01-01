@@ -98,7 +98,7 @@ pub(crate) fn gather(figure: &Gd<Object>, skeleton: &Gd<Skeleton3D>) -> Option<O
 fn kept<T: FromGodot>(obj: &Gd<Object>, name: &StringName, key: &Variant) -> Option<T> {
     field::<AnyDictionary>(obj, name)?
         .get(key)?
-        .try_to::<T>()
+        .try_to_relaxed::<T>()
         .ok()
 }
 

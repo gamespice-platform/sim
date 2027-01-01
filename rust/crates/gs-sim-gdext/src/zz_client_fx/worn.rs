@@ -77,7 +77,7 @@ pub struct GSSimZzWorn {
 }
 
 fn id_of(player: &Gd<Object>) -> StringName {
-    player.get("player_id").try_to().unwrap_or_default()
+    player.get("player_id").try_to_relaxed().unwrap_or_default()
 }
 
 /// Whether the camera at `lens` is `player`'s own eye.

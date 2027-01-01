@@ -98,7 +98,7 @@ fn real(obj: &Gd<Object>, name: &StringName) -> f64 {
 }
 
 fn ask<T: FromGodot>(of: &Gd<Object>, name: &StringName, args: &[Variant]) -> Option<T> {
-    of.clone().call(name, args).try_to().ok()
+    of.clone().call(name, args).try_to_relaxed().ok()
 }
 
 fn mix(ends: [f64; 2], t: f64) -> f64 {
@@ -302,7 +302,7 @@ fn motion(player: &Gd<Object>, k: &Names) -> Option<Gd<Object>> {
     }
     if let Ok(rules) = player.get("_body_rules").try_to::<VarDictionary>() {
         for (key, value) in rules.iter_shared() {
-            if let Ok(name) = key.try_to::<StringName>() {
+            if let Ok(name) = key.try_to_relaxed::<StringName>() {
                 motion.set(&name, &value);
             }
         }

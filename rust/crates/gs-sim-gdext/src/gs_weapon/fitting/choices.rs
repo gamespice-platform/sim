@@ -142,7 +142,7 @@ fn choose(
         .duplicate_shallow();
     let current = fitted
         .get(mount)
-        .and_then(|v| v.try_to::<StringName>().ok());
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok());
     if id.is_empty() || current.as_ref() == Some(id) {
         fitted.remove(mount);
         return success(&duplicate(fitting, &fitted)?);

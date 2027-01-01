@@ -206,7 +206,7 @@ impl GSSimModernWorld {
 
     #[func]
     fn carry_style(id: StringName) -> Option<Obj> {
-        carry_style(Self::carry_kind(id).try_to::<StringName>().ok().as_ref())
+        carry_style(Self::carry_kind(id).try_to_relaxed::<StringName>().ok().as_ref())
     }
 
     #[func]

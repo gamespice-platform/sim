@@ -25,7 +25,7 @@ const CAB_UP: f32 = 2.6;
 const CAB_AHEAD: f32 = 0.55;
 
 fn read<T: FromGodot>(from: &Obj, name: &str) -> Option<T> {
-    from.get(name).try_to::<T>().ok()
+    from.get(name).try_to_relaxed::<T>().ok()
 }
 
 fn flag(from: &Obj, name: &str) -> bool {

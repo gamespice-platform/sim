@@ -330,7 +330,10 @@ fn hurt(
         return;
     };
     let [by, to, amount] = by_to_amount;
-    let kind = crate::gs_combat::direct::kind(&mut combat, kind.try_to().unwrap_or_default());
+    let kind = crate::gs_combat::direct::kind(
+        &mut combat,
+        kind.try_to_relaxed().unwrap_or_default(),
+    );
     let Some(mut damage) = crate::gs_combat::direct::make(int(&by), int(&to), float(&amount), kind)
     else {
         return;

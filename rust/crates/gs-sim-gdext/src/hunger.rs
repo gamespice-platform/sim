@@ -79,7 +79,7 @@ impl Names {
 }
 
 pub(crate) fn read<T: FromGodot>(from: &Gd<Object>, name: &StringName) -> Option<T> {
-    from.get(name).try_to::<T>().ok()
+    from.get(name).try_to_relaxed::<T>().ok()
 }
 
 pub(crate) fn v2(v: Vector2) -> V2 {

@@ -139,7 +139,7 @@ impl GSSimRoundFrame {
         self.slots = slots
             .iter_shared()
             .filter_map(|(id, slot)| {
-                Some((id.try_to::<StringName>().ok()?, slot.try_to::<i64>().ok()?))
+                Some((id.try_to_relaxed::<StringName>().ok()?, slot.try_to::<i64>().ok()?))
             })
             .collect();
     }

@@ -176,7 +176,7 @@ pub(super) fn wear(monster: &mut Obj, loadout: Obj) {
         .get("entries")
         .to::<VarDictionary>()
         .get(&StringName::from("trait"))
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| StringName::from("nimble"));
     monster.set("loadout", &loadout.to_variant());

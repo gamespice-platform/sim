@@ -185,7 +185,7 @@ fn definitions_hold(packer: &Obj, cat: &mut Obj) -> bool {
     let defs = crate::any_dict::element(&packer.get("defs"));
     let revisions = crate::any_dict::element(&packer.get("revs"));
     defs.iter_shared().all(|(name, previous)| {
-        let Some(id) = name.try_to::<StringName>().ok() else {
+        let Some(id) = name.try_to_relaxed::<StringName>().ok() else {
             return false;
         };
         let def = definition(cat, &id);

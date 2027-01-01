@@ -367,7 +367,7 @@ fn apply_bridge(bridge: &Obj, data: &VarDictionary) {
 fn remove_peer(bridge: &Obj, key: &StringName) {
     let mut peers = bridge.get("_player_of_peer").to::<VarDictionary>();
     let peer = peers.iter_shared().find_map(|(peer, v)| {
-        (v.try_to::<StringName>().ok().as_ref() == Some(key)).then_some(peer)
+        (v.try_to_relaxed::<StringName>().ok().as_ref() == Some(key)).then_some(peer)
     });
     if let Some(peer) = peer {
         peers.remove(&peer);

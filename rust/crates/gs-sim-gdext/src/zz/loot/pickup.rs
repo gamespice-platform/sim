@@ -129,7 +129,7 @@ pub(crate) fn ammo(player: &Obj, fraction: f64, types: PackedStringArray) -> i64
     let mut pools = dict(&ammo, "_pools")
         .keys_array()
         .iter_shared()
-        .filter_map(|v| v.try_to::<StringName>().ok())
+        .filter_map(|v| v.try_to_relaxed::<StringName>().ok())
         .filter(|pool| types.is_empty() || types.as_slice().contains(&GString::from(pool)))
         .collect::<Vec<_>>();
     pools.sort_by_key(|pool| pool.to_string());

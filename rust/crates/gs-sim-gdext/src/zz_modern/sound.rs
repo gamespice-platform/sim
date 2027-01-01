@@ -15,7 +15,7 @@ pub(super) fn stock(id: &StringName, kind: &StringName) -> Option<Gd<AudioStream
     use crate::gs_weapon::sounds::stock;
     let class = CLASSES
         .with(|table| table.get(id))?
-        .try_to::<StringName>()
+        .try_to_relaxed::<StringName>()
         .ok()?;
     let class_name = class.to_string();
     let melee = matches!(class_name.as_str(), "bash" | "swing");

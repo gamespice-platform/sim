@@ -265,7 +265,7 @@ fn request(bridge: &mut Obj, packet: &Obj) {
         1 => {
             let Some(key) = dict(bridge, "_player_of_peer")
                 .get(peer)
-                .and_then(|v| v.try_to::<StringName>().ok())
+                .and_then(|v| v.try_to_relaxed::<StringName>().ok())
                 .filter(|k| !k.is_empty())
             else {
                 return;
@@ -492,7 +492,7 @@ fn input(bridge: &Obj, peer: i64, payload: PackedByteArray) -> Variant {
     };
     let Some(key) = dict(bridge, "_player_of_peer")
         .get(peer)
-        .and_then(|v| v.try_to::<StringName>().ok())
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
         .filter(|key| !key.is_empty())
     else {
         return fail(

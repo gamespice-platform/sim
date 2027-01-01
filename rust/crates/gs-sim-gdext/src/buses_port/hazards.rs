@@ -35,7 +35,7 @@ fn free(game: &mut Obj, bus: Obj, event: i64) {
             players
                 .keys_shared()
                 .find(|key| riders.get(key).is_some_and(|v| v == id))
-                .and_then(|v| v.try_to::<StringName>().ok())
+                .and_then(|v| v.try_to_relaxed::<StringName>().ok())
                 .unwrap_or_default()
         };
         if DRIVER.own(game) & 2 != 0 {

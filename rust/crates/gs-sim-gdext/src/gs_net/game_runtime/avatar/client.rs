@@ -228,7 +228,7 @@ fn play_stock(node: &mut Obj, peer: i64, id: GString, looping: bool, elapsed: f6
         && elapsed >= 1.0
         && figure
             .get("action")
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .is_ok_and(|current| current.to_string() == id.to_string())
     {
         return;
@@ -245,7 +245,7 @@ fn play_stock(node: &mut Obj, peer: i64, id: GString, looping: bool, elapsed: f6
         return;
     }
     let row = entry_of(node, peer, &id).to_variant();
-    let clip = prop(&row, "clip").try_to::<GString>().unwrap_or_default();
+    let clip = prop(&row, "clip").try_to_relaxed::<GString>().unwrap_or_default();
     let scene = node.get("_scenes").call("get", &[id.to_variant()]);
     if scene.is_nil() || len(&row) == 0 {
         queue(node, peer, &id, looping, elapsed);
@@ -357,7 +357,7 @@ fn loadout_rx(node: &mut Obj, message: &Obj) {
     for i in 0..len(&entries) {
         let row = at(&entries, i);
         if prop(&row, "clip")
-            .try_to::<GString>()
+            .try_to_relaxed::<GString>()
             .is_ok_and(|clip| !clip.is_empty())
         {
             node.call("fetch_clip", &[row]);
@@ -387,7 +387,7 @@ impl GSSimGameFrameNode {
         let mut node = this.upcast::<Object>();
         let id = entry
             .get("id")
-            .and_then(|v| v.try_to::<GString>().ok())
+            .and_then(|v| v.try_to_relaxed::<GString>().ok())
             .unwrap_or_default();
         let looping = entry.get("loop").is_some_and(|v| v.booleanize());
         let peer = live_net(&mut node).map_or(0, |net| whole(&net, "local_peer_id"));

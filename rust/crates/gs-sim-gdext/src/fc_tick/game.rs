@@ -496,7 +496,7 @@ pub(super) fn refill(who: &mut Gd<Object>, share: f64) {
         };
         let kind = def
             .get("ammo_type")
-            .try_to::<StringName>()
+            .try_to_relaxed::<StringName>()
             .unwrap_or_default();
         if kind.is_empty() || def.get("infinite_reserve").booleanize() {
             return;

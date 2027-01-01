@@ -85,7 +85,7 @@ impl GSSimRunRows {
     }
 
     fn read(&mut self, player: Gd<Object>, key: &Variant) -> Option<()> {
-        let key = key.try_to::<StringName>().ok()?;
+        let key = key.try_to_relaxed::<StringName>().ok()?;
         let object = |of: &Gd<Object>, name| of.get(name).try_to::<Gd<Object>>().ok();
         let controller = object(&player, &self.k.controller)?;
         let state = object(&controller, &self.k.state)?;

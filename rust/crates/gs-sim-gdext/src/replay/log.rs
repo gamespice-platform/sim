@@ -186,8 +186,8 @@ impl GSSimReplayLog {
             .iter_shared()
             .filter_map(|held| held.try_to::<Gd<RefCounted>>().ok())
             .map(|r| Record {
-                tick: r.get("tick").try_to().unwrap_or_default(),
-                channel: r.get("channel").try_to().unwrap_or_default(),
+                tick: r.get("tick").try_to_relaxed().unwrap_or_default(),
+                channel: r.get("channel").try_to_relaxed().unwrap_or_default(),
                 data: r.get("data").try_to().unwrap_or_default(),
                 flags: r.get("flags").try_to().unwrap_or_default(),
             })
