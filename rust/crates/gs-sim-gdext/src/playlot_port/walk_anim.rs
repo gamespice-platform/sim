@@ -4,7 +4,9 @@
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node;
 use godot::prelude::*;
+use gs_sim_figure::mind::Motion;
 
+use crate::animation::locomotion::{GSSimLocomotion, THRESHOLDS};
 use crate::names::{held, names, read, write};
 use crate::player_present::Moving;
 use crate::stock::Stock;
@@ -12,9 +14,6 @@ use crate::stock::Stock;
 names!(Keys {
     action = "_action",
     advance_to,
-    air_grace,
-    air_time = "_air_time",
-    air_vertical = "_air_vertical",
     anim_set,
     built = "_built",
     by_id = "_by_id",
@@ -22,46 +21,29 @@ names!(Keys {
     clip_event,
     clip_now = "_clip",
     clips,
-    crouch_idle,
-    crouch_walk,
     drive,
     elapsed = "_elapsed",
     events,
     facing = "_facing",
     fallback,
-    fall,
     footstep,
     footsteps,
     fps,
     frames,
-    idle,
     is_ready_to_play,
-    jump,
-    jump_speed,
-    land,
-    land_stride_speed,
-    land_threshold,
-    land_time,
-    landing = "_land_time",
     loops,
-    move_exit_speed,
-    move_speed,
+    mind = "_mind",
     play,
-    run,
-    run_exit_speed,
-    run_speed,
     set_facing,
     speed,
     state = "_state",
     state_changed,
     states,
-    touch = "_touch",
-    walk,
-    was_on_floor = "_was_on_floor",
 });
 
 thread_local! {
     static KEYS: Keys = Keys::default();
+    static LIMITS: [StringName; 9] = THRESHOLDS.map(StringName::from);
 }
 
 static DRIVERS: Stock = Stock::new(
@@ -85,9 +67,6 @@ static CLIPS: Stock = Stock::new(
     &["events_between", "sheet_duration", "_crossed"],
 );
 static SINKS: Stock = Stock::new("gs_player_anim_sink.gd", &["is_ready_to_play"]);
-
-/// `GSPlayerAnimState.HOP_TOUCH`: a touch shorter than this, at speed, does not end the air state.
-const HOP_TOUCH: f64 = 0.05;
 
 /// `driver.drive` for a player moving as `m`.
 pub(super) fn drive(driver: &mut Gd<Node>, m: &Moving, delta: f64) {
@@ -152,90 +131,20 @@ fn same(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() < (1e-5 * a.abs()).max(1e-5)
 }
 
-/// `GSPlayerAnimState.advance` for a live player on foot.
-fn advance(k: &Keys, s: &mut Gd<Object>, now: &StringName, m: &Moving, delta: f64) -> StringName {
-    let speed = m.speed();
-    let vertical = f64::from(m.velocity.y);
-    let number = |s: &Gd<Object>, name: &StringName| read::<f64>(s, name);
-    let air_vertical = number(s, &k.air_vertical);
-
-    // Air with no rise or fall in it was not a hop.
-    let touching = (*now == k.jump || *now == k.fall) && air_vertical != 0.0 && m.grounded;
-    let touched = number(s, &k.touch);
-    let touch = if touching && speed > number(s, &k.move_speed) {
-        touched + delta
-    } else {
-        0.0
-    };
-    if touch != touched {
-        write(s, &k.touch, touch);
-    }
-    if touch > 0.0 && touch < HOP_TOUCH {
+/// `GSPlayerAnimState.advance` for a live player on foot. What it remembers between ticks is in the state's `_mind`.
+fn advance(k: &Keys, s: &Gd<Object>, now: &StringName, m: &Moving, delta: f64) -> StringName {
+    let Some(mut mind) = held::<GSSimLocomotion>(s, &k.mind) else {
         return now.clone();
-    }
-
-    let was_on_floor: bool = read(s, &k.was_on_floor);
-    let mut landing = number(s, &k.landing);
-    let mut air_time = 0.0;
-    if m.grounded {
-        if !was_on_floor {
-            let land_time = number(s, &k.land_time);
-            if vertical.min(air_vertical) < -number(s, &k.land_threshold) && land_time > 0.0 {
-                landing = land_time;
-                write(s, &k.landing, landing);
-            }
-            write(s, &k.air_time, 0.0_f64);
-            write(s, &k.air_vertical, 0.0_f64);
-        }
-    } else {
-        air_time = number(s, &k.air_time) + delta;
-        write(s, &k.air_time, air_time);
-        write(s, &k.air_vertical, vertical);
-    }
-    if was_on_floor != m.grounded {
-        write(s, &k.was_on_floor, m.grounded);
-    }
-    if landing > 0.0 {
-        // Counted down before the test, so a long frame ends the landing in the same call.
-        landing -= delta;
-        let stride = number(s, &k.land_stride_speed);
-        if landing > 0.0 && stride > 0.0 && m.grounded && speed >= stride {
-            landing = 0.0;
-        }
-        write(s, &k.landing, landing);
-        if landing > 0.0 {
-            return k.land.clone();
-        }
-    }
-    if !m.grounded {
-        return if air_time < number(s, &k.air_grace) {
-            now.clone()
-        } else if vertical > number(s, &k.jump_speed) {
-            k.jump.clone()
-        } else {
-            k.fall.clone()
-        };
-    }
-    let was_moving = *now == k.walk || *now == k.run || *now == k.crouch_walk;
-    let moves_at = if was_moving {
-        &k.move_exit_speed
-    } else {
-        &k.move_speed
     };
-    let moving = speed > number(s, moves_at);
-    let runs_at = if *now == k.run {
-        &k.run_exit_speed
-    } else {
-        &k.run_speed
+    let motion = Motion {
+        speed: m.speed(),
+        vertical: f64::from(m.velocity.y),
+        on_floor: m.grounded,
+        crouched: m.crouch > 0.5,
+        ..Motion::default()
     };
-    let state = match (m.crouch > 0.5, moving) {
-        (true, true) => &k.crouch_walk,
-        (true, false) => &k.crouch_idle,
-        (false, false) => &k.idle,
-        (false, true) if speed > number(s, runs_at) => &k.run,
-        (false, true) => &k.walk,
-    };
-    state.clone()
+    let by = LIMITS.with(|all| all.each_ref().map(|name| read::<f64>(s, name)));
+    mind.bind_mut().on(&motion, delta, by)
 }
 
 /// The set's clip for `state`. The script builds its table, and answers for a set of a class with its own rule.

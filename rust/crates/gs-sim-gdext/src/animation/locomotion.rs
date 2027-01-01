@@ -42,6 +42,46 @@ pub struct GSSimLocomotion {
     names: Names,
 }
 
+/// A script's thresholds, in the order `advance` takes them.
+#[cfg(feature = "playlot")]
+pub(crate) const THRESHOLDS: [&str; 9] = [
+    "run_speed",
+    "run_exit_speed",
+    "move_speed",
+    "move_exit_speed",
+    "air_grace",
+    "jump_speed",
+    "land_time",
+    "land_threshold",
+    "land_stride_speed",
+];
+
+#[cfg(feature = "playlot")]
+impl GSSimLocomotion {
+    /// The state after `delta` more seconds of `motion`, by thresholds in the order of `THRESHOLDS`.
+    pub(crate) fn on(
+        &mut self,
+        motion: &gs_sim_figure::mind::Motion,
+        delta: f64,
+        by: [f64; 9],
+    ) -> StringName {
+        let t = &mut self.mind.tune;
+        [
+            t.run_speed,
+            t.run_exit_speed,
+            t.move_speed,
+            t.move_exit_speed,
+            t.air_grace,
+            t.jump_speed,
+            t.land_time,
+            t.land_threshold,
+            t.land_stride_speed,
+        ] = by;
+        let state = self.mind.walk(motion, delta, motion.speed, self.hops);
+        self.names.0[state as usize].clone()
+    }
+}
+
 #[godot_api]
 impl GSSimLocomotion {
     /// The state after [param delta] more seconds of [param motion]. [param speed_now] stands in for its `speed`, NAN
