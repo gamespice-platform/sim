@@ -310,15 +310,28 @@ pub(crate) fn line_for(host: &mut Obj, id: &Variant) -> Variant {
         host.call("line_for", std::slice::from_ref(id))
     }
 }
-/// Smash Copter's overview from its world's phase: 1 over the showdown (handover and fight), else 0 over the field.
-fn smash_overview(host: &Obj) -> Option<Variant> {
-    static SC: crate::stock::Stock = crate::stock::Stock::new("sc_spectate.gd", &["_fixed_index"]);
-    if !SC.extends(host) {
-        return None;
-    }
-    let phase = crate::game_frame::obj(host, "world")
-        .map_or(0, |world| world.get("phase").to::<i64>());
-    Some(i64::from(matches!(phase, 2 | 3)).to_variant())
+/// The overview a game's stock spectator chooses from its round's phase, for a host with no `fixed_index_fn`. Smash
+/// Copter reads its world; Deathrun and Wipeout read the game the host is a child of. 1 is the showdown's camera.
+pub(crate) fn overview(host: &Obj) -> Option<Variant> {
+    static SC: crate::stock::Stock = crate::stock::Stock::new("sc_spectate.gd", &[]);
+    static DR: crate::stock::Stock = crate::stock::Stock::new("dr_spectate.gd", &[]);
+    static WO: crate::stock::Stock = crate::stock::Stock::new("wo_spectate.gd", &[]);
+    // The phases that are the showdown, in each game's `Phase` enum.
+    let (game, showdown): (Option<Obj>, &[i64]) = if SC.extends(host) {
+        (crate::game_frame::obj(host, "world"), &[2, 3])
+    } else {
+        let showdown: &[i64] = if DR.extends(host) {
+            &[3]
+        } else if WO.extends(host) {
+            &[3, 4]
+        } else {
+            return None;
+        };
+        let parent = host.clone().try_cast::<Node>().ok()?.get_parent();
+        (parent.map(|game| game.upcast()), showdown)
+    };
+    let phase = game.map_or(0, |game| game.get("phase").to::<i64>());
+    Some(i64::from(showdown.contains(&phase)).to_variant())
 }
 
 pub(crate) fn camera(host: &Obj, key: GString) -> Transform3D {
@@ -331,7 +344,7 @@ pub(crate) fn camera(host: &Obj, key: GString) -> Transform3D {
     }
     if mode == 3
         && let Some(fixed) =
-            call(host, "fixed_index_fn", &key).or_else(|| smash_overview(host))
+            call(host, "fixed_index_fn", &key).or_else(|| overview(host))
     {
         view.set("fixed_index", &fixed);
     }

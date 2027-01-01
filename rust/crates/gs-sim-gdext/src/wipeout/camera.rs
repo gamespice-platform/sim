@@ -237,10 +237,15 @@ fn spectator(client: &mut Obj, mut camera: Gd<Camera3D>, mode: i64, delta: f64) 
     {
         if mode == 3 {
             let fixed = host.get("fixed_index_fn").to::<Callable>();
-            if fixed.is_valid()
+            let fixed = if fixed.is_valid() {
+                Some(fixed.call(vslice![key]))
+            } else {
+                crate::spectate_camera::host::overview(&host)
+            };
+            if let Some(fixed) = fixed
                 && let Some(mut view) = view(&manager, &key)
             {
-                view.set("fixed_index", &fixed.call(vslice![key]));
+                view.set("fixed_index", &fixed);
             }
         }
         crate::spectate_camera::GSSimSpectateCamera::camera(native, manager.clone(), key.clone())
