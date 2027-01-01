@@ -416,7 +416,9 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         return;
     }
     match entry(behaviour) {
-        Some(e) if e.own & APPLIED == 0 => arrived(e, behaviour, tick),
+        Some(e) if e.own & APPLIED == 0 || from_super(behaviour, "_net_state_applied") => {
+            arrived(e, behaviour, tick)
+        }
         _ => {
             #[cfg(all(feature = "motor", feature = "present"))]
             if crate::fc_tick::player_net::applied(behaviour, tick) {
@@ -593,7 +595,9 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         return;
     }
     match entry(behaviour) {
-        Some(e) if e.own & INTERPOLATED == 0 => shown(e, behaviour),
+        Some(e) if e.own & INTERPOLATED == 0 || from_super(behaviour, "_net_interpolated") => {
+            shown(e, behaviour)
+        }
         _ => {
             #[cfg(feature = "motor")]
             if crate::fc_tick::player_net::interpolated(behaviour) {
@@ -610,6 +614,11 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
             }
         }
     }
+}
+
+/// True while `hook`'s stock body runs for the override's `super`: the override must not be asked again.
+fn from_super(behaviour: &Gd<Object>, hook: &str) -> bool {
+    crate::stock::is_entered(behaviour.instance_id().to_i64(), hook)
 }
 
 /// Notes a new state, then draws it.
@@ -642,7 +651,7 @@ pub(crate) fn pull_one(behaviour: &mut Gd<Object>) -> bool {
     let Some(e) = entry(behaviour) else {
         return false;
     };
-    if e.own & PULL == 0 {
+    if e.own & PULL == 0 || from_super(behaviour, "pull") {
         KEYS.with(|k| pull::pull(k, e.shape, behaviour));
     } else {
         behaviour.call("pull", &[]);

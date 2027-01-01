@@ -80,7 +80,7 @@ fn read(audio: &Obj, kind: &StringName) -> VarDictionary {
 }
 
 pub(crate) fn prepare(audio: &mut Obj, kind: &StringName) {
-    let mut cues = audio.get("_cues").to::<VarDictionary>();
+    let cues = audio.get("_cues").to::<VarDictionary>();
     if cues.contains_key(kind) {
         return;
     }
@@ -88,7 +88,18 @@ pub(crate) fn prepare(audio: &mut Obj, kind: &StringName) {
         audio.call("prepare_hit_cue", vslice![*kind]);
     } else if AUDIO.own(audio) & 2 != 0 {
         audio.call("cue", vslice![*kind, StringName::from("hurt")]);
-    } else if AUDIO.own(audio) & 32 != 0 {
+    } else {
+        fill(audio, kind);
+    }
+}
+
+/// Caches the kind's profile; what `cue` does first, without asking `prepare_hit_cue`.
+fn fill(audio: &mut Obj, kind: &StringName) {
+    let mut cues = audio.get("_cues").to::<VarDictionary>();
+    if cues.contains_key(kind) {
+        return;
+    }
+    if AUDIO.own(audio) & 32 != 0 {
         cues.set(kind, &audio.call("_read_cues", vslice![*kind]));
     } else {
         cues.set(kind, &read(audio, kind));
@@ -115,7 +126,7 @@ fn cue(audio: &mut Obj, kind: &StringName, key: &StringName) -> StringName {
     if !AUDIO.extends(audio) || AUDIO.own(audio) & 2 != 0 {
         return audio.call("cue", vslice![*kind, *key]).to();
     }
-    prepare(audio, kind);
+    fill(audio, kind);
     let current = audio
         .get("_cues")
         .to::<VarDictionary>()
