@@ -4,6 +4,7 @@ use super::dispatch::GSSimFcTransportNode;
 use crate::game_frame::{num, obj};
 use crate::net_glue::{at, flag, int, len, whole};
 use crate::stock::Stock;
+use godot::builtin::Dictionary;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
