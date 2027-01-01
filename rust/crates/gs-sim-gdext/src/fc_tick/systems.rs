@@ -202,14 +202,17 @@ fn map_bodies(io: &mut Gd<Object>, game: &mut Gd<Object>) -> Variant {
     let Some(mut reads) = object(game, "_reads") else {
         return io.get("_nobody");
     };
-    let Some(native) =
-        object(&reads, "_native").and_then(|node| node.try_cast::<GSSimRosterReads>().ok())
+    // The first reader makes the loops; `ready` counts its own pass then.
+    let known = object(&reads, "_native").is_some();
+    let Some(mut native) = super::bot_world::made(&mut reads)
+        .and_then(|node| node.try_cast::<GSSimRosterReads>().ok())
     else {
         return io.get("_nobody");
     };
-    let passes = int(&reads.get("passes")) + 1;
-    reads.set("passes", &passes.to_variant());
-    let mut native = native;
+    if known {
+        let passes = int(&reads.get("passes")) + 1;
+        reads.set("passes", &passes.to_variant());
+    }
     let records = path(game, &["match_node", "teams", "scoreboard"])
         .map_or_else(|| io.get("_no_records"), |board| board.get("_records"));
     let (ids, sides) = (who::ids(game), who::sides(game));

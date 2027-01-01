@@ -128,17 +128,22 @@ impl GSSimFcTickVehicles {
         if lost.len() < 2 {
             return;
         }
-        if let Ok(gone) = lost.at(0).try_to::<AnyArray>() {
-            for instance in gone.iter_shared() {
-                crate::vehicle_fleet::damage(&mut spawner, int(&instance), 100000.0, "0".into());
+        // `strays` answers packed arrays, which a strict read as a plain array refuses.
+        if let Ok(gone) = lost.at(0).try_to::<PackedInt64Array>() {
+            for &instance in gone.as_slice() {
+                crate::vehicle_fleet::damage(&mut spawner, instance, 100000.0, "0".into());
             }
         }
-        if let Ok(fallen) = lost.at(1).try_to::<AnyArray>() {
-            for id in fallen.iter_shared() {
+        if let Ok(fallen) = lost.at(1).try_to::<PackedInt64Array>() {
+            for &id in fallen.as_slice() {
                 hurt(
                     &mut game,
                     &damage_script,
-                    [0.to_variant(), id, 10000.0_f64.to_variant()],
+                    [
+                        0.to_variant(),
+                        id.to_variant(),
+                        10000.0_f64.to_variant(),
+                    ],
                     &damage_world,
                     None,
                 );
