@@ -228,21 +228,13 @@ impl GSSimPunishmentStore {
         let mut store = this.upcast::<Object>();
         let mut map = table(&store, "_records");
         let key = item.get("id");
-        let previous = map.get(&key);
+        // The record stays in force when the write fails; the next write carries it.
         map.set(&key, &item);
-        let result = if FILE.own(&store) & 1 != 0 {
+        if FILE.own(&store) & 1 != 0 {
             store.call("_flush", &[]).try_to().ok()
         } else {
             flush(&mut store)
-        };
-        if !result.as_ref().is_some_and(|r| r.get("ok").booleanize()) {
-            if let Some(previous) = previous {
-                map.set(&key, &previous)
-            } else {
-                map.remove(&key);
-            }
         }
-        result
     }
     #[func(gd_self)]
     fn _set_aside(this: Gd<Self>) -> Option<Obj> {

@@ -2,7 +2,6 @@
 //! selected ordering, and an address breaks ties across delivery orders.
 use super::{Obj, Stock, entry, flag, obj, whole};
 use godot::{builtin::AnyArray, classes::Resource, prelude::*};
-use std::cmp::Ordering;
 static FILTER: Stock = Stock::new(
     "gs_browser_filter.gd",
     &["matches", "apply_sort", "_has_tag", "_best"],
@@ -170,11 +169,9 @@ fn sort(filter: &mut Obj, entries: AnyArray, saved: &VarDictionary) {
         });
     }
     ranks.sort_by(|a, b| {
-        let points = if godot::global::is_equal_approx(a.score, b.score) {
-            Ordering::Equal
-        } else {
-            b.score.total_cmp(&a.score)
-        };
+        // Near-equal scores tie. Steps keep the order total, which sort_by needs.
+        let step = |score: f64| (score * 1e5).round();
+        let points = step(b.score).total_cmp(&step(a.score));
         b.favourite
             .cmp(&a.favourite)
             .then(a.number.cmp(&b.number))
