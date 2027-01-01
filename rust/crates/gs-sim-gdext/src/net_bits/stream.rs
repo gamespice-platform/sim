@@ -447,7 +447,12 @@ impl GSSimNetWriter {
         #[opt(default = 9)] rotation_bits: i64,
     ) {
         self.write_vector3_range(transform.origin, min_value, max_value, position_bits);
-        self.write_quaternion(transform.basis.get_quaternion(), rotation_bits);
+        // The engine's get_rotation_quaternion: scale removed, a mirrored basis turned right way round.
+        let mut turn = transform.basis.orthonormalized();
+        if turn.determinant() < 0.0 {
+            turn = Basis::from_cols(-turn.col_a(), -turn.col_b(), -turn.col_c());
+        }
+        self.write_quaternion(turn.get_quaternion(), rotation_bits);
     }
 
     #[func]
