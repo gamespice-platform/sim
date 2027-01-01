@@ -363,7 +363,9 @@ impl Grid {
             ));
         }
         let above = self.chain(into);
-        if above.contains(child) {
+        // The outermost container is no entry's child, so no move can carry it and it
+        // is not counted as a loop.
+        if above[..above.len() - 1].contains(child) {
             return Some(fail(
                 "forbidden",
                 &format!("'{into}' is already inside '{child}'"),
