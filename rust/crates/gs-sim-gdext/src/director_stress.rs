@@ -14,14 +14,10 @@ pub struct GSSimDirectorStress {
 
 /// The distance from `point` to the closest of `players`; infinity with none.
 pub(crate) fn nearest_of(players: &[Vector3], point: Vector3) -> f64 {
-    let squared = players.iter().map(|p| {
-        let (x, y, z) = (
-            f64::from(point.x - p.x),
-            f64::from(point.y - p.y),
-            f64::from(point.z - p.z),
-        );
-        x * x + y * y + z * z
-    });
+    // f32 squares, as the script's `distance_squared_to` gives them.
+    let squared = players
+        .iter()
+        .map(|p| f64::from((*p - point).length_squared()));
     squared.fold(f64::INFINITY, f64::min).sqrt()
 }
 
