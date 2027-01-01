@@ -391,6 +391,7 @@ impl GSSimHungryPresentation {
     }
     #[func(gd_self)]
     fn on_devour(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "on_devour");
         sound(&mut this.upcast(), "on_devour", "devour")
     }
     #[func(gd_self)]
@@ -400,18 +401,22 @@ impl GSSimHungryPresentation {
     }
     #[func(gd_self)]
     fn on_split(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "on_split");
         sound(&mut this.upcast(), "on_split", "split")
     }
     #[func(gd_self)]
     fn on_eject(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "on_eject");
         sound(&mut this.upcast(), "on_eject", "eject")
     }
     #[func(gd_self)]
     fn on_pickup(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "on_pickup");
         sound(&mut this.upcast(), "on_pickup", "pickup")
     }
     #[func(gd_self)]
     fn on_throw(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "on_throw");
         sound(&mut this.upcast(), "on_throw", "throw")
     }
     #[func(gd_self)]
