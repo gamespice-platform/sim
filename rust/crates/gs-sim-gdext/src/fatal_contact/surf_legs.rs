@@ -37,7 +37,7 @@ names! {
     // The surf pilot, an edge and a ride.
     teleports, edges, _pads, nav, _poly_index, steer_usec, steer_ticks, linked, from, recording,
     // The bot, its state and its mind.
-    controller, state, health, alive, position, mode, ride, door, door_until, teleported, brain, roam_target, roam,
+    controller, state, health, alive, position, mode, ride, door, door_until, teleported, brain, roam,
     // Its intent.
     fire, yaw, r#move,
 }
@@ -162,7 +162,10 @@ impl Legs {
         {
             match field::<Obj>(mind, &k.brain) {
                 Some(mut brain) => {
-                    let target: Vector3 = brain.call(&k.roam_target, &[]).try_to().ok()?;
+                    #[cfg(feature = "brain")]
+                    let target = crate::gs_bot::plain::roam_target(&mut brain)?;
+                    #[cfg(not(feature = "brain"))]
+                    let target: Vector3 = brain.call("roam_target", &[]).try_to().ok()?;
                     let mut met = None;
                     for (_, row) in teleports.iter_shared() {
                         let near = entrance(&row)?;

@@ -7,10 +7,11 @@ use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
 
-static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_row_sync", "row_intent", "_settle"]);
+static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_row_sync", "row_intent", "_settle", "roam_target"]);
 const SYNC: u32 = 1;
 const INTENT: u32 = 1 << 1;
 const SETTLE: u32 = 1 << 2;
+const ROAM_TARGET: u32 = 1 << 3;
 
 /// `GSBotBrain`'s P_* bits.
 mod press {
@@ -40,6 +41,7 @@ pub(crate) const STATES: [&str; 12] = [
 
 names!(Names {
     air_jump,
+    batch_picks = "_batch_picks",
     crouch,
     dest,
     fire,
@@ -49,12 +51,14 @@ names!(Names {
     last,
     new,
     pitch,
+    roam_target,
     row_intent,
     state,
     stick = "move",
     target_id,
     using = "use",
     walk,
+    waypoint = "_waypoint",
     yaw,
     row_kept = "_row_kept",
     row_mind = "_row_mind",
@@ -98,6 +102,23 @@ pub(crate) fn settle(brain: &mut Obj) {
     } else {
         stock_settle(brain);
     }
+}
+
+/// `GSBotBrain.roam_target`: where a free-roaming bot is walking to, infinite when it has none picked.
+pub(crate) fn roam_target(brain: &mut Obj) -> Option<Vector3> {
+    if !BRAIN.extends(brain) || BRAIN.own(brain) & ROAM_TARGET != 0 {
+        return NAMES.with(|k| brain.call(&k.roam_target, &[]).try_to().ok());
+    }
+    sync(brain);
+    NAMES.with(|k| {
+        if read::<bool>(brain, &k.row_owed)
+            && read::<bool>(brain, &k.batch_picks)
+            && let Some(mind) = held::<GSSimBotMind>(brain, &k.row_mind)
+        {
+            return Some(mind.bind().row_goes_to());
+        }
+        Some(read(brain, &k.waypoint))
+    })
 }
 
 /// [`sync`], then no plain intent left to read: a think begins.
