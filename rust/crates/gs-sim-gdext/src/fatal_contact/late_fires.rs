@@ -33,7 +33,7 @@ macro_rules! names {
 names! {
     fire, buttons, tick, weapon, view_lag_q, view_back, view_span, view_targets,
     game, max_unlag_ms, tick_rate, late_count, _last_consumed_tick, _inputs,
-    count_shot_rewind, late_fired, late_dropped, late_fire_honoured, late_fire_dropped, overflow_fires_queued,
+    late_fired, late_dropped, late_fire_honoured, late_fire_dropped, overflow_fires_queued,
 }
 
 /// One tap or release as its shooter drew it.
@@ -149,7 +149,7 @@ impl GSSimFcLateFires {
         };
         add(bridge, here, 1);
         if let Some(mut game) = field::<Obj>(bridge, &k.game) {
-            game.call(&k.count_shot_rewind, &[there.to_variant()]);
+            super::event_wire::aim::mark(&mut game, there.clone());
         }
     }
 

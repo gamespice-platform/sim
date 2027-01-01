@@ -34,7 +34,8 @@ static GAME: Stock = Stock::new(
 static NET: Stock = Stock::new("gs_net_behaviour.gd", &["find_var"]);
 static VAR: Stock = Stock::new("gs_net_var.gd", &["wire_value"]);
 
-fn mark(game: &mut Obj, key: StringName) {
+/// `FcGameState.count_shot_rewind`.
+pub(in crate::fatal_contact) fn mark(game: &mut Obj, key: StringName) {
     if GAME.own(game) & 1 != 0 {
         game.call("count_shot_rewind", &[key.to_variant()]);
         return;
