@@ -1,0 +1,29 @@
+# What gs-ci's trace-tick.py needs to know about the repositories: kind, name, repository.
+# module: a Rust module of this crate only that repository uses (fc_* is a prefix). game: traced besides game-* and mg-*. pack: loaded with the addons.
+module	airdrift_port	game-airdrift
+module	buses_port	mg-buses-from-hell
+module	buses	mg-buses-from-hell
+module	deathrun_port	game-deathrun
+module	delivery	mg-dangerous-delivery
+module	fatal_contact	game-fatal-contact
+module	hide_seek_port	game-hide-n-seek
+module	lm_port	mg-look-at-me
+module	witches	mg-look-at-me
+module	murder	game-murder-mystery
+module	playlot_port	game-playlot
+module	prophunt	game-prop-hunt
+module	smash	mg-smash-copter
+module	copter	mg-smash-copter
+module	wipeout	mg-wipeout
+module	zz	game-zombie-zone
+module	fc	game-fatal-contact
+module	fc_*	game-fatal-contact
+module	zz_*	game-zombie-zone
+module	gs_net/airdrift	game-airdrift
+module	gs_net/playlot	game-playlot
+module	gs_net/prop_hunt	game-prop-hunt
+module	gs_net/hungry	game-hungario
+game	gs-server-deploy
+game	gs-game-template
+pack	fc-dm-maps
+pack	zombie-zone-maps

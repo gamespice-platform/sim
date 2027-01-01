@@ -1,0 +1,1576 @@
+# Calls that are not per tick, frame, player, bot, shot or snapshot, read by gs-ci's scripts/trace-tick.py: from, to, the guard that shows it.
+# One edge a line. Never a way out for hot work: port that. When you change a caller here, read its guard again.
+*	gs_npc_ai_blackboard.gd::erase	name match: no Rust code erases from a blackboard, only dictionaries and arrays
+*	gs_random_stream.gd::name	name match: no Rust code asks a random stream its name
+*	gs_rcon_server.gd::_rcon_log	a connection, a login or a bad packet, never a tick
+*	rust roster_step.rs::prop_goes	a prop player leaves, an event
+*	rust round_use/controls.rs::taunt	one taunt, a player event
+*	rust server_frame/console.rs::execute	one console command
+*	rust src/map_entities.rs::accept	a map input fired by an entity output, an event
+*	rust src/map_entities.rs::enable	a map input, an event
+*	rust weapon_ticks/spawn.rs::dead	runs for a death
+*	rust zz/life.rs::die	a death is an event
+*	rust zz/progress.rs::event	a kill or score event, never a step
+*	tmc_loading.gd::is_empty	name match: a container's own is_empty
+root	fc_award_store.gd::_tick	write-behind: connected by a save, disconnects once written
+root	fc_client_frame_presentation.gd::_on_post_draw	connected only while the frame probe runs
+root	fc_client_frame_presentation.gd::_on_pre_draw	connected only while the frame probe runs
+root	fc_client_model_warm.gd::_prewarm_models_tick	load queue: disconnects itself when the models are built
+root	fc_client_prewarm.gd::_carried_tick	load queue: disconnects itself when the carried weapons' views are built
+root	fc_client_prewarm.gd::_late_views_tick	load queue: disconnects itself when the late views are built
+root	fc_client_prewarm.gd::_prewarm_tick	load queue under the loading cover
+root	fc_client_prewarm.gd::_repool_tick	load queue: disconnects itself when the pool is full
+root	fc_client_sound_warm.gd::_sounds_tick	load queue under the loading cover
+root	fc_client_warm_rest.gd::_warm_rest_tick	load queue: one model a frame, then disconnects
+root	fc_load_timeline.gd::FirstUseWatch.on_frame	the first-use watch disconnects itself a few seconds after the cover lifts
+root	gs_audio_pcm.gd::_warm_tick	load queue: the native round disconnects it when the queue is empty
+root	gs_audio_synth_lazy.gd::_tick	load queue: disconnects when the queue is empty
+root	gs_render_warmup.gd::_on_drawn	load queue: connected when a warm-up starts, disconnected and freed when it finishes
+root	gs_shader_group_arm.gd::_on_drawn	two drawn frames at load, then it frees itself
+root	gs_stats_store_file.gd::_tick	write-behind: connected by a save, disconnects once written
+root	part.gd::_draw	a canvas item draws once per queue_redraw, which only a change of clothes asks for
+rust airdrift/killview.rs::eyes	airdrift_player.gd::eye_position	only a player whose controller has no motor tunables
+rust airdrift/transfer.rs::cover	gs_map_catalogue.gd::get_map	only under the joining cover
+rust airdrift/transfer.rs::cover	gs_map_def.gd::label	only under the joining cover
+rust airdrift/watch.rs::forget	gs_npc_ai_blackboard.gd::erase	name match only: Dictionary.erase for a hunter that left
+rust airdrift_port/client.rs::frame	airdrift_client_boot.gd::_cover_transit	only when the text changed
+rust airdrift_port/drops.rs::forget_key	airdrift_weapon_layer.gd::reset_key	only a class that overrides it
+rust airdrift_port/drops.rs::forget_key	gs_npc_ai_blackboard.gd::erase	name match only: Dictionary.erase
+rust airdrift_port/drops.rs::forget_key	gs_weapon_drop_key.gd::reset	a held key is let go by a death or an empty hand
+rust airdrift_port/drops.rs::tick	gs_npc_ai_blackboard.gd::erase	name match only: Dictionary.erase
+rust airdrift_port/feet.rs::record	airdrift_hull_view.gd::name_grid	once: until _grid_named is set
+rust airdrift_port/game.rs::bots	airdrift_bots.gd::_ensure_course	the map changed
+rust airdrift_port/game.rs::hunters	gs_cloud_store.gd::prune	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::hunters	gs_npc_ai_squads.gd::prune	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::hunters	gs_npc_director.gd::tick	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::hunters	gs_npc_director_grace.gd::tick	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::hunters	gs_npc_director_inputs.gd::report_rows	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::hunters	gs_npc_spawner.gd::set_candidate_rows	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::hunters	gs_npc_spawner.gd::tick	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::hunters	gs_weapon_spawner.gd::tick	only a build without the npc_ai_world feature
+rust airdrift_port/game.rs::progress	airdrift_progress.gd::_file_sampled	a counted jump, strafe, record or whole second is filed
+rust airdrift_port/game.rs::walker	airdrift_player.gd::new_walk	once per player, then cached
+rust airdrift_port/input.rs::event	airdrift_client_base.gd::cycle_spectate	asked on a click or a press
+rust airdrift_port/input.rs::event	airdrift_client_boot.gd::click_may_capture	asked on a click or a press
+rust airdrift_port/input.rs::event	airdrift_client_netcode.gd::_press_action	asked on a click or a press
+rust airdrift_port/module.rs::tick	airdrift_module_load.gd::_attach_npc_lod	once per spawner
+rust airdrift_port/module.rs::tick	airdrift_module_load.gd::_keep_bots	about once a second (tick % 64 == 1), and only while bots are switched off
+rust airdrift_port/nav_step.rs::plan	airdrift_bots.gd::_start_nav	a bot starts or takes a route, once per route
+rust airdrift_port/nav_step.rs::plan	airdrift_bots.gd::_take_route	a bot starts or takes a route, once per route
+rust airdrift_port/present.rs::beacon	airdrift_player.gd::_new_beacon_marker	made once
+rust airdrift_port/rides.rs::drive	airdrift_bots.gd::_push	a rider joins
+rust airdrift_port/rides.rs::finish	airdrift_bots.gd::_finish	only a class that overrides it
+rust airdrift_port/rides.rs::finish	airdrift_bots.gd::_pull	only a class that overrides it
+rust airdrift_port/rides.rs::finish	gs_bot_brain_batch.gd::_finish	only a class that overrides it
+rust airdrift_port/rides.rs::over	airdrift_bots.gd::_pull	only a class that overrides it
+rust anim_driver/sinks.rs::target	gs_cloud_location.gd::resolve	name match only: resolve is the sink's, and only while its target is missing
+rust anim_driver/sinks.rs::target	gs_vote_ballot.gd::resolve	name match only: resolve is the sink's, and only while its target is missing
+rust annotate/finish.rs::digest	gs_game_standalone_content.gd::settings	once per finished job
+rust annotate/finish.rs::digest	gs_npc_ai_nav_annotator_state.gd::settings	once per finished job
+rust annotate/survey.rs::run	hs_bots_survey.gd::_prepare	start and finish of a map survey, or an override
+rust armed_turn.rs::asked	ph_game_setup.gd::weapon_command_for	only a setup that overrides it
+rust armed_turn.rs::furniture	gs_map_box_world.gd::prop_containing	native for its own world; asked only when a shot stopped on a prop
+rust armed_turn.rs::furniture	gs_map_box_world.gd::prop_id	native for its own world; asked only when a shot stopped on a prop
+rust arms_tick.rs::pose	gs_player_view_arms_reach.gd::_native_arms	once: _reacher_tried
+rust arms_tick/bind.rs::trunk	gs_player_view_arms_fold.gd::_trunk_bind	only a script that overrides it
+rust arms_tick/build.rs::next	gs_humanoid_assets.gd::poll_libraries	the arms are rebuilt
+rust arms_tick/build.rs::next	gs_humanoid_assets.gd::prepare_libraries	the arms are rebuilt
+rust audio_desk.rs::rolls	gs_procgen_random.gd::unit_at	name match only
+rust audio_nodes/follow.rs::drop_row	gs_npc_ai_blackboard.gd::erase	name match of a dictionary
+rust aw_build/preview.rs::table	aw_weapon_art_table.gd::table	built once: the art table is read into native rows the first time a weapon is previewed
+rust aw_build/preview.rs::table	gs_view_hand_poses.gd::table	built once: the art table is read into native rows the first time a weapon is previewed
+rust aw_build/preview.rs::table	zee_weapon_art_table.gd::table	built once: the art table is read into native rows the first time a weapon is previewed
+rust aw_build/preview.rs::tick	rust server_frame/admission.rs::disconnect	name match only: Object::disconnect of a signal
+rust boards.rs::log	gs_log.gd::warn	at most once in ten seconds per setting
+rust bodies/joints.rs::cone	gs_timer_zone_tool.gd::set_param	name match: an engine class's own method
+rust bodies/joints.rs::hinge	gs_npc_ai_conditions.gd::set_flag	name match: an engine class's own method
+rust bodies/joints.rs::hinge	gs_timer_zone_tool.gd::set_param	name match: a physics joint's own set_param
+rust body_mirror/mod.rs::pull_one	airdrift_route_bot.gd::pull	name match only: pull is the mirror object's
+rust body_mirror/mod.rs::pull_one	aw_grenade_pin.gd::pull	name match only: pull is the mirror object's
+rust body_mirror/mod.rs::pull_one	gs_cloud_settings_sync.gd::pull	name match only: pull is the mirror object's
+rust body_mirror/mod.rs::pull_rows	aw_grenade_pin.gd::pull	only a class that overrides it
+rust body_mirror/mod.rs::pull_rows	gs_cloud_settings_sync.gd::pull	other classes' method of the same name, or a behaviour Rust does not know
+rust body_mirror/mod.rs::shown	part.gd::_draw	only a class that overrides it
+rust body_mirror/playlot_prop.rs::draw	playlot_prop.gd::set_size_scale	when the prop changes
+rust body_mirror/playlot_prop.rs::draw	playlot_prop.gd::set_tint	when the prop changes
+rust body_mirror/playlot_prop.rs::draw_ropes	playlot_net_bridge_base.gd::mirror_of	only when a rope changed
+rust body_mirror/playlot_prop.rs::show_weapon	aw_world_model.gd::attach_to	only when the shown weapon changed
+rust body_mirror/playlot_prop.rs::show_weapon	hungry_spectate.gd::attach_to	only when the shown weapon changed
+rust body_mirror/playlot_prop.rs::show_weapon	playlot_zee.gd::find_def	when the weapon changes
+rust body_mirror/playlot_prop.rs::show_weapon	playlot_zee.gd::zee_id	when the weapon changes
+rust body_mirror/playlot_prop.rs::show_weapon	playlot_zee_art.gd::art_for	when the weapon changes
+rust body_mirror/playlot_prop.rs::show_weapon	playlot_zee_art.gd::new_world_model	when the weapon changes
+rust body_mirror/playlot_prop.rs::show_weapon	zee_world_model.gd::attach_to	only when the shown weapon changed
+rust body_poses.rs::close_hands	gs_humanoid_arm_pose.gd::_measure_fist	once per skeleton: measured again only when the skeleton changed
+rust browser/client.rs::finish	gs_log.gd::debug	a log line when a server query fails
+rust browser/client.rs::finish	gs_log.gd::warn	a query's failure log
+rust build/dress.rs::dress	gs_view_arms_material.gd::for_look	the arms are rebuilt
+rust build/dress.rs::dress	gs_view_arms_team_material.gd::for_look	the arms are rebuilt
+rust build/dress.rs::hands	gs_view_arms_material.gd::for_hands	the arms are rebuilt
+rust build/dress.rs::stock	gs_humanoid_assets.gd::body_path	the arms are rebuilt
+rust build/dress.rs::stock	gs_humanoid_assets.gd::scene	the arms are rebuilt
+rust buses/turns.rs::hit	bfh_game_hazards.gd::_bus_hit	only a class that overrides it
+rust buses/turns.rs::take_turns	bfh_game_hazards.gd::driver_of	only a class that overrides it
+rust buses_port/client.rs::camera	bfh_client_view.gd::present_spectator_camera	only a class that overrides it
+rust buses_port/client.rs::draw	bfh_client_view.gd::present_frame	only a class that overrides it
+rust buses_port/game.rs::drive_game	bfh_arena_routes.gd::routes_through_streets	only a class that overrides it
+rust buses_port/game.rs::drive_game	bfh_game_lookout.gd::_autopilot	only a class that overrides it
+rust buses_port/game.rs::drive_game	bfh_game_lookout.gd::_nearest_runner	only a class that overrides it
+rust buses_port/game.rs::drive_game	bfh_game_roster.gd::runners	only a class that overrides it
+rust buses_port/hazards.rs::free	bfh_arena_layout.gd::bus_start	a bus is freed
+rust buses_port/hazards.rs::free	bfh_game_hazards.gd::driver_of	a bus is freed
+rust buses_port/net.rs::counts	bfh_game_roster.gd::alive_runners	only a class that overrides it
+rust buses_port/net.rs::counts	bfh_game_roster.gd::crates_left	only a class that overrides it
+rust buses_port/net.rs::roaming	bfh_client_view.gd::is_roaming	only a class that overrides it
+rust buses_port/route.rs::foot	bfh_arena_layout.gd::ramp_foot	only a class that overrides it
+rust buses_port/route.rs::roads	bfh_arena_routes.gd::_has_roads	only a class that overrides it
+rust buses_port/seats.rs::adopt	bfh_net_bridge.gd::adopt_watch	once per seat taken
+rust buses_port/seats.rs::watched	bfh_spectate.gd::target_of	only a spectator that overrides it
+rust buses_port/world.rs::lights	bfh_game_flashlight.gd::flashlight_conf	made once, then stored
+rust buses_port/world.rs::step	bfh_game_flashlight.gd::_advance_flashlights	only a class that overrides it
+rust buses_port/world.rs::step	bfh_game_hazards.gd::_check_bus_impacts	only a class that overrides it
+rust buses_port/world.rs::step	bfh_game_lookout.gd::_drive_buses	only a class that overrides it
+rust buses_port/world.rs::step	bfh_game_toys.gd::_advance_toys	only a class that overrides it
+rust buses_port/world.rs::walk	bfh_rows.gd::_seat	only while its rows are stale
+rust client_loop/bodies.rs::crowd_draw	fc_player.gd::crowd_draw	made once
+rust client_loop/bodies.rs::follow_sides	fc_team_bodies.gd::follow	when somebody changes side
+rust client_loop/bodies.rs::held_side	fc_player_held_gate.gd::held_side	made once
+rust client_loop/bodies.rs::open_batches	fc_player_crowd.gd::follow_team_bodies	only while the bodies are unsettled
+rust client_loop/frame.rs::frame	fc_client_frame_presentation.gd::_watch_draw	only while a frame record is running
+rust client_loop/frame.rs::frame	fc_frame_probe.gd::report_frames	only while a frame record is running
+rust client_loop/frame.rs::idle	fc_presentation_fields.gd::_shot_slice	while the loading cover is up
+rust client_loop/frame.rs::idle	fc_presentation_setup.gd::_shot_slice	while the loading cover is up
+rust client_loop/frame.rs::menus	gs_weapon_def.gd::is_continuous	only a class that overrides it
+rust client_loop/frame.rs::own_body	fc_player_body.gd::present_own_body	only a class that overrides it
+rust client_loop/frame.rs::present	fc_client_frame_presentation.gd::_present_flashlights	only a class that overrides it
+rust client_loop/frame.rs::present	fc_client_setup.gd::_face_a_respawn	only a class that overrides it
+rust client_loop/frame.rs::report	fc_client.gd::_report_position	once a second log
+rust client_loop/frame.rs::shed	fc_tick_budget.gd::_say_behind	once when a spell of dropped ticks begins
+rust client_loop/hooks.rs::body_mode	fc_client_frame_presentation.gd::own_body_mode	only a class that overrides it
+rust client_loop/hooks.rs::drives_view	fc_client_setup.gd::mouse_drives_view	only a class that overrides it
+rust client_loop/hooks.rs::touch_on	fc_client_setup.gd::_touch_on	answered natively; only a class that overrides it
+rust client_loop/input.rs::notice	gs_map_store.gd::notice	key press
+rust client_loop/input.rs::press	fc_client_setup.gd::toggle_view	key press
+rust client_loop/input.rs::scoped	zz_view_model.gd::is_scoped	only a class that overrides it
+rust contacts/gather.rs::gather_records	gs_fps_state.gd::columns	only a class that overrides it
+rust deadlines.rs::poll	gs_game_roster.gd::_timed_out	deadline passed: once per accept or wait
+rust death/body.rs::show_gun	fc_player_body.gd::held_may_show	only a build without that feature
+rust deathrun_port/client.rs::effects	gs_game_audio.gd::listen_from	only a class that overrides it
+rust deathrun_port/drive.rs::fumbled	gs_random_manager.gd::stream_for	name match only: stream_for is the random manager's, and only on a fumble
+rust deathrun_port/drive.rs::fumbled	zee_weapon_sound.gd::stream_for	name match only: stream_for is the random manager's, and only on a fumble
+rust deathrun_port/input.rs::key	dr_client.gd::ask_drop_weapon	on a key press
+rust deathrun_port/input.rs::key	dr_client.gd::toggle_view	on a key press
+rust deathrun_port/net.rs::ensure_ticked	gs_game_toy_net.gd::mirror	only a class that overrides it
+rust deathrun_port/player.rs::singles	gs_player_controller_switch.gd::simulate	only a class that overrides it
+rust deathrun_port/tick.rs::go_through	gs_fps_controller.gd::is_replaying	pad event
+rust deathrun_port/world.rs::asked	dr_course_table.gd::in_finish	a course's own override, or once per finish
+rust deathrun_port/world.rs::asked	dr_course_table.gd::lethal_at	a course's own override, or once per finish
+rust deathrun_port/world.rs::asked	dr_course_table.gd::trap_around	a course's own override, or once per finish
+rust deathrun_port/world.rs::asked	dr_game.gd::_finish	a course's own override, or once per finish
+rust deathrun_port/world.rs::bots	dr_game.gd::_bind_bot_profile	bound once per game
+rust deathrun_port/world.rs::bots	dr_game_bots.gd::_bot_native	bound once per game
+rust deathrun_port/world.rs::buttons	dr_game.gd::press	once per button pressed
+rust deathrun_port/world.rs::course	dr_game.gd::_finish	once per player crossing the finish
+rust deathrun_port/world.rs::pose_seconds	dr_course_table.gd::_write_tables	only when the course changed size
+rust deathrun_port/world.rs::sent	dr_game_bots.gd::_bot_native	bound once per game
+rust deathrun_port/world.rs::step	dr_game.gd::_bind_course_light	when the course changes
+rust delivery/action.rs::act	dd_game.gd::back_to_lot	a key press or menu action
+rust delivery/action.rs::act	dd_game.gd::buy_upgrade	a key press or menu action
+rust delivery/action.rs::act	dd_game.gd::drive_off	a key press or menu action
+rust delivery/action.rs::act	dd_game.gd::end_trip	a key press or menu action
+rust delivery/action.rs::act	dd_game.gd::go_to_gate	a key press or menu action
+rust delivery/action.rs::act	gs_game_start_content.gd::set_solo	a key press or menu action
+rust delivery/controls.rs::autopilot	dd_game.gd::_global_points	a key press
+rust delivery/controls.rs::autopilot	gs_vehicle_driver.gd::set_route	a key press
+rust delivery/frame.rs::effects	gs_fx_shake.gd::offset	only a class that overrides it
+rust delivery/frame.rs::lights	dd_client_flashlight.gd::_present_flashlights	only a class that overrides it
+rust delivery/frame.rs::spray	dd_client_state.gd::_spray	only a class that overrides it
+rust delivery/game.rs::park	dd_game.gd::_park	on a trip event
+rust delivery/game.rs::park	dd_game.gd::_remove_truck	on a trip event
+rust delivery/game.rs::stand_in	dd_game.gd::drive_off	on a trip event
+rust delivery/game.rs::stand_in	dd_game.gd::end_trip	on a trip event
+rust delivery/input.rs::intent	gs_player_intent.gd::copy_intent	only in an example or test run
+rust delivery/input.rs::walk	gs_player_controller_switch.gd::simulate	only in a build without the walking features
+rust delivery/module.rs::hauling	dd_module_vote.gd::_anyone_hauling	only a class that overrides it
+rust delivery/module.rs::vote	gs_vote_director.gd::note_round_end	once per round
+rust delivery/net.rs::ask_act	gs_player_anim_driver.gd::action	a key press
+rust delivery/trip.rs::note	dd_bank.gd::_changed	on a trip event
+rust delivery/trip.rs::place	dd_truck.gd::repair	on a trip event
+rust delivery/trip.rs::put_at	dd_game.gd::_global_points	on a trip event
+rust delivery/trip.rs::put_at	dd_trailer.gd::rehitch	on a trip event
+rust delivery/trip.rs::put_at	gs_vehicle_driver.gd::set_route	on a trip event
+rust delivery/view.rs::frame	dd_client.gd::_seat_driver	the driver's look changed
+rust delivery/view.rs::sees	dd_game.gd::sees	only a class that overrides it
+rust delivery/weather.rs::paint	dd_terrain.gd::paint	only when the zone's weather changed
+rust demo_take/recorder.rs::tick	gs_bot_demo_recorder.gd::_write_some	one batch of finished episodes per flush interval, for a store on disk
+rust deploy/cover.rs::physics_process	tmc_busy_bridge.gd::end	end of the load cover
+rust deploy/cover.rs::physics_process	tmc_shell_download_guard.gd::end	end of the load cover
+rust disasters/director.rs::director_step	gs_disaster_director.gd::_arm	when a disaster is scheduled, starts or ends
+rust disasters/director.rs::director_step	gs_disaster_director.gd::_strike_due	when a disaster is scheduled, starts or ends
+rust disasters/step.rs::push	gs_player_controller.gd::apply_external_velocity	other classes' method of the same name; no player of these games takes it
+rust disasters/step.rs::scan	gs_disaster_manager.gd::world_node	a search once a second while an event runs
+rust disasters/step.rs::step	gs_disaster_manager.gd::_end	end of an event
+rust disasters/step.rs::step	gs_disaster_view.gd::refresh	end of an event
+rust disasters/step.rs::strike	gs_disaster_manager.gd::raycast	once per bolt
+rust disasters/views.rs::presence	gs_disaster_view.gd::presence	only a class that overrides it
+rust disasters/views.rs::viewer	gs_disaster_view.gd::viewer_position	only a class that overrides it
+rust editor/shell.rs::input	gs_log.gd::warn	a refused edit in the map editor
+rust eye_light.rs::step	gs_map_world.gd::apply_state	the light was toggled
+rust fatal_contact/aim.rs::mark	fc_game_state.gd::count_shot_rewind	only a class that overrides it
+rust fatal_contact/demo_stats.rs::follow_map	fc_demo_stats.gd::_sync_map	a new map
+rust fatal_contact/net_apply.rs::apply	fc_player_body.gd::note_respawn	respawn event
+rust fatal_contact/net_apply.rs::own_weapon	gs_weapon_arsenal_carry.gd::empty_hand	the slot was emptied
+rust fatal_contact/net_apply.rs::weapon_group	fc_player.gd::mirror_mode_click	once per mode click
+rust fatal_contact/posts.rs::post	fc_game_idle.gd::_debug_fire	only a class that overrides it
+rust fatal_contact/posts.rs::post	fc_game_loadouts.gd::_note_protected_action	only a class that overrides it
+rust fatal_contact/surf_legs.rs::door	gs_bot_brain_rows.gd::roam_target	only in a build without the brain
+rust fatal_contact/surf_turns.rs::begin	fc_surf.gd::_sim_for	once per ride
+rust fatal_contact/surf_turns.rs::begin	gs_bot_surf_ride.gd::begin	once per ride
+rust fatal_contact/whole_turn.rs::reads	fc_demo_stats.gd::after_reads	only a class that overrides it
+rust fc_client/crowd.rs::one	fc_player_body.gd::_apply_near_hide	a due flag, cleared by the call
+rust fc_client/figure.rs::animate	gs_humanoid_figure_body.gd::resume	when a hidden body is shown again
+rust fc_client/figure.rs::hold	fc_player_figure.gd::_figure_take_up	when the weapon changes
+rust fc_client/held.rs::equip_allowed	fc_player_state.gd::held_equip_allowed	only a class that overrides it
+rust fc_client/held.rs::thinned	aw_world_model_awake.gd::set_ticking	when a weapon is thinned or restored
+rust fc_client/held.rs::thinned	aw_world_model_ticking.gd::set_ticking	when a weapon is thinned or restored
+rust fc_client/held.rs::thinned	gs_humanoid_figure_ticking.gd::set_ticking	when a weapon is thinned or restored
+rust fc_client/own_view.rs::body_of	fc_player_body.gd::attach_body_mesh	the first ask only
+rust fc_client/own_view.rs::drop_row	fc_player_row_vars.gd::_row_drop	only a class that overrides it
+rust fc_client/own_view.rs::show_body	fc_render_cuts.gd::apply	only with the Rust cuts turned off
+rust fc_client/own_view.rs::show_whole	fc_player_held_gate.gd::held_side	made once
+rust fc_client/pickup_panel.rs::title	gs_prop_toy_catalogue.gd::get_def	the prompt's text changed
+rust fc_client/spectator.rs::toggle	gs_chat_router.gd::notice	key press
+rust fc_client/spectator.rs::toggle	gs_map_store.gd::notice	key press
+rust fc_client/view.rs::flashlights	fc_client_frame_presentation.gd::_new_eye_light	makes the node once
+rust fc_client/view.rs::flashlights	fc_client_frame_presentation.gd::_new_flash_crowd	makes the node once
+rust fc_client/view.rs::roof	fc_client.gd::_take_roof_layout	only when the layout changed
+rust fc_client/view_model.rs::scope_body	fc_scope_body.gd::tell_full_screen	a changed weapon id
+rust fc_hud/gear.rs::active	gs_random_stream.gd::name	name match of a variable
+rust fc_server/frame.rs::adapt	fc_tick_budget.gd::_say_behind	once when a spell of dropped ticks begins
+rust fc_server/frame.rs::frame	fc_sim_server.gd::_grow	scheduled once
+rust fc_server/frame.rs::quit	fc_sim_watch.gd::quit_server	the process ends
+rust fc_server/frame.rs::tally	fc_sim_server.gd::_report_slow_frame	log of a slow frame
+rust fc_server/frame.rs::wait	gs_frame_cost.gd::span	only while the frame cost trace is on
+rust fc_server/frame.rs::watch	fc_sim_server.gd::_end_bench	once, when a bench run ends
+rust fc_server/module.rs::follow_npcs	fc_module_build.gd::_attach_npc_lod	a new spawner
+rust fc_server/module.rs::log_rewinds	gs_module.gd::log_warn	a log of a growing queue, limited in rate
+rust fc_server/module.rs::once_a_second	fc_module_build.gd::_keep_bots	once a second
+rust fc_server/module.rs::tick	fc_frame_probe.gd::tick_begin	a diagnostic flag
+rust fc_server/rings.rs::follow	gs_module.gd::log_info	a log of a ring change
+rust fc_server/vote.rs::advance	fc_vote.gd::_bind_match	a new match or a change of lead
+rust fc_server/vote.rs::advance	gs_vote_director.gd::note_score	a new match or a change of lead
+rust fc_tick/bot_commands.rs::press	fc_roster_bots.gd::stock_surf	kept after the first ask
+rust fc_tick/bot_refresh.rs::personas	fc_bots_world.gd::World.personas_for	only when there is something to load
+rust fc_tick/bot_refresh.rs::refresh	fc_bots_world.gd::World.refresh	only a class that overrides it
+rust fc_tick/bot_refresh.rs::tick_world	fc_bots.gd::world_for	once per game
+rust fc_tick/bot_world.rs::pilot	fc_bots_world_nav.gd::NavWorld.surf_for_map	only a class that overrides it
+rust fc_tick/bots.rs::error	gs_http_response.gd::error	an error log
+rust fc_tick/bots.rs::error	gs_log.gd::error	an error line
+rust fc_tick/bridge.rs::mirror	gs_game_toy_net.gd::mirror	the mirror is made once
+rust fc_tick/bridge.rs::open	aw_feed_cover.gd::seat	the seats changed
+rust fc_tick/bridge.rs::pull_batch	fc_net_pull_batch.gd::native	kept after the first ask
+rust fc_tick/bridge.rs::pull_batch	gs_fps_motor_batch.gd::native	kept after the first ask
+rust fc_tick/bridge.rs::server_tick	fc_net_knives.gd::_vehicles	once, the first time a vehicle is in the game
+rust fc_tick/bridge.rs::server_tick	gs_profiler_compare.gd::changed	once, the first time a vehicle is in the game
+rust fc_tick/bridge_commands.rs::bots	fc_bot_threads.gd::think_all	name match: the object is the native bot tick, the script branch is for another one
+rust fc_tick/bridge_commands.rs::gather	gs_weapon_sight_line_job.gd::gather	only for another class's own gather
+rust fc_tick/driver.rs::advance	fc_game_tick.gd::tick	only a class that overrides it
+rust fc_tick/driver.rs::hook_drops	fc_weapon_drop_wiring.gd::hook_shots	once, when the trace first exists
+rust fc_tick/driver_parts.rs::canopies	fc_parachute_mode.gd::native	kept after the first ask
+rust fc_tick/driver_parts.rs::mirror_of	fc_trace_mirror.gd::of_game	a new map
+rust fc_tick/driver_parts.rs::motor_known	fc_trace_mirror.gd::motor_available	known after the first ask
+rust fc_tick/driver_parts.rs::open_chutes	fc_parachute_mode.gd::update	only a class that overrides it
+rust fc_tick/drops.rs::fly	gs_npc_ai_blackboard.gd::erase	name match of a dictionary of drawn drops
+rust fc_tick/drops.rs::fly	tmc_loading.gd::is_empty	name match of an array
+rust fc_tick/feet.rs::at	fc_game_unlag.gd::unlag_position_at	only a class that overrides it
+rust fc_tick/feet.rs::remote	fc_net_bridge_players.gd::_trace_feet	only while solid_trace debug is on
+rust fc_tick/gun_turn.rs::begin	fc_rust_tick.gd::_open	once
+rust fc_tick/gun_turn.rs::begin	fc_rust_tick.gd::tell_blockers	once
+rust fc_tick/gun_turn.rs::screen	fc_rust_weapons.gd::say_sprint	told once
+rust fc_tick/gun_turn.rs::seat	fc_goal_table.gd::_seat	a warning or opening done once
+rust fc_tick/gun_turn.rs::seat	fc_rust_weapons.gd::_open	a warning or opening done once
+rust fc_tick/gun_turn.rs::seat	fc_rust_weapons.gd::say_waiting	a warning or opening done once
+rust fc_tick/gun_turn.rs::send	fc_rust_weapons.gd::rules_refused	once after the rules changed
+rust fc_tick/kit.rs::defaults	fc_content.gd::default_loadout	once, when the item table is read
+rust fc_tick/kit.rs::defaults	gs_loadout_schema.gd::default_loadout	once, when the item table is read
+rust fc_tick/late.rs::crowd_present	fc_player.gd::crowd_draw	made once
+rust fc_tick/late.rs::equip_held	aw_weapon_art_table.gd::table	until the held weapon is built
+rust fc_tick/late.rs::fit_held	aw_attachment_pack.gd::catalogue	when the held fitting changes
+rust fc_tick/late.rs::fit_held	fc_attach.gd::catalogue	when the held fitting changes
+rust fc_tick/late.rs::open_figures	fc_newer_api.gd::script_of	made once
+rust fc_tick/late.rs::spacing_native	gs_native_hooks.gd::overridden	only when a mod's own spacing first appears
+rust fc_tick/late.rs::sweep_jail	gs_log.gd::info	a log line when the jail sweep takes something
+rust fc_tick/net.rs::flush_hits	fc_events.gd::write_hit	only a build without that feature
+rust fc_tick/net.rs::pull_rows	aw_grenade_pin.gd::pulled	only a class that overrides it
+rust fc_tick/player_net.rs::pull	aw_grenade_pin.gd::pull	only a class that overrides it
+rust fc_tick/player_net.rs::pull	gs_cloud_settings_sync.gd::pull	only a class that overrides it
+rust fc_tick/player_net.rs::wire_ids	fc_weapon_roles.gd::ensure	only when the pack changed
+rust fc_tick/players_call.rs::run_tick	fc_demo_stats.gd::begin_tick	only a class that overrides it
+rust fc_tick/players_call.rs::run_tick	gs_fps_controller_batch.gd::tick_filled	only a class that overrides it
+rust fc_tick/players_call.rs::whole_turns	fc_demo_stats.gd::whole_turns	only a class that overrides it
+rust fc_tick/probe.rs::charge	fc_load_timeline.gd::mark	a section over its slow limit, on a timeline that overrides mark
+rust fc_tick/probe.rs::charge	gs_map_suggested.gd::mark	a section over its slow limit, on a timeline that overrides mark
+rust fc_tick/probe.rs::charge	gs_timer_zone_painter.gd::mark	a section over its slow limit, on a timeline that overrides mark
+rust fc_tick/respawn.rs::spawn	gs_native_hooks.gd::moved	key press; builds without the native world only
+rust fc_tick/rides.rs::set_map	gs_bot_ride_book.gd::set_map	once per map
+rust fc_tick/rides.rs::set_map	gs_game_profiler.gd::set_map	once per map
+rust fc_tick/rides.rs::set_map	gs_map_def.gd::effective_content_version	once per map
+rust fc_tick/rocket_jump.rs::thrown	gs_player_controller.gd::apply_external_velocity	only a class that overrides it
+rust fc_tick/roles.rs::wire_ids	fc_weapon_roles.gd::ensure	only while a pack is stale
+rust fc_tick/roster_passes.rs::runs_ready	fc_roster_turn.gd::runs_ready	once
+rust fc_tick/side_bits.rs::send_match_state	fc_events.gd::write_match	one peer's sign-on or a change of match state
+rust fc_tick/side_bits.rs::send_match_state	gs_vote_manager.gd::seconds_remaining	one peer's sign-on or a change of match state
+rust fc_tick/systems.rs::drops	fc_drops.gd::_native	made on the first tick
+rust fc_tick/vehicle_sky.rs::leaving	fc_air_space.gd::prepare	once per world
+rust fc_tick/vehicle_sky.rs::leaving	fc_vehicles.gd::_air_space	once per world
+rust fc_tick/vehicle_view.rs::frame	fc_vehicle_readout.gd::seat_state	a changed seat mark
+rust fc_tick/weapon_names.rs::ids	gs_view_hand_poses.gd::table	only when the content generation changed
+rust fc_tick/weapon_names.rs::ids	zee_weapon_art_table.gd::table	only when the content generation changed
+rust fc_tick/who.rs::has_sides	fc_game_unlag.gd::teams	only a class that overrides it
+rust fc_tick/who.rs::ids	fc_game_unlag.gd::player_ids	only a class that overrides it
+rust fc_tick/who.rs::is_stock	gs_log.gd::info	a log line said once for a game's own player class
+rust fc_tick/who.rs::muzzle	fc_player_build.gd::muzzle_position	only a class that overrides it
+rust fc_tick/who.rs::players	fc_game_loadouts.gd::players	only a class that overrides it
+rust fc_tick/who.rs::roster_generation	fc_game_vars.gd::roster_generation	only a class that overrides it
+rust fc_tick/who.rs::side	fc_game_unlag.gd::team_of	only a class that overrides it
+rust fc_tick/who.rs::sides	fc_game_unlag.gd::teams	only a class that overrides it
+rust fc_tick/who.rs::tick	zz_game.gd::current_tick	only a class that overrides it
+rust fc_tick/world.rs::answer_props	fc_props.gd::act	a client asked
+rust fc_tick/world.rs::detonate	gs_damage.gd::make	a grenade cooked off in the hand
+rust fc_tick/world_pass.rs::write_demo_stats	fc_demo_stats.gd::_refresh_soon	on the recorder's refresh interval
+rust fc_vehicles/dress.rs::dress	gs_vehicle_audio.gd::set_interior	on change
+rust fc_vehicles/dress.rs::engine	gs_vehicle_animator.gd::feed	on change and one-shot sounds
+rust fc_vehicles/dress.rs::engine	gs_vehicle_audio.gd::_count	on change and one-shot sounds
+rust fc_vehicles/dress.rs::fire	gs_vehicle_audio.gd::observe_ammo	when the ammunition changes
+rust fc_vehicles/dress.rs::hurt	gs_vehicle_audio.gd::set_health	on change
+rust fc_vehicles/dress.rs::one_shot	gs_vehicle_audio.gd::_one_shot	once per sound event
+rust fc_vehicles/dress.rs::people	gs_vehicle_audio.gd::crew	on change
+rust fc_vehicles/dress.rs::people	gs_vehicle_audio.gd::set_occupants	on change
+rust fc_vehicles/dress.rs::stand_on	gs_vehicle_audio.gd::set_ground	only when the ground changed
+rust fc_vehicles/riders.rs::drop_of	gs_humanoid_figure.gd::seat_height	once per skeleton and height
+rust fc_vehicles/riders.rs::riding	fc_player_figure.gd::set_riding	only when the pose changed
+rust figure/stock.rs::drawn	aw_world_model_carry.gd::describe	only a class that overrides it
+rust figure_crowd/staged.rs::call	gs_random_stream.gd::name	name match only: a StringName
+rust figure_crowd/staged.rs::mind_done	gs_humanoid_carry_pose.gd::step	only the frame a gun comes out, before its style is chosen
+rust figure_crowd/staged.rs::open	gs_humanoid_figure_rig.gd::_step_join	once per figure, when it has no slot yet
+rust figure_crowd/staged.rs::open	gs_humanoid_figure_state.gd::_step_join	once per figure, when it has no slot yet
+rust figure_crowd/staged.rs::owed	gs_humanoid_carry_pose.gd::step	only the frame a gun comes out, before its style is chosen
+rust finish/paint.rs::size	aw_texture_tiers.gd::module	once until the paint's size is known
+rust flashlight/nodes.rs::toggle	airdrift_flashlight.gd::toggle	key press
+rust frame/camera.rs::follow	dd_truck.gd::set_glass_hidden	the truck changed
+rust frame/camera.rs::follow	dd_trucks.gd::cab_eye	the truck changed
+rust fx/draw.rs::mark	gs_save_store_cloud.gd::_mark	only a class that overrides it
+rust fx/draw.rs::mesh	aw_shot_fx_flash.gd::_mesh	only a class that overrides it
+rust fx_graphics/quality.rs::refresh	bfh_fx.gd::describe	only a class that overrides it
+rust fx_graphics/quality.rs::refresh	sc_fx.gd::describe	only a class that overrides it
+rust game_frame/slides.rs::bind	gs_map_one_way_glass.gd::hook	bound once
+rust game_frame/slides.rs::bodies	gs_npc_ai_blackboard.gd::erase	name match of a dictionary
+rust game_input/hunt.rs::key	hs_client_build.gd::ask_taunt	on a key press
+rust game_input/hunt.rs::key	hs_client_build.gd::toggle_view	on a key press
+rust game_input/hunt.rs::key	mm_client_frame.gd::toggle_view	key press
+rust game_input/hunt.rs::key	ph_client.gd::ask_disguise	on a key press
+rust game_input/hunt.rs::key	ph_client.gd::ask_drop_weapon	on a key press
+rust game_input/hunt.rs::key	ph_client.gd::ask_reveal	on a key press
+rust game_input/hunt.rs::key	ph_client.gd::ask_turn	on a key press
+rust game_input/hunt.rs::key	ph_client.gd::toggle_view	on a key press
+rust game_input/hunt.rs::key	ph_client_settings.gd::ask_taunt	on a key press
+rust game_runtime/avatar.rs::erase	gs_npc_ai_blackboard.gd::erase	name match of a dictionary
+rust game_runtime/avatar.rs::position	gs_auth_identity.gd::is_valid	name match
+rust game_runtime/avatar.rs::position	gs_guest_identity.gd::is_valid	name match
+rust game_runtime/http.rs::log	gs_log.gd::debug	log of a request
+rust game_runtime/http.rs::route	gs_log.gd::error	a developer tool's request refused
+rust game_runtime/layers.rs::pump	gs_log.gd::debug	one log per loaded layer
+rust game_runtime/prewarm.rs::turn	gs_game_scene_prewarm.gd::wait_sec_for	only while waiting for a thread pool that is missing
+rust game_runtime/prewarm.rs::warn	gs_log.gd::warn	a warning line when a warm-up step fails
+rust game_runtime/props.rs::draw	gs_game_map_layer_props.gd::_say_missing	only when a model is missing
+rust game_runtime/props.rs::meshes	gs_game_map_layer_props.gd::_say_missing	only when a model is missing
+rust game_runtime/workbench.rs::input	gs_log.gd::warn	a refused key press
+rust gs_bot/ask.rs::vantage	gs_bot_brain_style.gd::_style_vantage	only a class that overrides it
+rust gs_bot/drop_table.rs::definition	gs_weapon_catalogue.gd::index	once, when the catalogue is not indexed yet
+rust gs_bot/drop_table.rs::load	fc_bots_world_nav.gd::NavWorld.drops	only a class that overrides it
+rust gs_bot/drop_table.rs::pack	gs_weapon_drops_clock.gd::positions_of	only a class that overrides it
+rust gs_bot/finish.rs::act_stuck	gs_bot_brain_state.gd::_stuck_act	only a class that overrides it
+rust gs_bot/finish.rs::end	gs_bot_brain_state.gd::_free_if_stuck	only a class that overrides it
+rust gs_bot/finish.rs::finish	gs_bot_brain_batch.gd::_finish	only a class that overrides it
+rust gs_bot/finish.rs::floor_beside	gs_bot_brain_state.gd::_side_floor	only a class that overrides it
+rust gs_bot/finish.rs::say_stranded	gs_log.gd::warn	a warning line when a bot has been stranded
+rust gs_bot/join.rs::add_ride	gs_bot_nav_rides.gd::add_ride	only a class that overrides it
+rust gs_bot/join.rs::release	gs_bot_nav_rides.gd::release	only a class that overrides it
+rust gs_bot/life.rs::die	gs_bot_tricks.gd::reset	bot death
+rust gs_bot/life.rs::respawned	gs_bot_goal.gd::reset	a respawn
+rust gs_bot/links.rs::refresh	gs_bot_links.gd::_add_teleport	once per new teleport
+rust gs_bot/navigation.rs::joined	gs_bot_nav_core.gd::_rides_between_islands	graph built once
+rust gs_bot/plain.rs::intent	gs_bot_brain_rows.gd::row_intent	only a class that overrides it
+rust gs_bot/plain.rs::roam_target	gs_bot_brain_rows.gd::roam_target	only a class that overrides it
+rust gs_bot/plain.rs::sync	gs_bot_brain_rows.gd::_row_sync	only a class that overrides it
+rust gs_bot/quota.rs::pick	hs_module.gd::_bot_name	a bot joins
+rust gs_bot/rest.rs::cover	gs_bot_brain_style.gd::_style_cover	only a class that overrides it
+rust gs_bot/rest.rs::drift	gs_bot_brain_state.gd::_drift	only a class that overrides it
+rust gs_bot/rest.rs::look	gs_bot_brain_style.gd::_style_look	only a class that overrides it
+rust gs_bot/rest.rs::prey	gs_bot_brain_state.gd::_nearest_enemy	only a class that overrides it
+rust gs_bot/rest.rs::roam	gs_bot_brain_state.gd::_roam	only a class that overrides it
+rust gs_bot/rest.rs::say_cover	gs_bot_style.gd::label	the trace log only
+rust gs_bot/rest.rs::say_cover	gs_log.gd::trace	a trace log line when a bot takes cover
+rust gs_bot/rest.rs::set_move	gs_bot_brain_state.gd::_set_move	only a class that overrides it
+rust gs_bot/rest.rs::stock_cover	gs_bot_brain_style.gd::_style_hide	only a class that overrides it
+rust gs_bot/rest.rs::stock_cover	gs_bot_brain_style.gd::_style_legs	only a class that overrides it
+rust gs_bot/rest.rs::toward	gs_bot_brain_state.gd::_toward	only a class that overrides it
+rust gs_bot/sensed.rs::say_acquired	gs_log.gd::trace	a trace log line on gaining a target
+rust gs_bot/spread.rs::spread	gs_bot_nav_core.gd::islands	only while empty
+rust gs_bot/sync.rs::errand	gs_bot_pickup.gd::_take	only a class that overrides it
+rust gs_bot/sync.rs::marks_ok	gs_bot_brain_marks.gd::_marks_ok	only a class that overrides it
+rust gs_bot/sync.rs::rules	gs_bot_brain_body.gd::_aim_styled	only a class that overrides it
+rust gs_bot/sync.rs::rules	gs_bot_brain_native.gd::_lod_sync	only a class that overrides it
+rust gs_bot/world.rs::projectile_speed	fc_bots_world.gd::World.projectile_speed	only a class that overrides it
+rust gs_bot/world.rs::sight	fc_bots_world_sight.gd::SightWorld.sight_callable	only a class that overrides it
+rust gs_bot/world.rs::walkable	fc_bots_world_nav.gd::NavWorld.walkable_near	only a class that overrides it
+rust gs_bot/world.rs::wall	fc_bots_world_nav.gd::NavWorld.wall_ahead	only a class that overrides it
+rust gs_bot/world.rs::waypoints	fc_bots_world.gd::World.waypoints	only a class that overrides it
+rust gs_client/camera.rs::buses_third	gs_camera_probe.gd::add_excluded_object	a new probe, once
+rust gs_client/camera.rs::look_at_me	gs_fps_controller_render.gd::render_state	builds without the native drawn state only
+rust gs_client/camera.rs::look_at_me	gs_net_cost_probe.gd::reset	on change; reset is a name match
+rust gs_client/camera.rs::spectator	dr_client.gd::_level_mask	once when spectating ends, or on a level change
+rust gs_client/camera.rs::spectator	dr_client.gd::_place_camera	once when spectating ends, or on a level change
+rust gs_client/camera.rs::spectator	gs_camera_tool.gd::_level_mask	once, until the camera has its world
+rust gs_client/camera.rs::spectator	hs_client_build.gd::_place_camera	once when spectating ends, or on a level change
+rust gs_client/input.rs::send	fc_vehicle_follow.gd::client_tick	only a class that overrides it
+rust gs_client/input.rs::send	sc_net_bridge_apply.gd::client_tick	only a class that overrides it
+rust gs_combat/resolve.rs::log_damages	gs_combat_manager.gd::_log_damage	a diagnostic
+rust gs_combat/resolve.rs::own_ray	gs_trace.gd::_world_ray	only a class that overrides it
+rust gs_combat/resolve.rs::rewind	gs_combat_config.gd::max_rewind_sec	only a class that overrides it
+rust gs_combat/resolve.rs::settle	gs_avatar_look_resolver.gd::resolve	only a class that overrides it
+rust gs_combat/resolve.rs::settle	tmc_addon_namespaces.gd::resolve	only a class that overrides it
+rust gs_combat/resolve.rs::settle	tmc_game_rotation.gd::resolve	only a class that overrides it
+rust gs_combat/resolve.rs::wall_probe	gs_hitbox.gd::Hit.ok	only a class that overrides it
+rust gs_fx/lights.rs::warmed	rust server_frame/admission.rs::disconnect	name match only: Object::disconnect of a signal
+rust gs_net/browser.rs::check	gs_log.gd::warn	once when a refresh of the server list starts
+rust gs_net/game_link.rs::live	gs_log.gd::debug	log when the link comes or goes
+rust gs_net/game_link.rs::live	gs_log.gd::info	log when the link comes or goes
+rust gs_net/game_link.rs::live	gs_log.gd::warn	log when the link comes or goes
+rust gs_net/game_link.rs::send_stock	gs_map_sync_host.gd::is_peer_ready	only a class that overrides it
+rust gs_net/history_roster.rs::extra_of	gs_net_behaviour_state.gd::_net_record_history	only a behaviour that overrides it; none ships
+rust gs_net/input_path.rs::clear	gs_fps_command.gd::neutralise	only a command class that is not stock
+rust gs_net/playlot.rs::record	gs_cloud_content_storage.gd::record	name match only: record is the native hull view's
+rust gs_net/playlot.rs::record	gs_player_hull_view.gd::native_view	once per player: until the native view exists
+rust gs_net/playlot.rs::record	gs_stats_client.gd::record	name match only: record is the native hull view's
+rust gs_net/predict_roster.rs::report	gs_log.gd::debug	a log line, only when a replay finds a gap
+rust gs_net/registry.rs::unregister	gs_npc_ai_blackboard.gd::erase	name match only: Dictionary.erase for an entity that left
+rust gs_net/schema.rs::ensure_sealed	gs_save_slots.gd::info	logger line, once when the schema is sealed
+rust gs_net/seat_behaviour.rs::pull	airdrift_route_bot.gd::pull	only a class that overrides it
+rust gs_net/seat_behaviour.rs::pull	aw_grenade_pin.gd::pull	name match only: asks a seat behaviour that overrides pull
+rust gs_net/seat_behaviour.rs::pull	gs_cloud_settings_sync.gd::pull	name match only: asks a seat behaviour that overrides pull
+rust gs_net/seat_behaviour.rs::pull	gs_combat_net_sync.gd::pull	only a class that overrides it
+rust gs_net/server_roster.rs::apply	gs_user_name.gd::sanitise	name match or a build without packed net rows
+rust gs_npc/brains.rs::think	gs_npc_brain.gd::_npc_decide	only a brain that splits its think; none ships
+rust gs_npc/brains.rs::think	gs_npc_brain.gd::_npc_gather	only a brain that splits its think; none ships
+rust gs_npc/events.rs::remove_stock	gs_npc_spawner.gd::_unbind	a removal
+rust gs_npc/events.rs::taken	gs_npc_pacing.gd::removed	a removal
+rust gs_npc/spawning.rs::adopt	gs_npc_spawner.gd::_resolve_world	an NPC spawns
+rust gs_npc/spawning.rs::adopt	gs_npc_spawning.gd::seed_for	an NPC spawns
+rust gs_npc/spawning.rs::attach	airdrift_hunter_brain.gd::_npc_ready	an NPC spawns
+rust gs_npc/spawning.rs::attach	fc_npc_brain.gd::_npc_ready	an NPC spawns
+rust gs_npc/spawning.rs::attach	gs_npc_ai_brain.gd::_npc_ready	NPC spawn
+rust gs_npc/spawning.rs::attach	gs_npc_brain.gd::_npc_ready	an NPC spawns
+rust gs_npc/spawning.rs::attach	gs_npc_spawning.gd::attach_brain	an NPC spawns
+rust gs_npc/spawning.rs::attach	zhm_brain.gd::_npc_ready	NPC spawn
+rust gs_npc/spawning.rs::attach	zz_zombie_brain.gd::_npc_ready	an NPC spawns
+rust gs_npc/spawning.rs::brainless	gs_log.gd::warn	error log of a spawn
+rust gs_npc/spawning.rs::budget	gs_npc_spawner.gd::world_cost	only a class that overrides it
+rust gs_npc/ticks.rs::decide	gs_npc_brain.gd::is_thread_safe	only a brain that splits its think; none ships
+rust gs_npc/ticks.rs::decide	gs_npc_spawner.gd::_decide_all	only while a brain splits its think with _npc_gather and _npc_decide; none ships
+rust gs_npc/ticks.rs::perceive	gs_npc_perception.gd::candidates	only senses that override it
+rust gs_npc_ai/annotate.rs::step	gs_job.gd::step	only a job that is not the stock annotator, or one that is cancelled or not running
+rust gs_npc_ai/events.rs::scheduler	gs_npc_ai_brain_motion.gd::_sched	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::apart	gs_npc_ai_brain_motion.gd::separation	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::asked_goal	gs_npc_ai_brain_motion.gd::_asked_goal	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::avoider	rust gs_npc_ai/think.rs::service	name match only: a getter on the avoider object
+rust gs_npc_ai/motion.rs::cruise	gs_npc_ai_brain_motion.gd::_cruise	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::everyone	gs_npc_spawner.gd::all_npcs	only a script that overrides it
+rust gs_npc_ai/motion.rs::everyone	playlot_npc_world.gd::all_npcs	only a script that overrides it
+rust gs_npc_ai/motion.rs::halt	gs_npc_ai_brain_motion.gd::halt	only a class that overrides it
+rust gs_npc_ai/motion.rs::halt	gs_npc_brain.gd::halt	only a class that overrides it
+rust gs_npc_ai/motion.rs::neighbours	gs_npc_ai_brain_motion.gd::neighbours	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::neighbours_here	gs_npc_spawner.gd::npcs_near	only a script that overrides it
+rust gs_npc_ai/motion.rs::neighbours_here	playlot_npc_world.gd::npcs_near	only a script that overrides it
+rust gs_npc_ai/motion.rs::path_goal	gs_npc_ai_brain_motion.gd::_path_goal	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::spaced_direction	gs_npc_ai_brain_motion.gd::_spaced_direction	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::steer_along_path	gs_npc_ai_brain_motion.gd::steer_along_path	only a class that overrides it
+rust gs_npc_ai/motion.rs::steer_along_path	gs_npc_brain.gd::steer_along_path	only a class that overrides it
+rust gs_npc_ai/motion.rs::steer_goal	gs_npc_ai_brain_motion.gd::_steer_goal	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::steer_with_spacing	gs_npc_ai_brain_motion.gd::steer_with_spacing	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::toward	gs_npc_ai_brain_motion.gd::steer_toward	only a brain that overrides it
+rust gs_npc_ai/motion.rs::turn_to	gs_npc_ai_brain_motion.gd::face	only a class that overrides it
+rust gs_npc_ai/motion.rs::watch_progress	gs_npc_ai_brain_motion.gd::_watch_progress	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/motion.rs::world_now	gs_npc_ai_brain_motion.gd::_world_now	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/tactics.rs::claim_attack_slot	gs_npc_ai_brain_tactics.gd::claim_role	only a class that overrides it
+rust gs_npc_ai/tactics.rs::holds_attack_slot	gs_npc_ai_brain_tactics.gd::holds_role	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/tactics.rs::look_round	gs_npc_ai_brain_tactics.gd::look_round_time	only a class that overrides it
+rust gs_npc_ai/think.rs::in_danger	gs_npc_ai_brain_tactics.gd::in_danger	only a class that overrides it
+rust gs_npc_ai/think.rs::is_enemy	gs_npc_ai_brain_senses.gd::_is_enemy	only a class that overrides it
+rust gs_npc_ai/think.rs::memory_time	gs_npc_ai_brain_tactics.gd::memory_time	only a class that overrides it
+rust gs_npc_ai/think.rs::release_roles_on	gs_npc_ai_brain_tactics.gd::_release_roles_on	only a class that overrides it
+rust gs_npc_ai/think.rs::run_with	gs_npc_ai_brain_senses.gd::_sense	override only: BRAIN.own(brain) bit for this hook, native otherwise
+rust gs_npc_ai/think.rs::sense_with	gs_npc_ai_brain_senses.gd::_listen	only a class that overrides it
+rust gs_npc_ai/think.rs::sense_with	gs_npc_ai_brain_senses.gd::_report	only a class that overrides it
+rust gs_npc_ai/think.rs::sense_with	gs_npc_ai_brain_tactics.gd::holds_attack_slot	only a class that overrides it
+rust gs_npc_ai/think.rs::sense_with	gs_npc_ai_memory.gd::get_entry	only a class that overrides it
+rust gs_npc_ai/think.rs::tactics	gs_npc_ai_brain_tactics.gd::tactics	only a class that overrides it
+rust gs_npc_ai/think.rs::target_position	gs_npc_brain.gd::target_position	only a class that overrides it
+rust gs_objective/drive.rs::script_capture	gs_map_volume.gd::contains	only an objective that overrides a phase
+rust gs_objective/drive.rs::script_capture	gs_objective_area.gd::contains	only an objective that overrides a phase
+rust gs_objective/drive.rs::script_capture	gs_objective_presence.gd::position_of	only an objective that overrides a phase
+rust gs_objective/drive.rs::script_capture	gs_objective_rescue.gd::position_of	only an objective that overrides a phase
+rust gs_objective/mod.rs::living	gs_objective_presence.gd::living	only a presence that overrides it
+rust gs_player/mod.rs::time_out	gs_player_roster.gd::remove	a dropped player's window to return ended
+rust gs_weapon/ads.rs::scales	aw_view_model_scope.gd::zoom_scales	only a view that overrides zoom_scales
+rust gs_weapon/ads.rs::zoom	gs_camera_zoom_2d.gd::zoom_for	name match only: only a custom zoom
+rust gs_weapon/appearance.rs::hold	gs_random_stream.gd::name	name match only: the names asked are the four transforms
+rust gs_weapon/aw_build.rs::late	aw_weapon_art_table.gd::get_art	once per weapon built late
+rust gs_weapon/aw_build.rs::late	zee_weapon_art_table.gd::get_art	once per weapon built late
+rust gs_weapon/aw_build.rs::motion	aw_world_model_awake.gd::_cache_motion	once per weapon built, or an override
+rust gs_weapon/aw_build.rs::motion	aw_world_model_awake.gd::_sprint_world	once per weapon built, or an override
+rust gs_weapon/aw_build.rs::spare	tmc_loading.gd::is_empty	once per equip, while a model list loads
+rust gs_weapon/aw_dress.rs::set	aw_world_model_fit.gd::set_fitting	only a class that overrides it
+rust gs_weapon/aw_dress.rs::stock	aw_view_model_core.gd::_measure_muzzle	only a class that overrides it
+rust gs_weapon/aw_effects.rs::rocket	aw_shot_fx_flash.gd::fires_rocket	only a class that overrides it
+rust gs_weapon/aw_hold.rs::take	tmc_loading.gd::is_empty	name match: an engine class's own method
+rust gs_weapon/aw_view.rs::art_table	aw_weapon_art_table.gd::table	only while the art table is empty or still to be built
+rust gs_weapon/aw_view.rs::art_table	gs_view_hand_poses.gd::table	only while the art table is empty or still to be built
+rust gs_weapon/aw_view.rs::art_table	zee_weapon_art_table.gd::table	only while the art table is empty or still to be built
+rust gs_weapon/aw_view.rs::class_preset	aw_weapon_rig_aim.gd::_class_preset	only a class that overrides it
+rust gs_weapon/aw_view.rs::class_preset	zee_weapon_rig.gd::_class_preset	only a class that overrides it
+rust gs_weapon/aw_view.rs::drive_view	aw_view_model_core.gd::drive	only a class that overrides it
+rust gs_weapon/aw_view.rs::drive_view	gs_game_hit_flinch.gd::drive	only a class that overrides it
+rust gs_weapon/aw_view.rs::drive_view	zee_view_model_aim.gd::drive	only a class that overrides it
+rust gs_weapon/aw_view.rs::listen	aw_weapon_rig_reload.gd::_listen_at	only a class that overrides it
+rust gs_weapon/aw_view.rs::sprint	aw_view_model_core.gd::set_sprinting	only a script that overrides it
+rust gs_weapon/aw_view.rs::sprint	zee_view_model_aim.gd::set_sprinting	only a script that overrides it
+rust gs_weapon/aw_view.rs::stock_fitting	aw_world_model_fit.gd::set_fitting	only in a build without the world hold
+rust gs_weapon/aw_view.rs::stock_model_fitting	aw_world_model_fit.gd::set_fitting	only a build without that feature
+rust gs_weapon/aw_view.rs::stock_model_fitting	zz_world_model.gd::set_fitting	only a build without that feature
+rust gs_weapon/aw_view.rs::stop_spin	aw_weapon_rig_reload.gd::_stop_spin	only a class that overrides it
+rust gs_weapon/behaviour.rs::tick	gs_pickup.gd::tick	only a class that overrides it
+rust gs_weapon/bridge.rs::component	hs_player.gd::component	only a class that overrides it
+rust gs_weapon/bridge.rs::component	mm_player.gd::component	only a class that overrides it
+rust gs_weapon/bridge.rs::eye	gs_fps_controller.gd::eye_transform	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::eye	gs_player_char.gd::eye_height	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::eye	gs_player_controller.gd::eye_transform	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::eye	gs_tps_camera_rig.gd::camera_transform	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::eye	gs_tps_controller.gd::eye_transform	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::motion	gs_fps_controller.gd::motion	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::motion	gs_fps_state.gd::is_sliding	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::motion	gs_tps_controller.gd::motion	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/bridge.rs::motion	gs_tps_state.gd::speed	only a controller the native look does not know, or one that overrides it
+rust gs_weapon/carry.rs::add_ammo	gs_weapon_ammo_types.gd::add	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/carry.rs::add_ammo	gs_weapon_arsenal_carry.gd::add_ammo	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/carry.rs::cancel	gs_weapon_arsenal_carry.gd::_cancel_transient	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/carry.rs::capacity	gs_weapon_arsenal_state.gd::capacity	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/carry.rs::cycle_slot	gs_weapon_arsenal_carry.gd::cycle_slot	only a class that overrides it
+rust gs_weapon/carry.rs::enforce	gs_weapon_arsenal_carry.gd::enforce_limit	only a class that overrides it
+rust gs_weapon/carry.rs::enforce	gs_weapon_arsenal_carry.gd::take	only a class that overrides it
+rust gs_weapon/carry.rs::enforce	gs_weapon_arsenal_state.gd::carried_weight	only a class that overrides it
+rust gs_weapon/carry.rs::force	airdrift_player.gd::eye_position	only a class that overrides it
+rust gs_weapon/carry.rs::force	gs_weapon_arsenal_carry.gd::_force_select	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/carry.rs::weight	gs_weapon_arsenal_state.gd::carried_weight	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/carve.rs::held	aw_view_model_core.gd::_carve_magazine	only a class that overrides it
+rust gs_weapon/carve.rs::stock	aw_view_model_core.gd::_carve_at	a carve
+rust gs_weapon/cases.rs::build	aw_shot_fx_flash.gd::_mesh	a shell case mesh is built once
+rust gs_weapon/cases.rs::build	aw_shot_fx_materials.gd::_shell_mesh_unit	a shell case mesh is built once
+rust gs_weapon/cases.rs::build	zee_shot_fx_materials.gd::_shell_mesh_unit	a shell case mesh is built once
+rust gs_weapon/cases.rs::release	gs_fx_mesh_pool.gd::release	only a class that overrides it
+rust gs_weapon/cases.rs::sound	aw_shot_fx_audio.gd::_play_casing	only a class that overrides it
+rust gs_weapon/charge.rs::glow	zee_charge_fx.gd::_glow_mesh	only a class that overrides it
+rust gs_weapon/charge.rs::spare	tmc_loading.gd::is_empty	once per new charge, while a model list loads
+rust gs_weapon/fitting.rs::apply	gs_weapon_arsenal_carry.gd::fit	only a class that overrides it
+rust gs_weapon/fitting.rs::fitted	aw_buckshot_40mm.gd::apply_to	only a class that overrides it
+rust gs_weapon/hand_cache.rs::stow	aw_equip_cache.gd::free_at_exit	the view is rebuilt
+rust gs_weapon/hand_model.rs::clear	aw_view_model_core.gd::_clear_models	only a class that overrides it
+rust gs_weapon/hand_model.rs::clear	aw_view_model_last_shot.gd::_clear_models	only a class that overrides it
+rust gs_weapon/hand_model.rs::failure	gs_result.gd::fail	a failure
+rust gs_weapon/hand_model.rs::late	aw_weapon_art_table.gd::get_art	once, when late art has loaded
+rust gs_weapon/hand_model.rs::late	zee_weapon_art_table.gd::get_art	once, when late art has loaded
+rust gs_weapon/hand_model.rs::pose	tmc_loading.gd::is_empty	name match: a dictionary's own is_empty
+rust gs_weapon/hand_model.rs::retry	zee_late_model.gd::again	an equip whose art is not loaded yet
+rust gs_weapon/hand_model.rs::success	gs_bot_ride_book.gd::success	an equip's answer, on the weapon switch
+rust gs_weapon/hand_model.rs::success	gs_result.gd::success	an equip's answer, on the weapon switch
+rust gs_weapon/hand_setup.rs::forget	aw_view_model_wall.gd::_forget_mesh_walks	only a class that overrides it
+rust gs_weapon/hand_setup.rs::lens	aw_view_model_core.gd::fit_lens	only a class that overrides it
+rust gs_weapon/hand_setup.rs::light	aw_view_model_core.gd::_keep_world_lights_off_view	once per view build
+rust gs_weapon/hand_setup.rs::light	fc_sim_watch.gd::watch	once per view build
+rust gs_weapon/hand_setup.rs::light	gs_chat_self_mute.gd::watch	once per view build
+rust gs_weapon/hand_setup.rs::light	gs_map_drop_intake.gd::watch	once per view build
+rust gs_weapon/hand_setup.rs::light	tmc_bans.gd::watch	once per view build
+rust gs_weapon/hand_setup.rs::light	tmc_game_cover.gd::watch	once per view build
+rust gs_weapon/hand_setup.rs::magazine	aw_view_model_core.gd::_add_part	only a class that overrides it
+rust gs_weapon/idle_for.rs::idles	gs_weapon_arsenal_lanes.gd::is_idle_for	only a class that overrides it
+rust gs_weapon/inventory.rs::apply_dropped	gs_weapon_arsenal_carry.gd::apply_dropped	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/inventory.rs::bring_to_hand	gs_weapon_arsenal_carry.gd::bring_to_hand	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/inventory.rs::carries	gs_weapon_arsenal_state.gd::carries	only a class that overrides it
+rust gs_weapon/inventory.rs::drop_slot	airdrift_player.gd::eye_position	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust gs_weapon/inventory.rs::drop_slot	gs_weapon_arsenal_carry.gd::take	a weapon dropped
+rust gs_weapon/inventory.rs::drop_slot	tmc_match.gd::current	only a class that overrides it
+rust gs_weapon/inventory.rs::make	fc_shot_recoil_trace.gd::_behaviour_for	only a class that overrides it
+rust gs_weapon/inventory.rs::stow	gs_weapon_arsenal_state.gd::_shelf_has	only a class that overrides it
+rust gs_weapon/lanes.rs::current	gs_weapon_arsenal_lanes.gd::lane_refresh	override only: asked of a script subclass, native otherwise
+rust gs_weapon/lanes.rs::table	gs_weapon_arsenal_lanes.gd::_table_is	only a class that overrides it
+rust gs_weapon/loan.rs::back	gs_weapon_arsenal_state.gd::idle_recall	only a class that overrides it
+rust gs_weapon/model_cache.rs::scene	aw_texture_tiers.gd::follow	loaded once and kept
+rust gs_weapon/model_cache.rs::scene	aw_texture_tiers.gd::module	loaded once and kept
+rust gs_weapon/model_cache.rs::scene	gs_map_texture_tier.gd::follow	loaded once and kept
+rust gs_weapon/model_cache.rs::scene	tmc_match.gd::follow	loaded once and kept
+rust gs_weapon/mount.rs::lift	aw_world_model_carry.gd::_lift_attachments	only a class that overrides it
+rust gs_weapon/picture.rs::shell	aw_shot_fx_audio.gd::play_reload_shell	on a draw or shell event
+rust gs_weapon/picture.rs::tell_view	aw_view_model_reload.gd::set_spent	only a class that overrides it
+rust gs_weapon/picture.rs::tell_world	aw_world_model_carry.gd::set_spent	only a class that overrides it
+rust gs_weapon/reach.rs::place	aw_view_model_hands_native.gd::_place_hands	only a class that overrides it
+rust gs_weapon/reach.rs::reach	aw_view_model_core.gd::_reach_for	only a class that overrides it
+rust gs_weapon/reload.rs::bolt	aw_view_model_cycle_native.gd::_set_bolt	builds without the net history only
+rust gs_weapon/reload.rs::end	aw_view_model_reload.gd::_end_sequence	only a class that overrides it
+rust gs_weapon/reload.rs::forget	aw_view_model_last_shot.gd::_forget_last_shot	only a class that overrides it
+rust gs_weapon/reload.rs::keys	aw_view_model_reload.gd::_default_reload_keys	only a class that overrides it
+rust gs_weapon/reload.rs::rounds	aw_view_model_last_shot.gd::set_rounds_in	only a class that overrides it
+rust gs_weapon/reload.rs::rounds	aw_view_model_reload.gd::set_rounds_in	only a class that overrides it
+rust gs_weapon/reload.rs::settle	aw_view_model_last_shot.gd::_settle_last_shot	only a class that overrides it
+rust gs_weapon/reload_phase.rs::finish	aw_reload_native.gd::_send	only a class that overrides it
+rust gs_weapon/rig.rs::before	aw_weapon_rig_aim.gd::_show_sprint	only a class that overrides it
+rust gs_weapon/rig.rs::charge	zee_weapon_rig_reload.gd::_advance_charge	only a class that overrides it
+rust gs_weapon/rig.rs::holster	zee_weapon_rig_reload.gd::_notice_holster	only a class that overrides it
+rust gs_weapon/rig.rs::keep	zee_weapon_rig_state.gd::_keep_previous	only a class that overrides it
+rust gs_weapon/rig.rs::run_players	zee_weapon_rig.gd::simulate_idle_row	only a class that overrides it
+rust gs_weapon/rig.rs::switch_over	zee_weapon_rig_reload.gd::_notice_switch_end	only a class that overrides it
+rust gs_weapon/rig_hooks.rs::empty_art	aw_weapon_rig_reload.gd::_empty_hand_art	only a class that overrides it
+rust gs_weapon/rig_hooks.rs::empty_hand	aw_weapon_rig_reload.gd::_empty_hand_shown	only a class that overrides it
+rust gs_weapon/rig_hooks.rs::sprint	gs_web.gd::bridge	name match: a native function
+rust gs_weapon/rig_hooks.rs::weapon_shown	aw_shot_fx_audio.gd::play_equip	on a draw or shell event
+rust gs_weapon/rig_turn.rs::sprint_barrel	aw_weapon_rig_aim.gd::_sprint_rotation	only a class that overrides it
+rust gs_weapon/rig_turn.rs::sprint_barrel	zee_weapon_rig.gd::_sprint_rotation	only a class that overrides it
+rust gs_weapon/rig_turn.rs::tick	gs_weapon_arsenal_lanes.gd::is_idle_for	only an arsenal that overrides it
+rust gs_weapon/scope_lens.rs::read	aw_view_model_scope.gd::aim_fov_scale	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	aw_view_model_scope.gd::scope_clear	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	aw_view_model_scope.gd::scope_fraction	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	aw_view_model_scope.gd::scope_lens_scale	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	aw_view_model_scope.gd::scope_ocular_points	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	aw_view_model_scope.gd::scope_style	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	zz_view_model.gd::aim_fov_scale	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	zz_view_model.gd::scope_fraction	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	zz_view_model.gd::scope_lens_scale	only a class that overrides it
+rust gs_weapon/scope_lens.rs::read	zz_view_model.gd::scope_style	only a class that overrides it
+rust gs_weapon/seat.rs::read_back	fc_rust_weapons.gd::_say_once	a log line said once, for a weapon the catalogue cannot make
+rust gs_weapon/sight_fit.rs::own	aw_own_sight.gd::_profile	only a class that overrides it
+rust gs_weapon/sight_fit.rs::own	gs_disaster_tornado_view.gd::_profile	only a class that overrides it
+rust gs_weapon/sounds.rs::fallback	aw_shot_fx_audio.gd::play_cue	only a class that overrides it
+rust gs_weapon/sounds.rs::fallback	aw_shot_fx_audio.gd::play_dry	only a class that overrides it
+rust gs_weapon/sounds.rs::fallback	aw_shot_fx_audio.gd::play_equip	only a class that overrides it
+rust gs_weapon/sounds.rs::fallback	aw_shot_fx_audio.gd::play_mode_click	only a class that overrides it
+rust gs_weapon/sounds.rs::fallback	aw_shot_fx_audio.gd::play_reload	only a class that overrides it
+rust gs_weapon/sounds.rs::fallback	aw_shot_fx_audio.gd::play_reload_shell	only a class that overrides it
+rust gs_weapon/sounds.rs::spin	aw_shot_fx_audio.gd::play_spin	only a class that overrides it
+rust gs_weapon/sounds.rs::stock_play	aw_shot_fx_audio.gd::_play	only a class that overrides it
+rust gs_weapon/sounds.rs::stop_spin	aw_shot_fx_audio.gd::stop_spin	only a class that overrides it
+rust gs_weapon/tuned.rs::say	fc_rust_weapons.gd::_say_once	a log line said once
+rust gs_weapon/turn.rs::cancel_reload	gs_weapon_arsenal_reload.gd::cancel_reload	override only: asked of a script subclass, native otherwise
+rust gs_weapon/turn.rs::cycle	gs_weapon_arsenal_carry.gd::set_fire_mode	only a class that overrides it
+rust gs_weapon/turn.rs::set_mode	gs_weapon_arsenal_carry.gd::set_fire_mode	only a class that overrides it
+rust gs_weapon/turn.rs::ticks	gs_weapon_arsenal_state.gd::ticks_for	only a class that overrides it
+rust gs_weapon/view_hooks.rs::can_cycle	aw_view_model_scope.gd::has_scope	only a class that overrides it
+rust gs_weapon/view_hooks.rs::can_cycle	zz_view_model.gd::has_scope	only a class that overrides it
+rust gs_weapon/view_hooks.rs::can_cycle_sight	aw_view_model_scope.gd::can_cycle_sight	only a class that overrides it
+rust gs_weapon/view_hooks.rs::canted	aw_view_model_scope.gd::is_canted	only a class that overrides it
+rust gs_weapon/view_hooks.rs::cycle_zoom	aw_view_model_scope.gd::cycle_zoom	only a class that overrides it
+rust gs_weapon/view_hooks.rs::ocular	aw_view_model_scope.gd::scope_style	only a view that overrides scope_style
+rust gs_weapon/view_hooks.rs::ocular	zee_view_model_aim.gd::scope_style	only a view that overrides scope_style
+rust gs_weapon/view_hooks.rs::ocular	zz_view_model.gd::scope_style	only a view that overrides scope_style
+rust gs_weapon/view_shot.rs::own	gs_random_stream.gd::name	name match of a variable
+rust gs_weapon/watched.rs::stock_open	aw_reload_native.gd::native_sequence	once per reload
+rust gs_weapon/world_shot.rs::carrier_draws	aw_weapon_rig_reload.gd::draws_shots	only a class that overrides it
+rust gs_weapon/world_shot.rs::length	aw_model_cache.gd::muzzle_distance	read once and kept
+rust gs_weapon/world_shot.rs::length	zee_model_cache.gd::muzzle_distance	read once and kept
+rust gs_weapon/world_shot.rs::wake	gs_snow_cover.gd::_wake	only a build without that feature
+rust gs_weapon/world_shot.rs::walk_for_fx	aw_world_model_carry.gd::_walk_for_carrier_fx	only a class that overrides it
+rust gs_weapon/zee.rs::class_preset	aw_weapon_rig_aim.gd::_class_preset	only a class that overrides it
+rust gs_weapon/zee.rs::definition_of	aw_attachment_pack.gd::catalogue	the catalogue is read once and kept
+rust gs_weapon/zee.rs::definition_of	dd_progress.gd::catalogue	the catalogue is read once and kept
+rust gs_weapon/zee.rs::definition_of	gs_vehicle_providers.gd::catalogue	the catalogue is read once and kept
+rust gs_weapon/zee.rs::definition_of	hs_progress.gd::catalogue	the catalogue is read once and kept
+rust gs_weapon/zee.rs::definition_of	lm_progress.gd::catalogue	the catalogue is read once and kept
+rust gs_weapon/zee.rs::definition_of	zee_weapon_pack.gd::catalogue	the catalogue is read once and kept
+rust gs_weapon/zee.rs::end_sequence	aw_view_model_reload.gd::_end_sequence	only a class that overrides it
+rust gs_weapon/zee.rs::fitted	aw_world_model_fit.gd::set_fitting	only in a build without the world hold
+rust gs_weapon/zee.rs::listen	aw_weapon_rig_reload.gd::_listen_at	only a class that overrides it
+rust gs_weapon/zee.rs::stock_shown	aw_shot_fx_audio.gd::play_equip	only a class that overrides it
+rust gs_weapon/zee.rs::table	gs_view_hand_poses.gd::table	only while empty
+rust gun_turn/weapon_rows.rs::extend	aw_weapon_art_table.gd::table	the row table is built once, while it is empty
+rust gun_turn/weapon_rows.rs::warn	fc_rust_weapons.gd::_say_once	told once
+rust hazards/hits.rs::grab	zz_pins.gd::pin	only a class that overrides it
+rust hazards/landing.rs::blast	zz_horde.gd::blast	one landed hazard
+rust hazards/landing.rs::blast	zz_zombie_brain.gd::stagger	one landed hazard
+rust hazards/landing.rs::lure	zz_zombie_brain.gd::lure_to	only a class that overrides it
+rust held_slot.rs::current_def	gs_weapon_arsenal_state.gd::current_def	override only: asked of a script subclass, native otherwise
+rust held_slot.rs::current_def	gs_weapon_rig.gd::current_def	override only: asked of a script subclass, native otherwise
+rust hide_seek_port/brain_tick.rs::tick	gs_map_one_way_glass.gd::hook	name match of a variable
+rust hide_seek_port/brain_tick.rs::tuning	hs_bots_survey.gd::settings	first tuning only, or a class that overrides it
+rust hide_seek_port/client_effects.rs::hide_limit	hs_game_state.gd::hide_limit	only a class that overrides it
+rust hide_seek_port/client_effects.rs::round_limit	hs_game_state.gd::round_limit	only a class that overrides it
+rust hide_seek_port/client_effects.rs::seconds_left	hs_game_state.gd::seconds_left	only a class that overrides it
+rust hide_seek_port/net.rs::alive	hs_game_state.gd::alive_on	only a class that overrides it
+rust hide_seek_port/net.rs::clock	hs_game_state.gd::sides_are_playable	only a class that overrides it
+rust hide_seek_port/round_steps.rs::step_rows	hs_player.gd::move_tick	on the tick a map toy throws somebody
+rust hide_seek_port/rounds.rs::sampled	hs_player.gd::before_tick	only a class that overrides it
+rust hide_seek_port/world.rs::beacons	hs_game_state.gd::round_limit	only a class that overrides it
+rust hide_seek_port/world.rs::move_rows	hs_rows.gd::_seat	when somebody joins or leaves
+rust hide_seek_port/world.rs::step	hs_game_state.gd::sides_are_playable	only a class that overrides it
+rust hide_seek_port/world.rs::tick_once	hs_game_state.gd::delta_for_tick	only a class that overrides it
+rust hide_seek_port/world.rs::walk_each	gs_player_controller_switch.gd::simulate	only where a game overrides the step or turns its native walk off
+rust hide_seek_port/world.rs::walk_each	hs_game_state.gd::step_against_view	only a game that overrides a step or turns the Rust walk off
+rust hide_seek_port/world.rs::walk_each	hs_player.gd::simulate	only a game that overrides a step or turns the Rust walk off
+rust host/games.rs::centre	fc_player_body.gd::body_spot	only a class that overrides it
+rust host/games.rs::participants	fc_game_unlag.gd::player_ids	only a game without the stock player list
+rust host/games.rs::participants	gs_mm_match.gd::player_ids	only a game without the stock player list
+rust host/games.rs::participants	gs_timer_manager.gd::player_ids	name match only: player_ids is the match config's
+rust host/games.rs::participants	hungry_world.gd::player_ids	only a game without the stock player list
+rust host/games.rs::pose	gs_fps_controller_render.gd::render_state	only a build without the game features
+rust host/games.rs::team	fc_player_stack.gd::team_index_of	only a class that overrides it
+rust hunger_canvas/rider.rs::resize	part.gd::hungry_dress	only when the canvas was resized
+rust hungry/actions.rs::settings	hungry_tuning.gd::settings	until loaded once
+rust hungry/field.rs::position	gs_2d_grid.gd::position_of	only a class that overrides it
+rust hungry/field.rs::variety	hungry_layout.gd::variant_of	only a class that overrides it
+rust hungry/input.rs::sample	gs_input_intent.gd::sample	only a class that overrides it
+rust hungry/maps.rs::report	gs_vote_director.gd::note_score	only when a score moved
+rust hungry/meals.rs::devour	hungry_world.gd::decide_death	once per death
+rust hungry/module.rs::bots	gs_bot_roster.gd::keep	only when the wanted bot count differs
+rust hungry/module.rs::tick	gs_game_module.gd::attach_npc_lod	when the spawner changes
+rust hungry/world.rs::grid	hungry_grid.gd::native	made once
+rust input_path/layout.rs::describe	gs_net_input.gd::_wire_layout	once per input class: the layout is described and kept
+rust input_path/layout.rs::describe	gs_net_input.gd::_wire_names	once per input class: the layout is described and kept
+rust inventory_runtime/grid.rs::find	tmc_content.gd::find	only a class that overrides it
+rust lm_port/client.rs::hud	gs_input_map.gd::describe_action	an override, or when the keys held or the level change
+rust lm_port/client.rs::hud	lm_client_world.gd::_hold_names	an override, or when the keys held or the level change
+rust lm_port/client.rs::hud	lm_game_houses.gd::last_level	an override, or when the keys held or the level change
+rust lm_port/client.rs::hud	lm_game_senses.gd::step_of	an override, or when the keys held or the level change
+rust lm_port/client.rs::hud	lm_game_senses.gd::target_of	an override, or when the keys held or the level change
+rust lm_port/client.rs::present	gs_fx_manager.gd::shake_at	once when the player is caught
+rust lm_port/client.rs::present	lm_audio.gd::scream	on a scare event, or when the level changes
+rust lm_port/client.rs::present	lm_client_world.gd::rest_sanity	on a scare event, or when the level changes
+rust lm_port/client.rs::present	lm_witch.gd::lunge	on a scare event, or when the level changes
+rust lm_port/client.rs::unhandled_input	lm_client_frame.gd::_act	on a key press
+rust lm_port/client.rs::unhandled_input	lm_client_frame.gd::_toggle_view	on a key press
+rust lm_port/look.rs::step	lm_game_senses.gd::_done	only a class that overrides it
+rust lm_port/world.rs::level	lm_game_houses.gd::level_of	only a class that overrides it
+rust load_frames/busy.rs::end	gs_npc_ai_blackboard.gd::erase	name match of a dictionary
+rust load_frames/timeline.rs::advance	fc_load_timeline.gd::_report	once after the load
+rust load_frames/timeline.rs::advance	fc_load_timeline.gd::_report_settle	once after the load
+rust match_tick.rs::advance	gs_match.gd::_prepare_round	match phase change
+rust match_tick.rs::advance	gs_match.gd::_reset_match	match phase change
+rust match_tick.rs::back_to_warmup	gs_match.gd::_transition	match phase change
+rust match_tick/modes.rs::hungry	gs_player_char.gd::mass	name match only: the class asked is native
+rust match_tick/modes.rs::warn	gs_log.gd::warn	only rules with no alive_fn or mass_fn, which every shipped game sets
+rust match_tick/spawn.rs::unusable	gs_log.gd::warn	a player spawns and no spawn point is usable
+rust match_weather.rs::dress	gs_snow_cover.gd::attach	made once: the snow node is attached the first time snow is dressed
+rust menus/inventory.rs::catalogue	zz_packs.gd::attachment_catalogue	once: until the attachment catalogue is filled; preview input only
+rust menus/pictures.rs::build	gs_cloud_addon_set.gd::late_pending	menu picture queue
+rust murder/attack.rs::tally	gs_stats_player_progress.gd::record	a player's first number, or an override of the tally
+rust murder/client_effects.rs::sound	gs_game_audio.gd::play_flat	sound event, script audio without a native desk
+rust murder/minds_run.rs::run	mm_doors.gd::bound_state	only a class that overrides it
+rust murder/net.rs::clock	mm_game_death.gd::sides_are_playable	only a class that overrides it
+rust murder/net.rs::counts	mm_game_death.gd::alive_on	only a class that overrides it
+rust murder/net.rs::counts	mm_game_death.gd::alive_total	only a class that overrides it
+rust murder/world.rs::flashlights	mm_game_use.gd::_flashlight_start	a new map or a joiner
+rust murder/world.rs::step	mm_game_death.gd::sides_are_playable	only a class that overrides it
+rust murder/world.rs::walk_each	gs_player_controller_switch.gd::simulate	only where a game overrides the step or turns its native walk off
+rust mutants/actions.rs::slam	zz_hazards.gd::slam	only a class that overrides it
+rust net/drivers.rs::apply_damage	gs_vehicle_breakage.gd::repair	only when the vehicle's damage state changed
+rust net/drivers.rs::apply_damage	gs_vehicle_damage.gd::repair	only when the vehicle's damage state changed
+rust net_core.rs::direct_values	gs_avatar_sync.gd::estimated_bits	component count or owner change only
+rust net_glue.rs::fail	gs_result.gd::fail	error path: a failed result
+rust npc_ai_world.rs::keep	gs_npc_ai_heat_keeper.gd::adopt	map load: adopt runs only when the map id changed
+rust npc_ai_world.rs::keep	gs_npc_ai_heat_keeper.gd::save	timed job: the heat keeper saves when save_every has passed
+rust pack_clock.rs::feed	gs_chat_self_mute.gd::_candidates	name match only: the chat candidates are asked on a chat line
+rust player_controller/batch_loop.rs::dispatch_events	gs_fps_controller_events.gd::dispatch_events	only a class that overrides it
+rust player_controller/batch_loop.rs::emit_side	gs_native_hooks.gd::moved	connected only when the class overrides it; moved is a name match
+rust player_controller/batch_loop.rs::emit_side	playlot_player.gd::_on_simulated	connected only when the class overrides it; moved is a name match
+rust player_controller/batch_loop.rs::step_up	gs_fps_controller_events.gd::_step_up	only a class that overrides it
+rust player_controller/batch_loop.rs::turn	gs_fps_controller_events.gd::_view_turn	only a class that overrides it
+rust player_controller/batch_loop.rs::whole	gs_random_stream.gd::name	name match of a variable
+rust player_controller/batch_loop.rs::yes	gs_random_stream.gd::name	name match: a parameter
+rust player_controller/bodies.rs::overlaps	gs_2d_body.gd::overlaps	only a class that overrides it
+rust player_controller/bodies.rs::overlaps	gs_2d_body_flat.gd::overlaps	only a class that overrides it
+rust player_controller/bodies.rs::overlaps	gs_2d_body_physics.gd::overlaps	only a class that overrides it
+rust player_controller/bodies.rs::overlaps	gs_fps_body.gd::overlaps	only a class that overrides it
+rust player_controller/bodies.rs::overlaps	gs_fps_flat_body.gd::overlaps	only a class that overrides it
+rust player_controller/bodies.rs::overlaps	gs_fps_hull_body.gd::overlaps	only a class that overrides it
+rust player_controller/bodies.rs::overlaps	gs_fps_physics_body.gd::overlaps	only a class that overrides it
+rust player_controller/controller_draw.rs::render_state_at	gs_fps_controller_render.gd::render_state	only a class that overrides it
+rust player_controller/controller_row.rs::modifier_id	gs_fps_motor_base.gd::modifier_at	only a class that overrides it
+rust player_controller/drive.rs::local	gs_fps_controller.gd::_dropped_time	stall only
+rust player_controller/drive.rs::open	gs_npc_ai_blackboard.gd::erase	name match of a dictionary
+rust player_controller/drive.rs::tell	gs_native_hooks.gd::moved	a round or key tells its hooks
+rust player_controller/drive.rs::tell	playlot_player.gd::_on_simulated	a round or key tells its hooks
+rust player_controller/drive.rs::walk_one	gs_health_batch.gd::tick_one	only a lane with no native batch, which is another script's own
+rust player_controller/queries.rs::blocked	gs_fps_motor_slide.gd::probe	only a class that overrides it
+rust player_controller/queries.rs::charge	gs_frame_cost.gd::add_query	only while the profiler is on
+rust player_controller/queries.rs::slide	gs_fps_motor_slide.gd::move_and_slide	only a class that overrides it
+rust player_controller/queries.rs::slide_at	gs_fps_body.gd::native_slide	only a class that overrides it
+rust player_controller/queries.rs::sweep_at	gs_fps_body.gd::sweep	only a class that overrides it
+rust player_controller/step.rs::custom_tun	gs_fps_move_mode.gd::_native_tail	only a class that overrides it
+rust player_controller/step.rs::dirty	gs_fps_state.gd::mark_dirty	only a class that overrides it
+rust player_controller/step.rs::head	airdrift_ladder_mode.gd::_simulate	only a class that overrides it
+rust player_controller/step.rs::head	fc_ladder_mode.gd::_simulate	only a class that overrides it
+rust player_controller/step.rs::head	fc_parachute_mode.gd::_simulate	only a class that overrides it
+rust player_controller/step.rs::head	gs_fps_ladder_mode.gd::_simulate	only a class that overrides it
+rust player_controller/step.rs::head	gs_fps_move_mode.gd::_simulate	only a class that overrides it
+rust player_controller/step.rs::head	gs_fps_swim_mode.gd::_simulate	only a class that overrides it
+rust player_controller/step.rs::stock_prepare	gs_fps_move_mode.gd::_simulate	only a class that overrides it
+rust player_controller/tps.rs::draw	gs_player_controller.gd::_read_transform	override only: a script subclass's transform hook
+rust player_controller/tps.rs::simulate	gs_player_controller_switch.gd::simulate	only a controller that overrides it
+rust player_present/crowd.rs::drawn	gs_fps_controller_render.gd::render_state	only a class that overrides it
+rust player_present/replay.rs::armed	zz_player.gd::held_id	only a hand of the game's own
+rust playlot/tools.rs::grab	playlot.gd::phys_gun_grab	a grab key press
+rust playlot_port/arena.rs::say_refused	gs_log.gd::debug	a shot refused while its target still loads
+rust playlot_port/blasts.rs::def_of	gs_prop_toy_catalogue.gd::get_def	one detonation
+rust playlot_port/blasts.rs::def_of	gs_weapon_catalogue.gd::get_def	one detonation
+rust playlot_port/blasts.rs::def_of	playlot_zee.gd::pack_def	one detonation
+rust playlot_port/buttons.rs::primary_up	playlot.gd::phys_gun_release	button release
+rust playlot_port/frame.rs::carried	gs_player_controller.gd::speed	only a class that overrides it
+rust playlot_port/frame.rs::carried	playlot_player_base.gd::speed	only a class that overrides it
+rust playlot_port/game.rs::look	gs_npc_senses.gd::update_targets	only a class that overrides it
+rust playlot_port/game.rs::stage	gs_random_stream.gd::name	name match only: Node.name
+rust playlot_port/hands.rs::eye	airdrift_player.gd::aim_direction	only a class that overrides it
+rust playlot_port/hands.rs::eye	fc_player.gd::aim_direction	only a class that overrides it
+rust playlot_port/hands.rs::eye	sc_player.gd::aim_direction	only a class that overrides it
+rust playlot_port/hands.rs::eye	wo_player.gd::aim_direction	only a class that overrides it
+rust playlot_port/hands.rs::eye_at	airdrift_player.gd::eye_position	only a class that overrides it
+rust playlot_port/hands.rs::eye_at	sc_player.gd::eye_position	only a class that overrides it
+rust playlot_port/hands.rs::eye_at	wo_player.gd::eye_position	only a class that overrides it
+rust playlot_port/hands.rs::phys	playlot.gd::phys_gun_release	a button's release
+rust playlot_port/harm.rs::hurt_monster	zhm_body.gd::zhm_limb_hit	one hit on an NPC
+rust playlot_port/held.rs::age_zones	gs_npc_senses.gd::remove_sight_blocker	a smoke or fire zone ended
+rust playlot_port/panes.rs::throw_shards	gs_prop_spawner.gd::spawn	a pane broke
+rust playlot_port/panes.rs::throw_shards	playlot_prop.gd::set_tint	a pane broke
+rust playlot_port/picture.rs::draw	gs_fps_view_motion.gd::note_landing	once per landing, builds without the native motion only
+rust playlot_port/selector.rs::close	playlot_multi_device.gd::set_raised	key let go, or the picker is cancelled
+rust playlot_port/selector.rs::commit	playlot_client_net.gd::_set_tool	when a tool is chosen in the menu
+rust playlot_port/selector.rs::commit	playlot_multi_device.gd::set_modes	input event
+rust playlot_port/selector.rs::commit	playlot_multi_device.gd::set_raised	a mode is picked by key
+rust playlot_port/selector.rs::hover	playlot_multi_device.gd::hover	only when the cursor reaches another row
+rust playlot_port/selector.rs::open	playlot_multi_device.gd::set_mode	when the tool selector opens
+rust playlot_port/selector.rs::open	playlot_multi_device.gd::set_modes	when the tool selector opens
+rust playlot_port/selector.rs::open	playlot_multi_device.gd::set_raised	input event
+rust playlot_port/selector.rs::pick	gs_map_store.gd::notice	key press
+rust playlot_port/selector.rs::wheel	playlot_client_net.gd::_set_tool	input event
+rust playlot_port/server.rs::run	playlot_module_handlers.gd::_attach_npc_lod	once per spawner
+rust playlot_port/server.rs::spectators	gs_bot_ride_harvest.gd::ready	once: until the walk exists
+rust playlot_port/server.rs::wave_turn	playlot_waves.gd::_seed_spawn_points	only until the map's spawn points exist
+rust playlot_port/shots.rs::entity_of	playlot_weapon_layer.gd::_entity	only a class that overrides it
+rust playlot_port/shots.rs::pick_up	gs_weapon_drops.gd::take_for	only a class that overrides it
+rust playlot_port/shots.rs::takers	gs_weapon_drop_rules.gd::pickup_radius_for	only a build without the weapon feature
+rust playlot_port/shots.rs::takers	gs_weapon_drops_clock.gd::players_in_reach	only a build without the weapon feature
+rust playlot_port/soldier.rs::now_tick	playlot_tick.gd::current_tick	only a class that overrides it
+rust playlot_port/soldier.rs::simulate	aw_weapon_rig.gd::simulate_tick	only a class that overrides it
+rust playlot_port/soldier.rs::simulate	gs_weapon_rig.gd::simulate_tick	only a class that overrides it
+rust playlot_port/soldier.rs::simulate	zee_weapon_rig.gd::simulate_tick	only a class that overrides it
+rust playlot_port/soldier.rs::tick	playlot_entity.gd::_sensed_in	only a class that overrides it
+rust playlot_port/soldier.rs::top_up	gs_weapon_arsenal_carry.gd::add_ammo	a reserve fell under its low mark
+rust playlot_port/soldier.rs::would_idle	aw_weapon_rig_lanes.gd::would_idle	only a class that overrides it
+rust playlot_port/soldier.rs::would_idle	gs_weapon_rig.gd::would_idle	only a class that overrides it
+rust playlot_port/soldier.rs::would_idle	zee_weapon_rig.gd::would_idle	only a class that overrides it
+rust playlot_port/tick.rs::rebuild_candidates	playlot_entity.gd::senses_faction	only a class that overrides it
+rust playlot_port/view.rs::mount	playlot_multi_device.gd::set_mode	on change
+rust playlot_port/view.rs::mount	playlot_multi_device.gd::set_raised	on change
+rust playlot_port/view.rs::multi_tick	playlot_multi_device.gd::set_pick	on change
+rust playlot_port/view.rs::tint	playlot_presentation.gd::tint_beam	on change
+rust playlot_port/view.rs::view_arms	gs_player_view_arms.gd::set_downed	on change
+rust playlot_port/world_nodes.rs::physics_process	playlot_constraints.gd::_hold_rope	only a class that overrides it
+rust port_arena_weapons/view_model.rs::show_through	aw_view_model_cycle_native.gd::_set_bolt	builds without the net history only
+rust port_gs_profiler/tally.rs::cost	gs_bot_contact_table.gd::add	an override, or other classes' method of the same name
+rust port_gs_profiler/tally.rs::cost	gs_game_profiler.gd::net_cost	an override, or other classes' method of the same name
+rust port_gs_profiler/tally.rs::cost	gs_random_table.gd::add	an override, or other classes' method of the same name
+rust port_gs_props/bodies.rs::carry	gs_game_map_layer_props.gd::carry	only a class that overrides it
+rust port_gs_props/bodies.rs::wake	gs_snow_cover.gd::_wake	only a class that overrides it
+rust port_gs_weapon/prompt.rs::words	fc_flag_view.gd::name_of	the prompt's text changed
+rust posts/protection.rs::stock	fc_effects.gd::remove	the spawn protection ends
+rust posts/protection.rs::stock	gs_humanoid_native_clips.gd::player_for	the spawn protection ends
+rust predict.rs::position	gs_player.gd::world_position	cold branch: predict asks only a body that is not a net body
+rust prop/rocket.rs::load	aw_model_cache.gd::instantiate_merged	the first rocket of each model
+rust prop_field/transport.rs::explode	gs_prop_blast_look.gd::play_blast	once per explosion
+rust prop_field/transport.rs::tell_stock	gs_prop_phys_field.gd::_burn	a prop catches fire
+rust prop_hunt/camera.rs::drive	ph_client.gd::_place_camera	reparents once
+rust prophunt/minds.rs::script_turn	gs_map_one_way_glass.gd::hook	name match only: another class
+rust prophunt/world.rs::move_players	ph_rows.gd::_seat	seat change only (_stale)
+rust query/dqp.rs::result	gs_bot_ride_book.gd::success	answers to a server query
+rust query/dqp.rs::result	gs_result.gd::success	answers to a server query
+rust query/source.rs::build	airdrift_query.gd::_contribute	once per cache period of the answer
+rust query/source.rs::build	fc_module_build.gd::FcQueryProvider._contribute	once per cache period of the answer
+rust query/source.rs::build	hungry_module_state.gd::HungryQueryProvider._contribute	once per cache period of the answer
+rust query/source.rs::build	playlot_module_base.gd::PlaylotQueryProvider._contribute	once per cache period of the answer
+rust query/source.rs::players	gs_query_snapshot.gd::mark_truncated	answers to a server query
+rust query/source.rs::players	gs_query_source.gd::player_detail	answers to a server query
+rust ragdoll/yard.rs::able	gs_player_ragdoll_pass.gd::can_yard	override only: a body that is not the stock one
+rust ragdoll/yard.rs::fade	gs_player_ragdoll_pass.gd::_plan_fade	once per body: the fade is planned when the body has none
+rust ragdoll/yard.rs::tick	gs_player_ragdoll_smooth.gd::_note_step	only a body whose class is not stock
+rust recorded/warm.rs::row	aw_weapon_art_table.gd::table	only while the table is empty or loading
+rust replay/file.rs::append	gs_web.gd::sync_filesystem	once per sealed replay chunk, web only
+rust replay/file.rs::debug	gs_log.gd::debug	a rare event log
+rust replay/file.rs::success	gs_bot_ride_book.gd::success	once per sealed replay chunk
+rust replay/file.rs::success	gs_result.gd::success	once per sealed replay chunk
+rust replay/glue.rs::deliver	gs_replay_writer.gd::finish	once, when a recording is sealed
+rust replay/glue.rs::deliver	gs_save_store_cloud.gd::push	only a class that overrides it
+rust replay/glue.rs::failed	gs_result.gd::fail	error path
+rust replay/glue.rs::success	gs_bot_ride_book.gd::success	once per sealed chunk
+rust replay/glue.rs::success	gs_result.gd::success	once per sealed chunk
+rust replay/nodes.rs::request	bfh_killcam.gd::skip	on a key press
+rust replay/nodes.rs::request	dr_killcam.gd::skip	on a key press
+rust replay/nodes.rs::request	gs_killcam_host.gd::skip	on a key press
+rust replay/nodes.rs::request	ph_killcam.gd::skip	on a key press
+rust replay/nodes.rs::request	sc_killcam.gd::skip	on a key press
+rust replay/nodes.rs::request	wo_killcam.gd::skip	on a key press
+rust replay/nodes.rs::request	zz_killcam.gd::skip	on a key press
+rust replay/play.rs::next_chunk	gs_replay_file.gd::chunk_count	once per chunk
+rust round_clock.rs::start	ph_game.gd::_set_phase	match phase change
+rust rounds/bodies.rs::arm	aw_weapon_damage.gd::strike	only when the attack count changed
+rust rounds/bodies.rs::arm	gs_load_gate.gd::hold	when what the figure holds changes
+rust rounds/bodies.rs::arm	mm_figure.gd::bleed	only when the figure's wound changed
+rust rounds/bodies.rs::arm	mm_figure.gd::hold	only when the held weapon changed
+rust rounds/bodies.rs::arm	zee_held_figure.gd::hold	only when the held weapon changed
+rust rounds/bodies.rs::arm	zee_weapon_damage.gd::strike	name match only: a figure's strike, not the damage type
+rust rounds/bodies.rs::beacon	mm_player.gd::present_beacon	only when a beacon is made or taken away
+rust rounds/bodies.rs::beacon	ph_player.gd::present_beacon	when a marker is made or taken away
+rust rounds/bodies.rs::beacon	sc_player.gd::present_beacon	when a marker is made or taken away
+rust rounds/bodies.rs::beacon	wo_player.gd::present_beacon	when a marker is made or taken away
+rust rounds/bodies.rs::held	zz_player.gd::held_id	only a class that overrides it
+rust rounds/bodies.rs::hold	gs_load_gate.gd::hold	when what the figure holds changes
+rust rounds/bodies.rs::hold	mm_figure.gd::hold	the held weapon changed
+rust rounds/bodies.rs::hold	zee_held_figure.gd::hold	the held weapon changed
+rust rounds/bodies.rs::prop	ph_player.gd::_present_prop	when the prop a player wears changes
+rust schema.rs::ensure_sealed	gs_log.gd::info	once per registry
+rust search/graph.rs::read	gs_bot_contact_table.gd::flags_of	nav data build for custom graphs only; kept until the graph changes
+rust seat/rows.rs::asked	gs_profiler_lanes.gd::last	name match only: a seat row
+rust seat/wire.rs::say_body	aw_grenade_pin.gd::pull	only a message body a game brings itself; pull is a name match
+rust seat/wire.rs::say_body	gs_cloud_settings_sync.gd::pull	only a message body a game brings itself; pull is a name match
+rust server_frame/admission.rs::disconnect	gs_server_runtime.gd::_maybe_hibernate	peer disconnect
+rust server_frame/admission.rs::log	gs_wind_sound.gd::level	name match only: level is the log level
+rust server_frame/console.rs::statement	gs_cmd_context.gd::reply	one typed console command
+rust server_frame/console.rs::statement	tool_spawnpoint.gd::Ctx.reply	a typed console command
+rust server_frame/events.rs::run	gs_event_bus.gd::_log_event	a flood notice, at most once in ten seconds, or an event another script cancelled
+rust server_frame/packets.rs::note	gs_envelope.gd::_log_drop	once per peer and message kind
+rust server_frame/rcon.rs::consume	gs_rcon_server.gd::_rcon_log	a malformed remote-console packet
+rust server_frame/rcon.rs::packet	gs_rcon_server.gd::_execute	an admin's remote command
+rust server_frame/rcon.rs::packet	gs_rcon_server.gd::_rcon_log	a malformed or unknown remote-console packet
+rust server_frame/rcon.rs::poll	gs_rcon_server.gd::_rcon_log	a client that never logs in is dropped once
+rust server_frame/rcon.rs::text	gs_rcon_server.gd::_execute	an admin command
+rust server_frame/rcon.rs::too_large	gs_rcon_server.gd::_rcon_log	an error log
+rust server_frame/rcon.rs::write	gs_rcon_outbox.gd::_log_overflow	an error log
+rust server_frame/signon.rs::nonce	gs_hash.gd::random_token	once per session
+rust server_frame/signon.rs::timeout	gs_server_runtime.gd::state_name	only a class that overrides it
+rust server_frame/signon.rs::timeout	gs_vehicle_driver.gd::state_name	only a class that overrides it
+rust service_frames.rs::achievements	gs_achievement_tracker.gd::_save_dirty	timed job: service_frames asks it when report_interval / autosave_interval has passed, not every frame
+rust service_frames.rs::achievements	gs_achievement_tracker.gd::report	timed job: service_frames asks it when report_interval / autosave_interval has passed, not every frame
+rust service_frames/achievements.rs::log_unlock	gs_log.gd::info	an achievement is unlocked
+rust service_frames/achievements.rs::stock_award	gs_achievement_reporter.gd::queue	once per achievement unlocked
+rust service_frames/achievements.rs::stock_award	gs_achievement_tracker.gd::_save	once per achievement unlocked
+rust service_frames/achievements.rs::stock_award	gs_stats_reporter.gd::queue	once per achievement unlocked
+rust service_frames/clocks.rs::save_cloud	gs_save_cloud.gd::_send_due	when the save wait has run out
+rust service_frames/clocks.rs::update	gs_cloud_auto_update.gd::_warn	on the file interval, or while the server is empty
+rust service_frames/clocks.rs::update	gs_cloud_auto_update.gd::check_now	on the file interval, or while the server is empty
+rust service_frames/clocks.rs::update	gs_cloud_auto_update.gd::request_restart	on the file interval, or while the server is empty
+rust service_frames/clocks.rs::update	gs_timer_manager.gd::request_restart	on the file interval, or while the server is empty
+rust service_frames/issuer.rs::reject	gs_auth_issuer.gd::_respond	a rejected request
+rust service_frames/maker.rs::expire	gs_matchmaker.gd::_fall_through	accept deadline passed: once per offer
+rust service_frames/maker.rs::expire	gs_mm_match.gd::player_ids	a match whose accept time ran out
+rust service_frames/maker.rs::expire	gs_timer_manager.gd::player_ids	name match only: a match whose accept time ran out
+rust service_frames/windows.rs::input	gs_profiler.gd::toggle_capture	asked on a key press (menu, capture)
+rust service_frames/windows.rs::input	gs_profiler.gd::toggle_menu	asked on a key press (menu, capture)
+rust shot_player/register.rs::register	gs_audio_enclosure.gd::ensure_bus	once
+rust smash/camera.rs::mask	gs_camera_tool.gd::_level_mask	only a class that overrides it
+rust smash/camera.rs::mask	sc_client_spectate.gd::_level_mask	only a class that overrides it
+rust smash/camera.rs::spectator	sc_client_spectate.gd::_key	only when the view opens or the pointer is free
+rust smash/camera.rs::spectator	sc_client_view.gd::_place_camera	once, when the camera is moved into the scene
+rust smash/cannon.rs::prop	sc_cannon.gd::_say_nothing_to_fire	a report when there is nothing to fire
+rust smash/frame.rs::touch	loading_identity_header.gd::sync	when the page goes live or its sampler changes
+rust smash/frame.rs::touch	tmc_score.gd::sync	when the page goes live or its sampler changes
+rust smash/game.rs::phase	sc_game_flow.gd::_begin_handover	once per round phase
+rust smash/game.rs::phase	sc_game_flow.gd::_begin_showdown	once per round phase
+rust smash/game.rs::playable	sc_game_state.gd::sides_are_playable	only a class that overrides it
+rust smash/game.rs::step	sc_game_bots.gd::_drive_bots	only a class that overrides it
+rust smash/game.rs::step	sc_game_flow.gd::_advance_phase	only a class that overrides it
+rust smash/game.rs::step	sc_game_toys.gd::_advance_toys	only a class that overrides it
+rust smash/game.rs::step	sc_game_toys.gd::_advance_weapons	only a class that overrides it
+rust smash/game.rs::step	sc_game_toys.gd::_fly_choppers	only a class that overrides it
+rust smash/game.rs::step	sc_game_world.gd::_advance_specials	only a class that overrides it
+rust smash/game.rs::step	sc_game_world.gd::_apply_wind	only a class that overrides it
+rust smash/game.rs::step	sc_game_world.gd::_watch_falls	only a class that overrides it
+rust smash/game.rs::step	sc_game_world.gd::_watch_props	only a class that overrides it
+rust smash/game.rs::tick_once	sc_game_state.gd::delta_for_tick	only a class that overrides it
+rust smash/hud.rs::ammo	aw_weapon_preview.gd::texture	when the weapon changes
+rust smash/hud.rs::ammo	zee_weapon_preview.gd::texture	when the weapon changes
+rust smash/hud.rs::label	sc_text.gd::t	returns early while the phase is unchanged
+rust smash/hud.rs::score	sc_game_state.gd::alive_count	an override, or when the counts shown change
+rust smash/hud.rs::score	sc_game_state.gd::standing_platforms	an override, or when the counts shown change
+rust smash/hud.rs::score	sc_game_state.gd::teams_alive	an override, or when the counts shown change
+rust smash/hud.rs::score	sc_text.gd::t	an override, or when the counts shown change
+rust smash/hud.rs::specials	sc_game_state.gd::special_line	only a class that overrides it
+rust smash/hud.rs::time_left	sc_game_state.gd::seconds_left	only a class that overrides it
+rust smash/impacts.rs::collapse	sc_platforms_physics.gd::_collapse	only a class that overrides it
+rust smash/impacts.rs::finish	sc_platforms_physics.gd::_finish_fall	only a class that overrides it
+rust smash/impacts.rs::land	sc_game_world.gd::_crush_nearby	impact event
+rust smash/impacts.rs::land	sc_platforms_physics.gd::report_impact	impact event
+rust smash/impacts.rs::under	gs_prop_toy.gd::_footprint	only for a deck built without a box
+rust smash/impacts.rs::under	sc_platforms_physics.gd::_footprint	only for a deck built without a box
+rust smash/input.rs::correct	sc_client_view.gd::correct_drawn	only a class that overrides it
+rust smash/input.rs::drawn	sc_client_view.gd::_drive_view_model	only a class that overrides it
+rust smash/input.rs::physics	sc_net_bridge_apply.gd::client_tick	only a class that overrides it
+rust smash/input.rs::stamp	sc_client_view.gd::_stamp	only a class that overrides it
+rust smash/net.rs::server_tick	sc_net_bridge_events.gd::ensure_game_ticked	only a class that overrides it
+rust smash/net.rs::server_tick	sc_net_bridge_repl.gd::_clock_body	only a class that overrides it
+rust smash/specials.rs::advance	sc_game_world.gd::_advance_quake	a game's own override, or when a special changes
+rust smash/specials.rs::advance	sc_game_world.gd::_may_roll_mid_round	a game's own override, or when a special changes
+rust smash/specials.rs::advance	sc_game_world.gd::_refold	a game's own override, or when a special changes
+rust smash/specials.rs::stream	gs_procgen_random.gd::stream	once per stream, then kept
+rust smash/specials.rs::stream	gs_random_manager.gd::stream	once per stream, then kept
+rust smash/walk.rs::one	gs_player_controller_switch.gd::simulate	only a player that overrides its tick
+rust smash/walk.rs::reseat	sc_rows.gd::_seat	only when the roster changed
+rust smash/walk.rs::run	gs_collision_audit.gd::_walk	an override, or other classes' method of the same name
+rust smash/walk.rs::run	gs_occluder_baker.gd::_walk	an override, or other classes' method of the same name
+rust smash/world.rs::bots	sc_game_bots.gd::_bot_now	only a class that overrides it
+rust smash/world.rs::ground	sc_arena.gd::corner_point	once per arena
+rust smash/world.rs::ground	sc_arena.gd::showdown_centre	once per arena
+rust smash/world.rs::harmable	sc_game_state.gd::can_be_harmed	only a class that overrides it
+rust smash/world.rs::landings	sc_game_world.gd::_land	only a class that overrides it
+rust spectate/manager.rs::exists	gs_ambience_mood.gd::_exists	only a class that overrides it
+rust spectate/manager.rs::exists	zz_medieval_models.gd::_exists	only a class that overrides it
+rust spectate/manager.rs::result	gs_bot_ride_book.gd::success	key press
+rust spectate/manager.rs::result	gs_result.gd::success	key press
+rust spectate/manager.rs::targets	gs_team_spectate.gd::may_watch	only a class that overrides it
+rust spectate/manager.rs::watch	gs_team_spectate.gd::may_watch	only a class that overrides it
+rust src/anim_driver.rs::motion_of	dr_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/anim_driver.rs::motion_of	gs_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/anim_driver.rs::motion_of	hs_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/anim_driver.rs::motion_of	mm_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/anim_driver.rs::motion_of	ph_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/anim_driver.rs::motion_of	sc_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/anim_driver.rs::motion_of	wo_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/anim_driver.rs::motion_of	zz_player.gd::component	name match only: GSPlayerComponent holds a GSPlayer, which neither class is
+rust src/armed_turn.rs::asked	dr_game.gd::weapon_command_for	only a game that answers its guns itself
+rust src/armed_turn.rs::asked	sc_game_toys.gd::weapon_command_for	only a game that answers its guns itself
+rust src/armed_turn.rs::asked	wo_game.gd::weapon_command_for	only a game that answers its guns itself
+rust src/armed_turn.rs::asked	zz_game.gd::weapon_command_for	only a game that answers its guns itself
+rust src/armed_turn.rs::furniture	gs_frame_cost.gd::_charge	name match only: the game's penalty for a shot that hit a decoy
+rust src/armed_turn.rs::press	fc_team_bodies.gd::body_of	other classes' method of the same name; the stock hands are turned in Rust
+rust src/armed_turn.rs::press	gs_prop_phys_field.gd::body_of	other classes' method of the same name; the stock hands are turned in Rust
+rust src/armed_turn.rs::simulate	aw_weapon_rig.gd::simulate_tick	only a class that overrides it
+rust src/armed_turn.rs::simulate	gs_weapon_rig.gd::simulate_tick	only a script that overrides it
+rust src/armed_turn.rs::simulate	zee_weapon_rig.gd::simulate_tick	only a class that overrides it
+rust src/armed_turn.rs::tell_shot	zz_progress.gd::report_shot	only a class that overrides it
+rust src/armed_turn.rs::told	gs_stats_player_progress.gd::report_hit	only a progress class without report_shot, none ships
+rust src/armed_turn.rs::told	wo_progress.gd::report_hit	only a class that overrides it
+rust src/audio_ear.rs::walkers	gs_cloud_store_deferred.gd::keep	when somebody came or went
+rust src/audio_steps_play.rs::forget	gs_npc_ai_blackboard.gd::erase	name match only: Dictionary.erase for a body that left
+rust src/aw_world_ticks.rs::magazine	aw_world_model_awake.gd::_clear_magazine	magazine event
+rust src/aw_world_ticks.rs::open	aw_world_model_carry.gd::_know_wall_carrier	once per world model
+rust src/aw_world_ticks.rs::pull_awake	aw_world_model_settle.gd::_pull_awake	only a class that overrides it
+rust src/aw_world_ticks.rs::run_stopped	aw_world_model_ticking.gd::_run_stopped	when a spin ends
+rust src/aw_world_ticks.rs::run_stopped	aw_world_model_ticking.gd::_unpark	when a spin ends
+rust src/aw_world_ticks.rs::set_ticking	aw_world_model_awake.gd::_nothing_moves	only a class that overrides it
+rust src/aw_world_ticks.rs::set_ticking	aw_world_model_awake.gd::set_ticking	only a class that overrides it
+rust src/aw_world_ticks.rs::set_ticking	aw_world_model_ticking.gd::set_ticking	only a class that overrides it
+rust src/bot_guns.rs::dist	fc_bots_world.gd::World.contact	only a class that overrides it
+rust src/bot_guns.rs::open	fc_drop_models.gd::ammo	only a class that overrides it
+rust src/bot_guns.rs::open	gs_weapon_arsenal_reload.gd::is_switching	only a class that overrides it
+rust src/bot_run.rs::run_rows	gs_bot_think_all.gd::_warn_stale	the audit mode only
+rust src/bot_spacing.rs::read	fc_game_unlag.gd::team_of	only a class that overrides it
+rust src/bot_spacing.rs::read	gs_bot_spacing.gd::nudge	only a class that overrides it
+rust src/bot_spacing.rs::read	gs_bot_spacing.gd::pushes	only a class that overrides it
+rust src/brain.rs::perceive_in	gs_chat_channel.gd::direct	name match: a local value called direct
+rust src/bullets.rs::bounds_of	gs_hitbox_set.gd::bounds_centre	only a class that overrides it
+rust src/bullets.rs::fly_near	gs_weapon_bullets.gd::_fly_tick	only a class that overrides it
+rust src/camera_fade.rs::ask_script	gs_random_stream.gd::name	name match of a variable
+rust src/camera_probe.rs::place	gs_random_stream.gd::name	only a probe that overrides resolve
+rust src/controller_turn.rs::give	gs_fps_controller.gd::apply_command	only a script that overrides it
+rust src/copter.rs::gather_loads	sc_player.gd::ground_speed	only a class that overrides it
+rust src/course_tick.rs::ask_modes	gs_fps_swim_mode.gd::update	a body enters a mode, or only a mode class that overrides it
+rust src/course_tick.rs::finish_row	airdrift_game_state.gd::world_is_static	only a class that overrides it
+rust src/deadlines.rs::poll	gs_game_roster.gd::_finish_loading	a deadline passed
+rust src/director_tick.rs::nearest	gs_npc_director_inputs.gd::_distance_to_nearest_player	only a script that overrides it
+rust src/director_waves.rs::end	gs_wave_set.gd::report_progress	when a wave ends
+rust src/director_waves.rs::enter	gs_wave_set.gd::quiet_of	once per wave stage
+rust src/director_waves.rs::start	gs_wave_set.gd::report_progress	a wave starts
+rust src/drop_reach.rs::players_within	gs_weapon_drops_clock.gd::players_in_reach	only drops that override it
+rust src/effects.rs::advance_downed	gs_downed.gd::clear_revivers	a cancelled event
+rust src/effects.rs::advance_downed	gs_effect_manager.gd::cancel_revive	a cancelled event
+rust src/eye_light.rs::step	gs_2d_controller.gd::apply_state	only when the state changed
+rust src/fc_hud.rs::aim	aw_view_model_hands.gd::aim_fraction	only a class that overrides it
+rust src/fc_hud.rs::scoped	aw_view_model_scope.gd::scope_fraction	only a class that overrides it
+rust src/fc_hud.rs::scoped	zz_view_model.gd::scope_fraction	only a class that overrides it
+rust src/fc_near.rs::send	gs_fps_physics_body_native.gd::set_trace_world	the mirror changed
+rust src/fc_process.rs::process	fc_process_spans.gd::_put_markers	markers registered once
+rust src/fc_prop_guns.rs::follow	gs_weapon_command.gd::aim_direction	only a class that overrides it
+rust src/fc_prop_guns.rs::muzzle	fc_player_build.gd::muzzle_position	only a class that overrides it
+rust src/fc_prop_guns.rs::muzzle	playlot_multi_device.gd::muzzle_position	only a class that overrides it
+rust src/fc_prop_guns.rs::of	fc_player.gd::aim_direction	only a class that overrides it
+rust src/fired_queue.rs::turned	fc_player_held_gate.gd::shot_turned	only a class that overrides it
+rust src/flag_view.rs::floor_under	gs_hitbox.gd::Hit.ok	kept until the flag changes place
+rust src/flag_view.rs::step	fc_game_unlag.gd::team_of	name match
+rust src/fps_glue.rs::resolve	gs_fps_surface_set.gd::_build	the surface set is built once, or only a class that overrides it
+rust src/fps_glue.rs::resolve	gs_fps_surface_set.gd::get_surface	the surface set is built once, or only a class that overrides it
+rust src/fps_rows.rs::height	gs_fps_motor_walls.gd::_height	only a class that overrides it
+rust src/fps_rows.rs::height	gs_fps_tunables.gd::height_at	only a class that overrides it
+rust src/fps_rows.rs::slope	gs_fps_tunables.gd::max_slope_radians	only a class that overrides it
+rust src/fps_rows.rs::speed	gs_fps_tunables.gd::speed_for	only a class that overrides it
+rust src/game_fit.rs::look	gs_game_screen_fit.gd::refit	when the window size changes
+rust src/game_frame.rs::actions	gs_game_map_packs.gd::_ask	builds without the net core only
+rust src/game_frame.rs::client	gs_game_client.gd::_guard_changed	when the guard changes
+rust src/game_frame.rs::feel	gs_game_combat_feel.gd::bind_console	once when the console appears
+rust src/game_frame.rs::module	gs_game_module.gd::_follow_server_threads	an override, or when the thread setting changes
+rust src/game_frame.rs::module	sc_net_bridge_events.gd::server_tick	an override, or when the thread setting changes
+rust src/game_frame.rs::rows_ready	gs_bot_ride_harvest.gd::ready	name match only: compiled only without the rows
+rust src/game_input.rs::armed	airdrift_client_base.gd::is_spectating	only a class that overrides it
+rust src/game_input.rs::armed	bfh_client_view.gd::is_roaming	only a class that overrides it
+rust src/game_input.rs::armed	sc_client_spectate.gd::spectate_step	key press
+rust src/game_input.rs::armed	wo_client.gd::spectate_step	key press
+rust src/game_input.rs::armed	wo_client_view.gd::_pointer_ours	only a class that overrides it
+rust src/game_input.rs::armed	zz_client_view.gd::is_spectating	only a class that overrides it
+rust src/game_input.rs::bus	dr_client.gd::toggle_view	key press
+rust src/game_input.rs::bus	ph_client.gd::toggle_view	key press
+rust src/game_input.rs::bus	sc_client_view.gd::toggle_view	key press
+rust src/game_input.rs::bus	wo_client.gd::toggle_roam	key press
+rust src/game_input.rs::bus	wo_client.gd::toggle_view	key press
+rust src/game_input.rs::bus	wo_client_view.gd::_pointer_ours	key press
+rust src/game_input.rs::weapon_key	airdrift_client_base.gd::toggle_roam	on a key press
+rust src/game_input.rs::weapon_key	dr_client.gd::ask_drop_weapon	key press
+rust src/game_input.rs::weapon_key	dr_client.gd::toggle_view	key press
+rust src/game_input.rs::weapon_key	fc_client_setup.gd::toggle_view	key press
+rust src/game_input.rs::weapon_key	hs_client_build.gd::toggle_view	key press
+rust src/game_input.rs::weapon_key	mm_client_frame.gd::toggle_view	on a key press
+rust src/game_input.rs::weapon_key	ph_client.gd::ask_drop_weapon	key press
+rust src/game_input.rs::weapon_key	ph_client.gd::toggle_view	key press
+rust src/game_input.rs::weapon_key	sc_client_spectate.gd::spectate_step	on a key press
+rust src/game_input.rs::weapon_key	sc_client_spectate.gd::toggle_roam	on a key press
+rust src/game_input.rs::weapon_key	sc_client_view.gd::toggle_view	on a key press
+rust src/game_input.rs::weapon_key	sc_game_flow.gd::try_board	on a key press
+rust src/game_input.rs::weapon_key	sc_net_bridge_events.gd::ask_board	on a key press
+rust src/game_input.rs::weapon_key	wo_client.gd::ask_drop_weapon	on a key press
+rust src/game_input.rs::weapon_key	wo_client.gd::spectate_step	on a key press
+rust src/game_input.rs::weapon_key	wo_client.gd::toggle_roam	on a key press
+rust src/game_input.rs::weapon_key	wo_client.gd::toggle_view	on a key press
+rust src/goals.rs::process	airdrift_progress.gd::_flush_playtime	when the play clock files its minutes
+rust src/goals.rs::process	fc_progress.gd::_flush_playtime	when the play clock files its minutes
+rust src/gs_props.rs::prop_of	gs_prop_spawner.gd::get_prop	the catalogue is indexed once, or only a class that overrides it
+rust src/held_slot.rs::current	tmc_match.gd::current	only a class that overrides it
+rust src/held_slot.rs::current_def	zee_weapon_rig.gd::current_def	only a class that overrides it
+rust src/held_slot.rs::is_reloading	gs_weapon_arsenal_reload.gd::is_reloading	only a class that overrides it
+rust src/held_slot.rs::is_reloading	zz_weapon_pose.gd::is_reloading	only a class that overrides it
+rust src/held_slot.rs::is_switching	gs_weapon_arsenal_reload.gd::is_switching	only a class that overrides it
+rust src/held_slot.rs::reserve	fc_drop_models.gd::ammo	only a class that overrides it
+rust src/held_slot.rs::slots	gs_save_slots.gd::slots	key press
+rust src/hull_view.rs::check_grid	gs_player_hull_view.gd::_check_grid	only when the snap rule changed
+rust src/hull_view.rs::count_missed	gs_player_hull_view.gd::_warn_miss	one warning per WARN_EVERY misses
+rust src/hurt_sway.rs::frame	aw_view_model_hands.gd::aim_fraction	only a class that overrides it
+rust src/interp.rs::apply_one	gs_net_behaviour_receive.gd::_net_write_property	only a behaviour that overrides it; none ships
+rust src/knives.rs::muzzle	fc_player_build.gd::muzzle_position	only a class that overrides it
+rust src/knives.rs::tell	gs_map_surfaces.gd::_tell	only a class that overrides it
+rust src/lit_world.rs::frame	mesh_core.gd::_ambient_count	asked once
+rust src/load_frames.rs::advance	gs_load_gate.gd::_begin_settle	once per thing the load waits for
+rust src/load_frames.rs::advance	gs_load_gate.gd::_begin_warming	load gate
+rust src/load_frames.rs::advance	gs_load_gate.gd::_log_timeout	once after the load
+rust src/load_frames.rs::advance	gs_load_gate.gd::_open	once after the load
+rust src/load_frames.rs::advance	gs_npc_ai_blackboard.gd::erase	once per thing the load waits for
+rust src/load_frames.rs::process	gs_render_warmup.gd::_finish	once, when the warm-up ends
+rust src/load_frames.rs::rest	airdrift_player.gd::is_on_floor	load gate
+rust src/load_frames.rs::rest	gs_tps_controller.gd::is_on_floor	load gate
+rust src/local_eye.rs::frame	gs_fps_view_motion.gd::note_landing	an override, or once per landing
+rust src/map_geometry.rs::bounds	zz_map.gd::bounds	only a class that overrides it
+rust src/map_io.rs::feed_buttons	gs_map_entity.gd::has_spawnflag	only a class that overrides it
+rust src/map_press.rs::blocked_stock	gs_map_entity.gd::key_float	only a class that overrides it
+rust src/map_queue.rs::fire_stock	gs_npc_ai_blackboard.gd::erase	name match of a list of links
+rust src/match_air.rs::read	gs_weather_doc.gd::stream	once: the stream is made on first use
+rust src/match_tick.rs::advance	fc_map_round.gd::_go_live	once per round phase
+rust src/match_tick.rs::advance	gs_match.gd::_go_live	the match's phase changed
+rust src/match_weather.rs::dress	gs_snow_cover.gd::set_rate	when the weather is applied
+rust src/motor2d.rs::rule	gs_map_one_way_glass.gd::hook	only a class that overrides it
+rust src/net_core.rs::direct_values	gs_net_behaviour_state.gd::_net_read_property	only a script that overrides it
+rust src/net_frame.rs::ledger_apply	gs_net_budget.gd::log_starving	once when a peer enters or leaves starving
+rust src/net_frame.rs::ledger_apply	gs_net_manager_ledger.gd::_warn_oversize	once per entity that is too large
+rust src/net_frame.rs::send_now	gs_auth_identity.gd::is_valid	name match: a Callable
+rust src/net_frame.rs::send_now	gs_guest_identity.gd::is_valid	name match: a Callable
+rust src/net_glue.rs::apply_built	gs_net_manager_ledger.gd::_warn_oversize	once per entity that is too large
+rust src/net_glue.rs::success	gs_result.gd::success	an entity registered or removed
+rust src/net_packets.rs::note_probe	gs_net_cost_probe.gd::note	only a probe script the native one does not count
+rust src/net_pull_roster.rs::widths	fc_net_pull_native.gd::_wire_for	once per net declaration, then the built widths are read
+rust src/net_tables.rs::begin_tick	gs_net_budget.gd::log_starving	starving starts or stops
+rust src/npc_lod_dials.rs::follow	gs_game_npc_lod.gd::_apply	only when a dial changed
+rust src/own_pull.rs::wire	fc_net_pull_native.gd::_wire_for	once per declaration
+rust src/party_clock.rs::client	gs_party_client.gd::_beat	when the heartbeat is due
+rust src/party_clock.rs::client	gs_tmc_register.gd::_beat	when the heartbeat is due
+rust src/party_clock.rs::server	gs_party_server.gd::report_state	once per report interval
+rust src/party_clock.rs::tick	gs_party_reservations.gd::_tell_released	a reservation expires
+rust src/pickup_field.rs::put_back	gs_pickup.gd::tick	pickups come back
+rust src/pickup_field.rs::take_all	gs_pickup.gd::take	a pickup was taken
+rust src/prey.rs::reclaimable	gs_spawn_choice.gd::position	only a class that overrides it
+rust src/procgen.rs::process	gs_procgen_cave.gd::apply	map generation at load
+rust src/procgen.rs::process	gs_procgen_connect.gd::apply	map generation at load
+rust src/procgen.rs::process	gs_procgen_doc.gd::fingerprint	map generation at load
+rust src/procgen.rs::process	gs_procgen_markers.gd::apply	map generation at load
+rust src/procgen.rs::process	gs_procgen_rooms.gd::apply	map generation at load
+rust src/procgen.rs::process	gs_procgen_step.gd::apply	map generation at load
+rust src/procgen.rs::process	gs_procgen_validate.gd::apply	map generation at load
+rust src/procgen.rs::process	gs_result.gd::success	once, when the map is finished
+rust src/procgen.rs::process	gs_result.gd::wrap	only a step that failed
+rust src/radio.rs::tick	gs_radio_client.gd::_poll	when the poll is due, or a sink of another class
+rust src/radio.rs::tick	gs_radio_sink_null.gd::position	when the poll is due, or a sink of another class
+rust src/radio.rs::tune	gs_radio_client.gd::_apply_volume	key press
+rust src/radio.rs::tune	gs_radio_client.gd::_poll	key press
+rust src/reload_seq.rs::animate	aw_reload_native.gd::show_in	only a class that overrides it
+rust src/reload_seq.rs::own_magazine	aw_view_model_materials.gd::_own_magazine	only a class that overrides it
+rust src/reload_seq.rs::own_magazine	zee_view_model_magazine.gd::_own_magazine	only a class that overrides it
+rust src/reload_seq.rs::sample	aw_reload_native.gd::answer	only a class that overrides it
+rust src/reload_seq.rs::sample	zee_reload_sequence.gd::answer	only a class that overrides it
+rust src/reload_seq.rs::show	aw_view_model_cycle_native.gd::_set_bolt	builds without the net history only
+rust src/remote_close.rs::animate	fc_player_figure.gd::_animate_figure	only a class that overrides it
+rust src/remote_close.rs::crowd_play	fc_player_body.gd::_tail_wanted	when a body leaves its row, or once per batch
+rust src/remote_close.rs::crowd_play	fc_player_row_vars.gd::_row_drop	when a body leaves its row, or once per batch
+rust src/remote_close.rs::crowd_play	gs_fps_motor_batch.gd::told	when a body leaves its row, or once per batch
+rust src/remote_close.rs::crowd_play	gs_game_avatar_models.gd::told	when a body leaves its row, or once per batch
+rust src/reticle_view.rs::ray_of	aw_view_model_scope.gd::has_scope	only a view model the native look does not know
+rust src/reticle_view.rs::ray_of	zee_view_model_aim.gd::has_scope	only a view model the native look does not know
+rust src/reticle_view.rs::ray_of	zz_view_model.gd::has_scope	only a view the native look does not know, and that has _aim_fraction
+rust src/roster_fill.rs::head	gs_weapon_command.gd::sanitise	only a class that overrides it
+rust src/roster_lanes.rs::tick	gs_native_hooks.gd::moved	only a class that overrides it
+rust src/roster_lanes.rs::tick	gs_random_stream.gd::name	only hooked rows; name match of a variable
+rust src/roster_lanes.rs::tick	playlot_player.gd::_on_simulated	only a class that overrides it
+rust src/roster_reads.rs::bind_body	gs_fps_physics_body_native.gd::set_hull_world	the hull world changed
+rust src/roster_reads.rs::file	fc_player_build.gd::use_hull_world	only a class that overrides it
+rust src/roster_step.rs::pace	aw_weapon_rig_aim.gd::ads_move_scale	only for a rig of another kind
+rust src/round_clock.rs::decide	dr_game.gd::_decide	a round decided
+rust src/round_clock.rs::decide	hs_game_state.gd::_decide	a round decided
+rust src/round_clock.rs::decide	mm_game_death.gd::_decide	a round decided
+rust src/round_clock.rs::decide	ph_game.gd::_decide	a round decided
+rust src/round_clock.rs::decide	wo_game.gd::_decide	a round decided
+rust src/round_clock.rs::decide	zz_game.gd::_decide	a round decided
+rust src/round_clock.rs::finale	dr_game.gd::side_name	once per round
+rust src/round_clock.rs::finale	hs_game_state.gd::side_name	once per round
+rust src/round_clock.rs::finale	mm_game_death.gd::side_name	once per round
+rust src/round_clock.rs::finale	ph_game.gd::side_name	once per round
+rust src/round_clock.rs::finale	zz_game.gd::side_name	once per round
+rust src/round_clock.rs::players_on	dr_game.gd::players_on	a round decided
+rust src/round_clock.rs::players_on	hs_game_state.gd::players_on	a round decided
+rust src/round_clock.rs::players_on	mm_game_death.gd::players_on	a round decided
+rust src/round_clock.rs::players_on	ph_game_setup.gd::players_on	a round decided
+rust src/round_clock.rs::start	dr_game.gd::_set_phase	once per round
+rust src/round_clock.rs::start	hs_game_state.gd::_set_phase	once per round
+rust src/round_clock.rs::start	mm_game.gd::_set_phase	once per round
+rust src/round_clock.rs::start	sc_game_toys.gd::_set_phase	once per round
+rust src/round_clock.rs::start	zz_game.gd::_set_phase	once per round
+rust src/round_module.rs::game_tick	dr_module.gd::_keep_the_round_full	when the roster check is due
+rust src/round_module.rs::game_tick	hs_module.gd::_keep_the_round_full	when the roster check is due
+rust src/round_module.rs::game_tick	mm_module.gd::_keep_the_round_full	when the roster check is due
+rust src/scheduler.rs::frame	gs_job.gd::step	one slice of a load-time job (file hash, map harvest, map notes)
+rust src/service_frames.rs::friends	gs_friends_client.gd::_post_presence	when the presence changed or its heartbeat is due
+rust src/shot_player.rs::heard	gs_audio_enclosure.gd::tight	only a class that overrides it
+rust src/shot_player.rs::heard	gs_audio_enclosure.gd::weights	only a class that overrides it
+rust src/shot_player.rs::items	gs_shot_rules.gd::delay_for	only a class that overrides it
+rust src/shot_player.rs::items	gs_shot_rules.gd::weights	only a class that overrides it
+rust src/spawn_sight.rs::shove	gs_disaster_manager.gd::raycast	builds without the native weapon only
+rust src/spawn_sight.rs::shove	gs_weapon_drops_push.gd::raycast	builds without the native weapon only
+rust src/strike_bolts.rs::fade	wo_weather_view.gd::_end_bolt	end of a bolt
+rust src/strike_bolts.rs::land	wo_weather_view.gd::_draw_bolt	once per bolt
+rust src/surf_book.rs::pick	fc_ride_source.gd::pick	only a class that overrides it
+rust src/surf_sim.rs::duplicate	gs_fps_state.gd::duplicate_state	only a state class without columns
+rust src/think_mt.rs::perceive_rows	gs_chat_channel.gd::direct	name match: a native function
+rust src/toy_knocks.rs::run	gs_prop_toy.gd::knocked	only a toy that overrides its sense, or once per knock
+rust src/toy_knocks.rs::run	gs_prop_toy.gd::sense	only a toy that overrides its sense, or once per knock
+rust src/toy_knocks.rs::run	gs_prop_toy_senses.gd::_take_changes	only a toy that overrides its sense, or once per knock
+rust src/vehicle_anim.rs::frame	gs_vehicle_animator.gd::_play	only when a pose flag changed
+rust src/vehicle_fleet.rs::process	gs_vehicle_wreck.gd::_update_plumes	only when the shown damage changed
+rust src/vehicle_mind.rs::ask	gs_random_stream.gd::name	name match only: Node.name
+rust src/vehicle_mind.rs::say_stuck	gs_log.gd::debug	a log line when a driven vehicle is stuck
+rust src/vehicle_people.rs::pilot_from	gs_vehicle_driver.gd::_log_stuck	a driver starts reversing
+rust src/vehicle_people.rs::step_for	gs_vehicle_run_over.gd::_sweep	only a class that overrides it
+rust src/vehicle_ride.rs::driver	gs_vehicle_instance.gd::driver	only a class that overrides it
+rust src/vehicle_ride.rs::seat_name	gs_vehicle_instance.gd::seat_of	only a class that overrides it
+rust src/view_follow.rs::aim_of	aw_view_model_hands.gd::aim_fraction	only a view model without the native frame
+rust src/view_follow.rs::stride	aw_view_model.gd::run_amount	only a model without a pose
+rust src/view_follow.rs::stride	aw_view_model.gd::run_phase	only a model without a pose
+rust src/view_frame.rs::advance	aw_view_model_cycle_native.gd::_advance_cycle	only a class that overrides it
+rust src/view_frame.rs::cycle	aw_view_model_cycle_native.gd::_set_bolt	only a view model that overrides it
+rust src/view_frame.rs::glass	aw_scope_glass.gd::_lens_environment	made once
+rust src/view_frame.rs::set_reload_bolt	aw_view_model_cycle_native.gd::_set_bolt	only a class that overrides it
+rust src/view_hands.rs::drive	aw_view_model_hands.gd::_support_hand	only a class that overrides it
+rust src/view_hands.rs::drive	aw_weapon_pose_internals.gd::windup_fraction	only a class that overrides it
+rust src/view_hands.rs::sampled	zee_reload_sequence.gd::left_hand	only a class that overrides it
+rust src/view_hands.rs::support	aw_view_model_hands.gd::_support_hand	only a class that overrides it
+rust src/vote_tick.rs::advance	gs_vote_director_ballot.gd::_advance_countdown	once per whole second of a vote countdown, guarded by _countdown_last
+rust src/vote_tick.rs::advance	gs_vote_director_nominate.gd::_ready_to_apply	only a script that overrides it
+rust src/vote_tick.rs::advance_clock	gs_vote_rules.gd::warn_marks	only when the setting's text changed
+rust src/vote_tick.rs::ban	gs_vote_bans.gd::_finish	once, when the vote ends
+rust src/vote_tick.rs::can_open	gs_vote_director_query.gd::_busy	only a script that overrides it
+rust src/vote_tick.rs::label	tmc_content.gd::find	only an id that is not on the ballot
+rust src/vote_tick.rs::layouts	gs_vote_round_game.gd::refresh_maps	when the vote's map list changes
+rust src/vote_tick.rs::layouts	gs_vote_timed_game.gd::refresh_maps	when the vote's map list changes
+rust src/vote_tick.rs::layouts	sc_vote.gd::refresh_maps	when the vote's map list changes
+rust src/vote_tick.rs::round_finishing	gs_vote_director_query.gd::is_finishing_round	only a script that overrides it
+rust src/walk_hooks.rs::launch	aw_weapon_art_table.gd::launcher	other classes' method of the same name
+rust src/walk_hooks.rs::launch	aw_weapon_pack.gd::launcher	other classes' method of the same name
+rust src/walk_hooks.rs::launch	zee_weapon_art_table.gd::launcher	other classes' method of the same name
+rust src/walk_hooks.rs::launch	zee_weapon_pack.gd::launcher	other classes' method of the same name
+rust src/weapon_rest.rs::tick	gs_weapon_arsenal.gd::idle_tick	only a class that overrides it
+rust src/weapon_ticks.rs::drops	gs_weapon_drops.gd::_refused	only a class that overrides it or broken rules
+rust src/weather_live.rs::key	gs_weather_doc.gd::stream	made on first use, then held
+rust src/zz_ballistics.rs::mirror_cast	gs_hitbox.gd::Hit.ok	only in a build without the native bullet world
+rust src/zz_carry_watch.rs::sync	zz_classes.gd::carry_limit	only without a default class, and only when the carry rules changed
+rust src/zz_client_tick.rs::offline	zz_player.gd::correct_view_rig	only a class that overrides it
+rust src/zz_client_tick.rs::slot_of	zz_player.gd::_pick_down_slot	once when a player goes down
+rust src/zz_client_tick.rs::view_model	zz_player.gd::drive_view_rig	only a class that overrides it
+rust src/zz_hands.rs::downed_slot	gs_downed_rules.gd::choose_weapon	only a class that overrides it
+rust src/zz_hands.rs::simulate_rig	gs_weapon_rig.gd::simulate_tick	only a class that overrides it
+rust src/zz_horde_tick.rs::bodies	zz_horde_bodies.gd::_tick_body	only a class that overrides it
+rust src/zz_horde_tick.rs::cull	gs_objective_presence.gd::living	only a class that overrides it
+rust src/zz_horde_tick.rs::lures	zz_zombie_brain.gd::lure_to	when a lure runs out
+rust src/zz_horde_tick.rs::release	zz_zombie_brain.gd::force_target	only a class that overrides it
+rust src/zz_npc_threads.rs::follow	gs_game_module.gd::attach_npc_lod	once per spawner
+rust src/zz_npc_threads.rs::workers	zz_horde_base.gd::forced_npc_workers	once per spawner
+rust src/zz_own.rs::can_crawl_now	zz_player.gd::can_crawl_now	only a class that overrides it
+rust src/zz_pins.rs::pin	zz_pins.gd::pin	only a script that overrides it
+rust src/zz_rules.rs::advance_phase	zz_game.gd::_begin_play	a phase change
+rust src/zz_rules.rs::advance_play	zz_game.gd::_start_survival	the survival rules start once
+rust src/zz_rules.rs::vote_advance	gs_vote_game_source.gd::choices	once per map
+rust src/zz_rules.rs::vote_advance	gs_vote_list_source.gd::choices	once per map
+rust src/zz_rules.rs::vote_advance	gs_vote_map_source.gd::choices	once per map
+rust src/zz_rules_box.rs::area	zz_box_area.gd::affect	only a class that overrides it
+rust src/zz_rules_box.rs::area	zz_box_area.gd::height	only a class that overrides it
+rust src/zz_rules_box.rs::bombs_below	zz_crates.gd::bomb	only a build without that feature
+rust src/zz_rules_box.rs::electric	gs_weapon_arsenal_state.gd::current_def	only a class that overrides it
+rust src/zz_rules_box.rs::electric	zz_player.gd::held_id	only a class that overrides it
+rust src/zz_rules_box.rs::nine_lives	zz_box_9_lives.gd::_scatter	only a class that overrides it
+rust src/zz_rules_box.rs::run	zz_box_effect.gd::on_tick	only a class that overrides it
+rust src/zz_rules_box.rs::slow_down	zz_controller.gd::goo_slow	only a build without that feature
+rust src/zz_rules_box.rs::time_bomb	zz_box_time_bomb.gd::_patch	only a class that overrides it
+rust src/zz_rules_box.rs::time_bomb	zz_box_time_bomb.gd::_rearm	only a class that overrides it
+rust src/zz_tick.rs::carry	gs_cloud_downloader.gd::sync	only a class that overrides it
+rust src/zz_tick.rs::carry	gs_cloud_item_settings.gd::sync	only a class that overrides it
+rust src/zz_tick.rs::carry	gs_npc_stuck_rescue.gd::due	only a class that overrides it
+rust src/zz_tick.rs::carry	gs_prop_taunts.gd::due	only a class that overrides it
+rust src/zz_tick.rs::step_phys_props	gs_disaster_manager.gd::wind_at	only a class that overrides it
+rust src/zz_ticks.rs::built	gs_npc_nav_builder.gd::result	once
+rust src/zz_ticks.rs::built	zz_nav_job.gd::_after_build	once
+rust src/zz_ticks.rs::drive	gs_npc_nav_builder.gd::step	while a map's bot walking data is built in the background
+rust src/zz_ticks.rs::nav_step	zz_nav_job.gd::_do_cache	the save stages run once
+rust src/zz_ticks.rs::nav_step	zz_nav_job.gd::_do_save	the save stages run once
+rust src/zz_ticks.rs::spawners_tick	gs_log.gd::debug	a log line when the trader's window opens or closes
+rust src/zz_ticks.rs::ticked	gs_game_toy_net.gd::mirror	only an object that is no native mirror
+rust src/zz_ticks.rs::ticked	zz_toy_net.gd::mirror	only an object that is no native mirror
+rust staged/bind.rs::plan	gs_humanoid_figure_clips.gd::_clip_plan	once per clip: the answer is kept in the native clip plan
+rust staged/carry_args.rs::ready	gs_humanoid_carry_pose.gd::_measure	once per skeleton: measured again only when the skeleton changed
+rust staged/clip.rs::job	gs_humanoid_figure_native.gd::_set_clip_detail	only when the figure crosses the far distance
+rust staged/clip.rs::stride_table	gs_humanoid_figure_clips.gd::_stride_for	once per clip: the answer is kept in the native clip plan
+rust staged/grip.rs::bones	gs_humanoid_figure_support.gd::_support_chain_from	once per clip: the answer is kept in the native clip plan
+rust staged/grip.rs::bones	gs_humanoid_figure_support.gd::_support_packed_for	once per clip: the answer is kept in the native clip plan
+rust staged/settle.rs::arm	gs_humanoid_figure_overlays.gd::_overlay_pairs	once per overlay source, then cached
+rust staged/upper.rs::overlays	gs_humanoid_figure_overlays.gd::_overlay_pairs	once per overlay source
+rust staged/upper.rs::springs	gs_humanoid_own_view.gd::apply	name match only: the object is native
+rust staged/upper.rs::springs	gs_humanoid_secondary.gd::_tune	until the springs are tuned
+rust staged/upper.rs::springs	gs_npc_ai_memory.gd::_tune	name match only: _tune is the spring's
+rust staged/upper.rs::springs	gs_own_body_setting.gd::apply	once per clip, and the class is not the one asked
+rust staged/upper.rs::springs	gs_vehicle_audio.gd::_tune	until the springs are tuned
+rust stat_tally/tracker.rs::hold	gs_stats_tracker.gd::_restart_tally	player join or a new tally
+rust stat_tally/tracker.rs::player	gs_achievement_tracker.gd::begin	player join or a new tally
+rust stat_tally/tracker.rs::player	gs_stats_tracker.gd::begin	once per player, when they have no row
+rust timer_port/book.rs::process	gs_timer_manager.gd::_flush_store	when the flush timer is due
+rust timer_port/playback.rs::rewind	gs_replay_player.gd::seek	only a class that overrides it
+rust timer_port/playback.rs::rewind	gs_timer_replay_player.gd::seek	only a class that overrides it
+rust toy_box.rs::remove_toy	gs_prop_toy_box.gd::remove_toy	toy removed or sent home
+rust toy_box.rs::send_home	gs_prop_toy_box.gd::reset	toy removed or sent home
+rust vehicle/chassis.rs::object	gs_vehicle_chassis.gd::_blank_command	only a class that overrides it
+rust vehicle/chassis.rs::push	gs_vehicle_chassis.gd::engine_force_for	only a class that overrides it
+rust vehicle/craft_drive.rs::params	gs_vehicle_chassis.gd::engine_force_for	only a class that overrides it
+rust vehicle/wheeled.rs::drive	gs_game_hit_flinch.gd::drive	only a class that overrides it
+rust vehicle_game/wire.rs::watch_stock	fc_net_vehicles.gd::_entity	only when the pads, map or revision changed
+rust vehicle_game/wire.rs::watch_stock	gs_vehicle_pads.gd::pads	only when the pads, map or revision changed
+rust vehicle_game/wire.rs::watch_stock	gs_vehicle_pads.gd::strays	only when the pads, map or revision changed
+rust vehicle_ride/lifecycle.rs::remove_now	gs_npc_ai_blackboard.gd::erase	name match only: Dictionary.erase
+rust view_frame.rs::ask	gs_random_stream.gd::name	name match only: the view frame asks a camera
+rust view_frame.rs::ask_numbers	gs_camera_zoom_2d.gd::zoom_for	name match only: the view frame asks a camera
+rust voice_port/game.rs::send	bfh_net_bridge_base.gd::send_voice	builds without the net core only
+rust voice_port/game.rs::send	sc_net_bridge_events.gd::send_voice	builds without the net core only
+rust voice_port/game.rs::talk	gs_log.gd::info	the microphone failed to start
+rust voice_port/manager.rs::encode	gs_voice_codec.gd::encode	only a class that overrides it
+rust voice_port/manager.rs::mark	gs_npc_ai_blackboard.gd::erase	key press
+rust voice_port/manager.rs::read	gs_voice_source.gd::read_frame	only a class that overrides it
+rust voice_port/mod.rs::pop	gs_voice_codec.gd::decode	only a class that overrides it
+rust voice_port/mod.rs::pop	gs_voice_codec_adpcm.gd::decode	only a class that overrides it
+rust voice_port/mod.rs::pop	gs_voice_codec_pcm16.gd::decode	only a class that overrides it
+rust voice_port/route.rs::talk	gs_log.gd::info	the microphone failed to start
+rust vote_tick.rs::advance	gs_vote_clock.gd::recount_rtv	match event: the vote starts or an RTV recount flag is set
+rust vote_tick.rs::advance	gs_vote_director_ballot.gd::start_vote	match event: the vote starts or an RTV recount flag is set
+rust vote_tick.rs::players	gs_vote_director_query.gd::player_count	override only: the count is asked of a script subclass (ASKED.own)
+rust vote_tick.rs::timed_game	gs_vote_timed_game.gd::_send_clock	state change: the clock is sent when the sent copy is out of date
+rust warm/prepare.rs::parts	aw_reload_parts.gd::build_all	warm-up, once per weapon
+rust warm/prepare.rs::parts	zee_reload_parts.gd::build_all	warm-up, once per weapon
+rust warm/prepare.rs::step	gs_job.gd::step	while a level or weapon warms up behind the cover
+rust warm/prepare.rs::step	gs_weapon_slice_job.gd::step	while a level or weapon warms up behind the cover
+rust warm/tick.rs::release	gs_load_gate.gd::release	once, when the warm-up ends
+rust weapon_ticks/arena.rs::held	gs_cloud_scope_quota.gd::_held	name match only: only an arena that overrides it
+rust weapon_ticks/drops.rs::active	gs_weapon_drops_push.gd::_enforce_active	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust weapon_ticks/drops.rs::park	gs_weapon_drops_bodies.gd::_park	only a script that overrides it
+rust weapon_ticks/drops.rs::rest	gs_camera_boom.gd::_rest	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust weapon_ticks/drops.rs::wake	gs_save_cloud.gd::_wake	only a class that overrides it
+rust weapon_ticks/mirror.rs::snapshot	gs_weapon_drops_clock.gd::_sync_times	only a class that overrides it
+rust weapon_ticks/pickup.rs::has_slot	gs_weapon_arsenal_state.gd::has_slot	only a class that overrides it
+rust weapon_ticks/pickup.rs::of	gs_weapon_arsenal_state.gd::carries	only a class that overrides it
+rust weapon_ticks/pickup.rs::team	gs_player_char.gd::_team	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust weapon_ticks/pickup.rs::team	gs_player_class_manager.gd::_team	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust weapon_ticks/spawn.rs::build	dd_land.gd::_shape	a weapon is dropped
+rust weapon_ticks/spawn.rs::build	gs_editor_document.gd::_shape	a weapon is dropped
+rust weapon_ticks/spawn.rs::build	gs_prop_toy_parts.gd::_shape	name match only: a projectile spawned
+rust weapon_ticks/spawn.rs::build	playlot_multi_icons.gd::_shape	a weapon is dropped
+rust weapon_ticks/spawn.rs::fit	gs_humanoid_worn.gd::_bounds	once per weapon: bounds are cached by weapon
+rust weapon_ticks/spawn.rs::make	gs_log.gd::debug	weapon pickup, drop or swap event, and only for a script subclass (own/custom)
+rust weapon_ticks/spawner.rs::warn	gs_log.gd::warn	a warning line for a spawner whose pool is empty
+rust weather_live/fog.rs::apply_fog	tmc_bans.gd::refresh	the sky is native; refresh is a name match
+rust weather_live/fog.rs::warn	gs_log.gd::warn	each of its two warnings is logged once per node
+rust wipeout/after.rs::gather	gs_player_controller_switch.gd::simulate	only a player whose tick a script replaced
+rust wipeout/announcer.rs::tick	wo_announcer.gd::hurry	once per round
+rust wipeout/camera.rs::spectator	wo_client.gd::_place_camera	reparents once
+rust wipeout/damage.rs::impact	gs_save_autosave.gd::mark_dirty	builds without the native motor only
+rust wipeout/damage.rs::sent	wo_course_zones.gd::teleport_at	pad event
+rust wipeout/draw.rs::effects	gs_fx_manager.gd::shake_at	once per knock
+rust wipeout/game.rs::pickup	wo_game.gd::arm	pickup event
+rust wipeout/io_bot.rs::write_legs	gs_bot_nav_rides.gd::rides	only for a new nav mesh
+rust wipeout/listen.rs::frame	gs_game_audio.gd::listen_from	only a class that overrides it
+rust wipeout/map.rs::place_stock	gs_2d_controller.gd::apply_command	when a round places its runners
+rust wipeout/map.rs::place_stock	gs_2d_controller.gd::teleport	when a round places its runners
+rust wipeout/map.rs::stock_pose	gs_vote_clock.gd::advance	builds without the native movers only
+rust wipeout/net.rs::clock	zz_game.gd::sides_are_playable	only a class that overrides it
+rust wipeout/phase.rs::begin_finale	wo_game.gd::_disarm_all	phase change
+rust wipeout/runners.rs::tune_from	gs_cloud_settings_resolver.gd::value	an override, or other classes' method of the same name
+rust wipeout/runners.rs::tune_from	gs_game_start_options.gd::value	an override, or other classes' method of the same name
+rust wipeout/walk.rs::covered	gs_player_controller_switch.gd::simulate	only a class that overrides it
+rust wipeout/weapons.rs::stock_floor	gs_weapon_drops_clock.gd::players_in_reach	builds without the native weapon only
+rust witches/audio.rs::house	gs_game_audio.gd::has_moods	only a class that overrides it
+rust witches/people.rs::drawn_eye	gs_fps_controller_render.gd::render_state	builds without the native drawn state only
+rust witches/people.rs::hear	gs_audio_synth_lazy.gd::step	once per footfall or door
+rust witches/people.rs::hear	lm_audio.gd::door	once per footfall or door
+rust witches/people.rs::hear	lm_audio.gd::step	once per footfall or door
+rust witches/scares.rs::run	lm_scares.gd::reseed	when the level changes
+rust world/blast.rs::charge	gs_stats_player_progress.gd::record	only when a shot stopped on a decoy; the one class asked about keeps its own record
+rust world/furniture.rs::containing	gs_map_box_world.gd::prop_containing	only an override, or a world with no native table
+rust world/player.rs::slot_of	aw_weapon_pack.gd::weapons	once, while the slot list is still empty
+rust world/player.rs::slot_of	zee_weapon_pack.gd::weapons	once, while the slot list is still empty
+rust zee/aim.rs::aim_fov_scale	aw_view_model_scope.gd::aim_fov_scale	only a class that overrides it
+rust zee/aim.rs::aim_fov_scale	zz_view_model.gd::aim_fov_scale	only a class that overrides it
+rust zee/aim.rs::clear	aw_view_model_scope.gd::scope_clear	only a class that overrides it
+rust zee/aim.rs::eased	aw_view_model_core.gd::_ease	only a class that overrides it
+rust zee/aim.rs::eased	zee_attachment_bake.gd::_ease	only a class that overrides it
+rust zee/aim.rs::fraction	aw_view_model_scope.gd::scope_fraction	only a class that overrides it
+rust zee/aim.rs::fraction	zz_view_model.gd::scope_fraction	only a class that overrides it
+rust zee/aim.rs::has_scope	aw_view_model_scope.gd::has_scope	only a class that overrides it
+rust zee/aim.rs::has_scope	zz_view_model.gd::has_scope	only a class that overrides it
+rust zee/aim.rs::is_aim_held	aw_view_model.gd::is_aim_held	only a class that overrides it
+rust zee/aim.rs::is_scoped	zz_view_model.gd::is_scoped	only a class that overrides it
+rust zee/aim.rs::lens_scale	aw_view_model_scope.gd::scope_lens_scale	only a class that overrides it
+rust zee/aim.rs::lens_scale	zz_view_model.gd::scope_lens_scale	only a class that overrides it
+rust zee/aim.rs::scope	zz_view_model.gd::scope_style	only a class that overrides it
+rust zee/audio.rs::casing	aw_shot_fx_audio.gd::_play_casing	only a class that overrides it
+rust zee/audio.rs::say	aw_shot_fx_audio.gd::_play	only a class that overrides it
+rust zee/dress.rs::set	aw_world_model_fit.gd::set_fitting	only a class that overrides it
+rust zee/dress.rs::stock_set	aw_view_model_core.gd::_measure_muzzle	only a class that overrides it
+rust zee/fx.rs::case	aw_shot_fx_flash.gd::_mesh	only in a build without the view
+rust zee/fx.rs::case	bfh_blast.gd::_mesh	a shell case mesh is built once
+rust zee/fx.rs::case	bfh_viewmodel.gd::_mesh	a shell case mesh is built once
+rust zee/shot.rs::carrier	aw_world_model_carry.gd::_carrier_draws_its_own	only a class that overrides it
+rust zee/shot.rs::draw	aw_view_model_core.gd::eject_speed	only a class that overrides it
+rust zee/shot.rs::draw	aw_view_model_core.gd::eject_transform	only a class that overrides it
+rust zee/shot.rs::draw	aw_view_model_core.gd::ejects	only a class that overrides it
+rust zee/shot.rs::stock_used	aw_belt_feed.gd::step	only a class that overrides it
+rust zee/shot.rs::stock_used	aw_weapon_pose.gd::punch	only a class that overrides it
+rust zee/shot.rs::stock_used	gs_platform.gd::kind	only a class that overrides it
+rust zee_weapons/hands.rs::place	zee_weapon_art.gd::has_model	only a class that overrides it
+rust zee_weapons/nodes.rs::process	aw_charge_fx.gd::advance	only a class that overrides it
+rust zee_weapons/nodes.rs::process	aw_shot_fx.gd::advance	only a class that overrides it
+rust zee_weapons/nodes.rs::process	aw_view_model.gd::advance	only a class that overrides it
+rust zee_weapons/view.rs::frame	aw_view_model_core.gd::_apply_hands_lens	only a class that overrides it
+rust zee_weapons/view.rs::frame	aw_view_model_core.gd::can_aim	only a class that overrides it
+rust zee_weapons/view.rs::frame	aw_view_model_hands_native.gd::_place_hands	only a class that overrides it
+rust zee_weapons/view.rs::frame	aw_view_model_scope.gd::has_scope	only a class that overrides it
+rust zee_weapons/view.rs::frame	aw_view_model_scope.gd::scope_arms_hide_at	only a class that overrides it
+rust zee_weapons/view.rs::frame	zz_view_model.gd::has_scope	only a class that overrides it
+rust zz/boards.rs::bash	zz_horde.gd::bash	only a build without the npc features
+rust zz/boards.rs::bash	zz_horde_bodies.gd::arms_of	only a build without the npc features
+rust zz/boards.rs::show	zz_map.gd::set_barricade	a barricade lost another sixteenth of its health, or only a map that overrides it
+rust zz/boards.rs::show	zz_materials.gd::material	a barricade lost another sixteenth of its health, or only a map that overrides it
+rust zz/bots.rs::drive_team	gs_frame_cost.gd::add	only while the profiler is on
+rust zz/bots.rs::look_team	zz_bots_sight.gd::_look	only a class that overrides it
+rust zz/bots.rs::look_team	zz_horde_crowd.gd::threat_is_native	only a class that overrides it
+rust zz/bots.rs::stock_ray	zz_bots_sight.gd::_stock_ray	only a class that overrides it
+rust zz/bots_drive.rs::visible	zz_bots_sight.gd::_sees_from	only a class that overrides it
+rust zz/bots_loot.rs::pulse_trigger	gs_weapon_arsenal_carry.gd::set_fire_mode	only a build without weapons
+rust zz/brains_special.rs::decide	gs_npc_instance.gd::health_fraction	only a class that overrides it
+rust zz/deaths.rs::bile_on	zz_common_brain.gd::force_target	one bile hit
+rust zz/deaths.rs::bile_on	zz_horde.gd::bile_on	one bile hit
+rust zz/deaths.rs::bile_on	zz_horde.gd::survivor_position	one bile hit
+rust zz/deaths.rs::bile_on	zz_zombie_body.gd::set_flag	one bile hit
+rust zz/deaths.rs::bile_on	zz_zombie_brain.gd::force_target	one bile hit
+rust zz/hazards.rs::detonate	zz_grenades.gd::_blind	a grenade going off
+rust zz/hazards.rs::detonate	zz_grenades.gd::_block_sight	a grenade going off
+rust zz/mechanics.rs::read	gs_map_mover.gd::spin_rate	read once per map, when its moving parts change
+rust zz/mechanics.rs::step	gs_game_sim_host.gd::_start	the start is done once
+rust zz/mechanics.rs::step	zz_mechanics.gd::_start	the start is done once
+rust zz/mutants.rs::flag	zz_zombie_body.gd::set_flag	only a class that overrides it
+rust zz/mutants.rs::on_floor	gs_tps_controller.gd::is_on_floor	name match only: the body is a CharacterBody3D
+rust zz/mutants_leap.rs::hazard_near	zz_game.gd::nearest_hazard	only a script that overrides it
+rust zz/mutants_spit.rs::ahead_on_the_way	gs_npc_director_flow.gd::has_route	only a class that overrides it
+rust zz/mutants_spit.rs::screamer	zz_horde.gd::scream	one scream, native in a build with the npc features
+rust zz/pack_brain.rs::stagger	zz_zombie_body.gd::shove	only a class that overrides it
+rust zz/pack_brain.rs::stagger_stock	zz_zombie_body.gd::shove	only a class that overrides it
+rust zz/progress.rs::key	gs_stats_player_progress.gd::_begin	once per player
+rust zz/progress.rs::key	gs_stats_tracker.gd::begin	kill, score or rank event
+rust zz/progress.rs::key	zz_progress.gd::_begin	once per player
+rust zz/volume_contacts.rs::vulnerable	gs_game_module.gd::can_be_harmed	only a script that overrides it
+rust zz/volume_contacts.rs::vulnerable	zz_game.gd::can_be_harmed	only a script that overrides it
+rust zz_arms/idle.rs::would_idle	gs_weapon_arsenal_lanes.gd::is_idle_for	only a class that overrides it
+rust zz_arms/mod.rs::count	zz_progress.gd::report_shot	only a class that overrides it
+rust zz_arms/mod.rs::knife	zz_weapon_layer.gd::knife_input	only a class that overrides it
+rust zz_arms/mod.rs::knife_input	zz_weapon_layer.gd::knife_input	only a class that overrides it
+rust zz_arms/mod.rs::knives	zz_weapon_layer.gd::knife_tick	only a class that overrides it
+rust zz_arms/mod.rs::sound_off	gs_prop_spawner.gd::now	only a class that overrides it
+rust zz_arms/thrown.rs::definition	zz_weapons.gd::all_defs	only while the id table is empty
+rust zz_arms/thrown.rs::throw	zz_game.gd::now	only a class that overrides it
+rust zz_asks/starts.rs::edited	gs_map_box_world.gd::id	only a class that overrides it
+rust zz_client_fx/hands_watch.rs::by_slot	zz_player.gd::held_by_slot	only a class that overrides it
+rust zz_client_fx/hands_watch.rs::change	gs_map_import.gd::_draw	only a class that overrides it
+rust zz_client_fx/hands_watch.rs::held_id	zz_player.gd::held_id	only a class that overrides it
+rust zz_client_fx/hands_watch.rs::process	gs_chat_self_mute.gd::watch	only a class that overrides it
+rust zz_client_fx/hands_watch.rs::process	zz_hands_sounds.gd::watch	only a class that overrides it
+rust zz_client_fx/menus.rs::dress	zee_held_figure.gd::hold	once, when the picked weapon of a menu preview has loaded
+rust zz_client_tick/input.rs::fire_mode	zz_audio.gd::click	key press
+rust zz_frame/camera.rs::spectate	gs_chat_router.gd::notice	a key press
+rust zz_frame/camera.rs::spectate	zz_audio.gd::click	a key press
+rust zz_frame/camera.rs::switch	zz_audio.gd::click	only a class that overrides it
+rust zz_horde_tick/alerts.rs::scream	zz_horde.gd::scream	only a class that overrides it
+rust zz_horde_tick/alerts.rs::scream	zz_horde.gd::survivor_position	only a class that overrides it
+rust zz_horde_tick/birth.rs::arms	zz_horde_bodies.gd::arms_of	only a class that overrides it
+rust zz_horde_tick/ground.rs::point	gs_npc_director_flow.gd::has_route	only a class that overrides it
+rust zz_horde_tick/ground.rs::point	zz_horde.gd::_spawn_point	only a class that overrides it
+rust zz_horde_tick/ground.rs::reaches	gs_npc_nav_graph.gd::reaching	only a class that overrides it
+rust zz_horde_tick/navigation.rs::plan	zz_nav_notes.gd::plan	once per graph
+rust zz_horde_tick/navigation.rs::poll	zz_horde.gd::_apply_nav	one finished background nav job
+rust zz_horde_tick/navigation.rs::poll	zz_horde.gd::_finish_map_build	one finished background nav job
+rust zz_horde_tick/navigation.rs::poll	zz_nav_job.gd::flush_log	one finished background nav job
+rust zz_horde_tick/navigation.rs::warm	gs_weapon_slice_job.gd::_start	once per link warmed at map load
+rust zz_horde_tick/navigation.rs::warm	zz_nav_warm_thread.gd::_adopt	once
+rust zz_horde_tick/notes.rs::settled	gs_npc_ai_nav_annotations.gd::save	a save
+rust zz_horde_tick/rescue.rs::force	zz_zombie_brain.gd::force_target	only a class that overrides it
+rust zz_medieval/held.rs::frame	zz_medieval_held.gd::step	only a subclass that overrides it
+rust zz_pins.rs::release	zz_special_brain.gd::pin_released	pin or release event
+rust zz_rules_box/adjust.rs::playtime	zz_progress.gd::playtime_of	only a class that overrides it
+rust zz_rules_box/expiry.rs::end	gs_box_sounds.gd::effect_end	only a class that overrides it
+rust zz_rules_waves/infection.rs::turn	zz_zombie_brain.gd::force_target	once, when a survivor turns
+rust zz_shot_hits/props.rs::crate_id	zz_crates.gd::id_of	only a class that overrides it
+rust zz_shot_hits/props.rs::factor	zz_crates.gd::_factor	only a class that overrides it
+rust zz_shot_hits/props.rs::multiplier	zz_game.gd::_prop_force	once
+rust zz_shot_hits/props.rs::multiplier	zz_prop_force.gd::multiplier	once
+rust zz_small_ticks/sky.rs::begin	zz_map.gd::playable_region	once at the start
+rust zz_small_ticks/sky.rs::points	gs_map_terrain.gd::walk_points	once per map
+rust zz_ticks/crates.rs::add_body	gs_prop_toy_box.gd::add_toy	a crate was launched
+rust zz_ticks/crates.rs::add_body	gs_prop_toy_catalogue.gd::get_def	when a crate is launched
+rust zz_ticks/crates.rs::bomb	zz_crates.gd::bomb	only a class that overrides it
+rust zz_ticks/crates.rs::moving	zz_crates.gd::_ensure	once
+rust zz_ticks/net.rs::alive_on	zz_game.gd::alive_on	only a class that overrides it

@@ -83,6 +83,32 @@ impl GSSimWeaponDropReads {
         drops::park_stock(&mut drops, body, weapon, size);
     }
 
+    /// Parks bodies for the weapons of `ids` from index `from` until `until_msec`, `start_depth` for one in `start` and
+    /// `depth` for any other; the next index. A load step: each body is a node the layer's own `prewarm` builds.
+    #[func]
+    fn prewarm_until(
+        mut drops: Obj,
+        ids: AnyArray,
+        from: i64,
+        start: AnyArray,
+        start_depth: i64,
+        depth: i64,
+        until_msec: i64,
+    ) -> i64 {
+        crate::calls::hit("GSSimWeaponDropReads.prewarm_until");
+        let time = godot::classes::Time::singleton();
+        let mut next = from.max(0);
+        for id in ids.iter_shared().skip(next as usize) {
+            if time.get_ticks_msec() as i64 >= until_msec {
+                break;
+            }
+            let count = if start.contains(&id) { start_depth } else { depth };
+            drops.call("prewarm", &[id, count.to_variant()]);
+            next += 1;
+        }
+        next
+    }
+
     /// `base` unless `source`, a player class or null, sets `key` to a number of 0 or more.
     #[func]
     fn class_number(source: Variant, key: StringName, base: f64) -> f64 {
