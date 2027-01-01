@@ -7,7 +7,6 @@ use godot::classes::{
     CollisionObject3D, Node, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
 };
 use godot::prelude::*;
-use std::cell::Cell;
 
 /// Marks one shot may send.
 const MAX_MARKS: usize = 12;
@@ -47,29 +46,11 @@ pub fn fired(shot: &Gd<Object>) -> Fired {
     }
 }
 
-/// gs-props' shot constants (speed per damage, its floor and cap, the mass cap), read off the box's script once.
-#[derive(Default)]
-pub struct ShotTuning(Cell<Option<[f64; 4]>>);
-
-impl ShotTuning {
-    fn get(&self, toys: &Gd<Object>) -> Option<[f64; 4]> {
-        if self.0.get().is_none() {
-            let map: VarDictionary = toys
-                .get_script()?
-                .call("get_script_constant_map", &[])
-                .try_to()
-                .ok()?;
-            let of = |name: &str| map.get(name).and_then(|v| v.try_to_relaxed::<f64>().ok());
-            self.0.set(Some([
-                of("SHOT_SPEED_PER_DAMAGE")?,
-                of("SHOT_SPEED_MIN")?,
-                of("SHOT_SPEED_MAX")?,
-                of("SHOT_MASS_CAP")?,
-            ]));
-        }
-        self.0.get()
-    }
-}
+/// gs-props' shot tuning (`port_gs_props/toys.rs`): metres a second per point of damage, its floor and cap, and the
+/// lightest and heaviest a toy counts as.
+const SPEED_PER_DAMAGE: f64 = 0.2;
+const SPEED: (f64, f64) = (1.5, 9.0);
+const MASS: (f64, f64) = (0.25, 3.0);
 
 fn space_of(node: &Gd<Node3D>) -> Option<Gd<PhysicsDirectSpaceState3D>> {
     node.get_world_3d()?.get_direct_space_state()
@@ -129,13 +110,12 @@ fn live(toys: &Gd<Object>) -> Option<Gd<Node3D>> {
     (node.is_inside_tree() && enabled).then_some(node)
 }
 
-fn speed(tuning: [f64; 4], damage: f64) -> f64 {
-    (damage * tuning[0]).clamp(tuning[1], tuning[2])
+fn speed(damage: f64) -> f64 {
+    (damage * SPEED_PER_DAMAGE).clamp(SPEED.0, SPEED.1)
 }
 
 /// The first loot crate on the ray (`ZzCrates`), pushed along whatever it rests or leans on. Its loot toy's id, or -1.
 pub fn crate_shoot(
-    tuning: &ShotTuning,
     game: &mut Gd<Node>,
     crates: &mut Gd<Object>,
     origin: Vector3,
@@ -196,9 +176,6 @@ pub fn crate_shoot(
             along = normal;
         }
     }
-    let Some(tuned) = tuning.get(&toys) else {
-        return -1;
-    };
     let config = object(&game.clone().upcast(), "config");
     let limit = |name: &str| config.as_ref().map_or_else(Variant::nil, |c| c.get(name));
     let factor = props::factor(
@@ -209,8 +186,8 @@ pub fn crate_shoot(
         limit("crate_shot_push_max").to(),
     );
     let mass =
-        f64::from(body.get("mass").try_to_relaxed::<f32>().unwrap_or_default()).clamp(0.25, tuned[3]);
-    let impulse = speed(tuned, damage) * factor * mass;
+        f64::from(body.get("mass").try_to_relaxed::<f32>().unwrap_or_default()).clamp(MASS.0, MASS.1);
+    let impulse = speed(damage) * factor * mass;
     props::hit(
         &mut toys,
         &mut toy,
@@ -224,7 +201,6 @@ pub fn crate_shoot(
 /// The first map toy on the ray (a loot crate is `crate_shoot`'s), nearer than a wall, pushed from the shot's damage
 /// times the weapon's `props/forces.json` multiplier for that kind of toy. The toy's index, or -1.
 pub fn push_toy(
-    tuning: &ShotTuning,
     game: &mut Gd<Node>,
     toys: &mut Gd<Object>,
     shot: &Fired,
@@ -256,9 +232,6 @@ pub fn push_toy(
     if !kept || shot.damage <= 0.0 {
         return -1;
     }
-    let Some(tuned) = tuning.get(toys) else {
-        return -1;
-    };
     let scale = props::multiplier(
         &mut game.clone().upcast(),
         &shot.weapon_id,
@@ -269,8 +242,8 @@ pub fn push_toy(
         .get("mass")
         .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(1.0)
-        .clamp(0.25, tuned[3]);
-    let impulse = speed(tuned, shot.damage) * mass * scale;
+        .clamp(MASS.0, MASS.1);
+    let impulse = speed(shot.damage) * mass * scale;
     props::hit(
         toys,
         &mut toy,
@@ -283,7 +256,7 @@ pub fn push_toy(
 
 /// A survivor's shot against the crates, the map's toys and its supports, a bullet at a time. The shot goes on to the
 /// combat, whose trace never sees a toy, so a barrel is never cover between a survivor and a zombie. Server side.
-pub fn shoot_toys(tuning: &ShotTuning, game: &mut Gd<Node>, shot: &Fired) {
+pub fn shoot_toys(game: &mut Gd<Node>, shot: &Fired) {
     if !game.get("authoritative").booleanize() {
         return;
     }
@@ -295,7 +268,6 @@ pub fn shoot_toys(tuning: &ShotTuning, game: &mut Gd<Node>, shot: &Fired) {
     for &direction in &shot.directions {
         if let Some(crates) = crates.as_mut() {
             crate_shoot(
-                tuning,
                 game,
                 crates,
                 shot.origin,
@@ -307,7 +279,7 @@ pub fn shoot_toys(tuning: &ShotTuning, game: &mut Gd<Node>, shot: &Fired) {
         if let Some(mut toys) = object(&map, "toys")
             && props::count(&mut toys) > 0
         {
-            push_toy(tuning, game, &mut toys, shot, direction);
+            push_toy(game, &mut toys, shot, direction);
         }
         shoot_supports(game, &map, shot, direction, reach);
     }

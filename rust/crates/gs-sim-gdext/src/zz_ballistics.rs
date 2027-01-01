@@ -7,7 +7,7 @@
 
 use crate::stock::Stock;
 use crate::zz_bullet_wire::{self, Spawned};
-use crate::zz_shot_hits::{self, Fired, ShotTuning};
+use crate::zz_shot_hits::{self, Fired};
 use godot::classes::{INode, Node, Node3D};
 use godot::prelude::*;
 use gs_sim_zombie::hands::Mirrors;
@@ -49,7 +49,6 @@ pub struct GSSimZzBallistics {
     flying: RefCell<HashMap<i64, (Variant, Vector3)>>,
     /// The net bridge the server's bullets are told on, the event kind and the positions' extent.
     pub(crate) wire: RefCell<Option<(Gd<Node>, i64, f64)>>,
-    shot: ShotTuning,
 }
 
 fn part(host: &Gd<Node>, name: &str) -> Option<Gd<Object>> {
@@ -80,7 +79,6 @@ impl INode for GSSimZzBallistics {
             flew: Cell::default(),
             flying: RefCell::default(),
             wire: RefCell::default(),
-            shot: ShotTuning::default(),
         }
     }
 
@@ -185,7 +183,7 @@ impl GSSimZzBallistics {
             && let Ok(shot) = shot.try_to::<Gd<Object>>()
         {
             if GAME.own(&game) == 0 {
-                zz_shot_hits::shoot_toys(&self.shot, &mut game, &zz_shot_hits::fired(&shot));
+                zz_shot_hits::shoot_toys(&mut game, &zz_shot_hits::fired(&shot));
             } else {
                 game.call("_shoot_toys", &[shot.to_variant()]);
             }
@@ -410,7 +408,7 @@ impl GSSimZzBallistics {
     #[func]
     fn shoot_toys(&self, mut game: Gd<Node>, shot: Gd<Object>) {
         crate::calls::hit("GSSimZzBallistics.shoot_toys");
-        zz_shot_hits::shoot_toys(&self.shot, &mut game, &zz_shot_hits::fired(&shot));
+        zz_shot_hits::shoot_toys(&mut game, &zz_shot_hits::fired(&shot));
     }
 
     /// The first map toy along `direction`, pushed. Its index, or -1.
@@ -426,7 +424,7 @@ impl GSSimZzBallistics {
             return -1;
         };
         let fired = zz_shot_hits::fired(&shot);
-        zz_shot_hits::push_toy(&self.shot, &mut game, &mut toys, &fired, direction)
+        zz_shot_hits::push_toy(&mut game, &mut toys, &fired, direction)
     }
 
     /// The first loot crate along `direction`, pushed. Its loot id, or -1.
@@ -444,7 +442,6 @@ impl GSSimZzBallistics {
             return -1;
         };
         zz_shot_hits::crate_shoot(
-            &self.shot,
             &mut game,
             &mut crates,
             origin,
@@ -644,7 +641,7 @@ impl GSSimZzBallistics {
             weapon_id: shot.get("weapon_id"),
         };
         if GAME.own(&game) == 0 {
-            zz_shot_hits::shoot_toys(&self.shot, &mut game, &leg);
+            zz_shot_hits::shoot_toys(&mut game, &leg);
         } else if let Some(leg) = leg_shot(shot, &leg) {
             game.call("_shoot_toys", &[leg]);
         }
