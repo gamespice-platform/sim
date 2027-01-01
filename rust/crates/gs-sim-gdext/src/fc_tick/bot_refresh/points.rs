@@ -135,17 +135,18 @@ pub(super) fn flags(ctf: &mut Obj) -> Variant {
     if CTF.own(ctf) != 0 {
         return ctf.call("flags", &[]);
     }
-    if let Some(mut set) = path(ctf, &["manager", "objectives"])
-        && SET.own(&set) & 1 != 0
+    let Some(mut set) = path(ctf, &["manager", "objectives"]) else {
+        return VarArray::new().to_variant();
+    };
+    // The set's own list, never one made here: `capture_area_for` takes an `Array[GSObjectiveFlag]`, and an override
+    // refuses an untyped one. The script only runs when the objectives have changed since it was filled.
+    if SET.extends(&set)
+        && SET.own(&set) & 1 == 0
+        && int(&set.get("_flags_of")) == size(&set.get("objectives"))
     {
-        return set.call("flags", &[]);
+        return set.get("_flags");
     }
-    objects(ctf)
-        .into_iter()
-        .filter(|p| FLAG.extends(p))
-        .map(|p| p.to_variant())
-        .collect::<VarArray>()
-        .to_variant()
+    set.call("flags", &[])
 }
 pub(super) fn home(flag: &mut Obj) -> i64 {
     if FLAG.own(flag) & 1 != 0 {
