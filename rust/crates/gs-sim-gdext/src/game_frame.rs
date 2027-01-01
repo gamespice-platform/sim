@@ -1046,4 +1046,14 @@ impl GSSimGameFrameNode {
         let node = this.upcast::<Object>();
         CHAT.extends(&node) && chat_typing(&node)
     }
+    /// Whether the slide sounds' `body` slides: asked only for a body whose state was not bound to the slide node.
+    #[func(gd_self)]
+    fn _sliding(this: Gd<Self>, body: Variant) -> bool {
+        this.get("_states")
+            .try_to::<VarDictionary>()
+            .ok()
+            .and_then(|states| states.get(&body))
+            .and_then(|state| state.try_to::<Gd<Object>>().ok())
+            .is_some_and(|mut state| state.call("is_sliding", &[]).booleanize())
+    }
 }
