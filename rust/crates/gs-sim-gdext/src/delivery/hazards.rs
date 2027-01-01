@@ -182,7 +182,8 @@ fn warn(owner: &mut Obj, game: &Obj, row: &VarArray, road: Variant, cfg: &AnyDic
     } else {
         1.
     };
-    let heading = f64::from((yaw.cos() * flip).atan2(-yaw.sin() * flip));
+    let (sin, cos) = f64::from(yaw).sin_cos();
+    let heading = (f64::from(cos as f32) * flip).atan2(f64::from(-sin as f32) * flip);
     let seconds = setting(cfg, "warning_seconds", 6.);
     owner
         .get("_pending")

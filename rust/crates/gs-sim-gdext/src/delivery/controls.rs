@@ -226,6 +226,7 @@ pub(super) fn flash(client: &mut Obj, me: &Option<Obj>) {
 impl GSSimDeliveryClientNode {
     #[func(gd_self)]
     fn client_action(this: Gd<Self>, action: GString, args: VarDictionary) {
+        let _entered = crate::stock::entered(&this, "_act");
         act(&mut this.upcast(), &action.to_string(), args);
     }
     #[func(gd_self)]

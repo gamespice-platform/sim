@@ -366,11 +366,13 @@ impl GSSimDeliveryClientNode {
     }
     #[func(gd_self)]
     fn toggle_foot_view(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "toggle_foot_view");
         let mut client = this.upcast::<Object>();
         camera(&mut client, true);
     }
     #[func(gd_self)]
     fn cycle_camera(this: Gd<Self>) {
+        let _entered = crate::stock::entered(&this, "cycle_camera");
         let mut client = this.upcast::<Object>();
         camera(&mut client, false);
     }

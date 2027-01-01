@@ -97,10 +97,12 @@ pub(super) fn traffic(road: &mut Obj, tick: i64, rate: i64, trucks: PackedVector
 impl super::tick::GSSimDeliveryTick {
     #[func]
     fn road_samples(mut road: Obj) -> Variant {
+        let _entered = crate::stock::entered(&road, "road_native");
         samples(&mut road)
     }
     #[func]
     fn traffic_tick(mut road: Obj, tick: i64, rate: i64, trucks: PackedVector3Array) {
+        let _entered = crate::stock::entered(&road, "step_traffic");
         traffic(&mut road, tick, rate, trucks);
     }
 }
