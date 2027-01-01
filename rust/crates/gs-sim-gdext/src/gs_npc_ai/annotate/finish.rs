@@ -63,8 +63,8 @@ pub(super) fn slice(job: &mut Obj) {
     let mut joining = int(job, "_joining");
     for i in cursor..end {
         let row = links.at(i);
-        let a = mesh.under(row.at("from").to::<Vector3>() + Vector3::UP * 0.2, 0.6);
-        let b = mesh.under(row.at("to").to::<Vector3>() + Vector3::UP * 0.2, 0.6);
+        let a = mesh.under(row.at("from").to(), 1.);
+        let b = mesh.under(row.at("to").to(), 1.);
         if let (Some(a), Some(b)) = (a, b)
             && root(&mut mesh.parents, a) != root(&mut mesh.parents, b)
         {
