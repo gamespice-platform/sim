@@ -63,18 +63,18 @@ fn bind_views(io: &mut Gd<Object>) {
         io.set("_mover_views", &Variant::nil());
         return;
     }
-    let (Ok(entity), Ok(mover)) = (
-        io.get("GSMapEntity").try_to::<Gd<godot::classes::Script>>(),
-        io.get("GSMapMoverNode")
-            .try_to::<Gd<godot::classes::Script>>(),
-    ) else {
+    // A global class is no member of the node: the script keeps it in a variable.
+    let Ok(entity) = io
+        .get("_entity_type")
+        .try_to::<Gd<godot::classes::Script>>()
+    else {
         return;
     };
     let mut views = io
         .get("_mover_views")
         .try_to::<Gd<GSSimMapMovers>>()
         .unwrap_or_else(|_| GSSimMapMovers::new_gd());
-    views.bind_mut().set_movers(list, entity, mover);
+    views.bind_mut().set_movers(list, entity);
     io.set("_mover_views", &views.to_variant());
 }
 

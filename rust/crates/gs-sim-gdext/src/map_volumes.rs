@@ -45,17 +45,14 @@ fn bind_movers(owner: &mut Gd<Object>, io: &Gd<Object>) {
         return;
     }
     owner.set("_movers_checked", &true.to_variant());
-    let (Some(nodes), Ok(mut movers), Ok(entity), Ok(mover)) = (
+    let (Some(nodes), Ok(mut movers), Ok(entity)) = (
         select(owner, io, "_mover_nodes", &MOVER),
         owner.get("_mover_push").try_to::<Gd<GSSimMapMovers>>(),
-        io.get("GSMapEntity").try_to::<Gd<Script>>(),
-        io.get("GSMapMoverNode").try_to::<Gd<Script>>(),
+        io.get("_entity_type").try_to::<Gd<Script>>(),
     ) else {
         return;
     };
-    movers
-        .bind_mut()
-        .set_movers(nodes.to_variant(), entity, mover);
+    movers.bind_mut().set_movers(nodes.to_variant(), entity);
 }
 
 fn v3(v: Vector3) -> [f32; 3] {

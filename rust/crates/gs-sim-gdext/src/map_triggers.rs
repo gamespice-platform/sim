@@ -223,7 +223,7 @@ fn soundscape(io: &mut Obj, node: &Obj, info: Option<&AnyDictionary>, entering: 
     } else {
         resolve(io, target, Variant::nil(), Variant::nil())
     };
-    if let Ok(mut class) = io.get("GSMapEntity").try_to::<Obj>() {
+    if let Ok(mut class) = io.get("_entity_type").try_to::<Obj>() {
         let rev = whole(&class, "state_rev") + 1;
         class.set("state_rev", &rev.to_variant());
     }

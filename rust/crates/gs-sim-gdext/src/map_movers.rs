@@ -688,12 +688,7 @@ impl GSSimMapMovers {
     /// [param entity_script] is GSMapEntity. A mover whose class overrides [code]pose_delta[/code] or
     /// [code]_travel_at[/code] is asked for them, one that overrides [code]tick_view[/code] for its view.
     #[func]
-    pub(crate) fn set_movers(
-        &mut self,
-        list: Variant,
-        entity_script: Gd<Script>,
-        _mover_script: Gd<Script>,
-    ) {
+    pub(crate) fn set_movers(&mut self, list: Variant, entity_script: Gd<Script>) {
         crate::calls::hit("GSSimMapMovers.set_movers");
         self.rev = moves_rev(&entity_script);
         self.entity = Some(entity_script);

@@ -441,7 +441,7 @@ pub(crate) fn fire_stock(
         }
     }
     if !spent.is_empty() {
-        let mut class = io.get("GSMapEntity").try_to::<Obj>().ok();
+        let mut class = io.get("_entity_type").try_to::<Obj>().ok();
         for link in spent {
             links.call("erase", &[link]);
             if let Some(class) = class.as_mut() {

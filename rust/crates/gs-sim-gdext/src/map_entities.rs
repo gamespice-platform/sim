@@ -434,7 +434,7 @@ fn rename_stock(io: &mut Obj, node: &mut Obj, name: &str) {
 }
 
 fn changed(io: &Obj) {
-    if let Ok(mut script) = io.get("GSMapEntity").try_to::<Obj>() {
+    if let Ok(mut script) = io.get("_entity_type").try_to::<Obj>() {
         let next = whole(&script, "state_rev") + 1;
         script.set("state_rev", &next.to_variant());
     }
