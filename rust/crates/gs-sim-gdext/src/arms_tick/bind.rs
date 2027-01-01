@@ -35,7 +35,7 @@ fn measure(node: &Rig, pose: Transform3D, mut bounds: Aabb) -> Aabb {
 
 pub(super) fn bounds(grip: &Obj, old: Aabb) -> Aabb {
     static GRIP: Stock = Stock::new("gs_view_grip.gd", &["bounds_local", "is_valid", "_measure"]);
-    if !GRIP.extends(grip) || GRIP.own(grip) != 0 {
+    if !GRIP.extends(grip) || GRIP.own(grip) & 1 != 0 {
         return grip
             .clone()
             .call("bounds_local", &[])
@@ -48,7 +48,12 @@ pub(super) fn bounds(grip: &Obj, old: Aabb) -> Aabb {
     let Ok(anchor) = grip.get("anchor").try_to::<Rig>() else {
         return old;
     };
-    if !anchor.is_inside_tree() || !grip.get("grip").to::<Vector3>().is_finite() {
+    let valid = if GRIP.own(grip) & 2 != 0 {
+        grip.clone().call("is_valid", &[]).booleanize()
+    } else {
+        anchor.is_inside_tree() && grip.get("grip").to::<Vector3>().is_finite()
+    };
+    if !valid {
         return old;
     }
     let mut grip = grip.clone();
@@ -59,7 +64,7 @@ pub(super) fn bounds(grip: &Obj, old: Aabb) -> Aabb {
 }
 
 pub(super) fn fit(arms: &mut Rig) {
-    if !ARMS.extends(arms) || ARMS.own(arms) & 9 != 0 {
+    if !ARMS.extends(arms) || ARMS.own(arms) & 1 != 0 {
         arms.call("_fit", &[]);
         return;
     }
@@ -78,7 +83,11 @@ pub(super) fn fit(arms: &mut Rig) {
     let local = (figure.get_global_transform().affine_inverse()
         * (skeleton.get_global_transform() * skeleton.get_bone_global_pose(head)))
     .origin;
-    let held = !arms.get("_grip").is_nil() && !arms.get("_downed").booleanize();
+    let held = if ARMS.own(arms) & 8 != 0 {
+        arms.call("_holding", &[]).booleanize()
+    } else {
+        !arms.get("_grip").is_nil() && !arms.get("_downed").booleanize()
+    };
     let eye = arms
         .get(if held {
             "held_eye_from_head"
@@ -101,8 +110,12 @@ pub(super) fn fit(arms: &mut Rig) {
     arms.set("_base", &pose.origin.to_variant());
 }
 
-fn clip(figure: &Rig) -> Option<(Rig, Gd<Animation>)> {
+fn clip(arms: &Rig, figure: &Rig) -> Option<(Rig, Gd<Animation>)> {
     let model = figure.get("_model").try_to::<Rig>().ok()?;
+    if ARMS.own(arms) & 16 != 0 {
+        let clip = arms.clone().call("_clip_of", vslice![*figure]);
+        return Some((model, clip.try_to().ok()?));
+    }
     let player = model
         .find_child_ex("AnimationPlayer")
         .owned(false)
@@ -135,11 +148,11 @@ fn side(sk: &Skel, clip: &Gd<Animation>, model: &Rig, letter: &str) -> Vec<i32> 
 }
 
 pub(super) fn reach(arms: &mut Rig, sk: &Skel, figure: &Rig) {
-    if !ARMS.extends(arms) || ARMS.own(arms) & 18 != 0 {
+    if !ARMS.extends(arms) || ARMS.own(arms) & 2 != 0 {
         arms.call("_bind_reach", vslice![*sk, *figure]);
         return;
     }
-    let (right, left) = clip(figure)
+    let (right, left) = clip(arms, figure)
         .map(|(model, clip)| (side(sk, &clip, &model, "R"), side(sk, &clip, &model, "L")))
         .unwrap_or_default();
     let upper = right
@@ -178,7 +191,7 @@ fn track(clip: &Gd<Animation>, name: &str, kind: TrackType) -> Option<i32> {
 }
 
 pub(super) fn trunk(arms: &mut Rig, sk: &Skel, figure: &Rig) {
-    if !ARMS.extends(arms) || ARMS.own(arms) & 20 != 0 {
+    if !ARMS.extends(arms) || ARMS.own(arms) & 4 != 0 {
         arms.call("_trunk_bind", vslice![*sk, *figure]);
         return;
     }
@@ -188,7 +201,7 @@ pub(super) fn trunk(arms: &mut Rig, sk: &Skel, figure: &Rig) {
     let mut means = PackedFloat32Array::new();
     let mut quats = Array::<Quaternion>::new();
     let mut places = PackedVector3Array::new();
-    if let Some((_, clip)) = clip(figure) {
+    if let Some((_, clip)) = clip(arms, figure) {
         for name in [
             "Root",
             "Body",

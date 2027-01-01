@@ -1577,8 +1577,8 @@ fn stock_mode(arms: &mut Gd<Node3D>) {
     if was != shown || grip || !arms.get("_right").call("is_empty", &[]).booleanize() {
         arms.get("_right").call("clear", &[]);
         arms.get("_left").call("clear", &[]);
-        arms.set("_was_holding", &held.to_variant());
     }
+    arms.set("_was_holding", &held.to_variant());
     if ARMS.own(arms) & 4 != 0 {
         arms.call("_show_when_fitted", &[]);
     } else if hide {
