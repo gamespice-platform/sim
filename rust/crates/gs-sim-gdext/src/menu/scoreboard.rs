@@ -206,7 +206,7 @@ pub(super) fn redraw(board: &mut Obj) {
     }
     let snap = snapshot(board);
     let signature = signature(board, &snap);
-    let Some(body) = obj(board, "_body").and_then(|n| n.try_cast::<Node>().ok()) else {
+    let Some(mut body) = obj(board, "_body").and_then(|n| n.try_cast::<Node>().ok()) else {
         return;
     };
     if signature == whole(board, "_drawn_sig") && body.get_child_count() > 0 {
@@ -222,6 +222,7 @@ pub(super) fn redraw(board: &mut Obj) {
     }
     board.call("_harvest_rows", &[]);
     for mut child in body.get_children().iter_shared() {
+        body.remove_child(&child);
         child.queue_free();
     }
     board.call("_redraw_body", vslice![snap, rows, teams]);
