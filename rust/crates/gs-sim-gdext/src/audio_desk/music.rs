@@ -5,7 +5,7 @@ use crate::{
     game_frame::{num, obj},
     stock::Stock,
 };
-use godot::classes::{AudioServer, Node, Tween};
+use godot::classes::{AudioServer, Node, Os, Tween};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 
@@ -172,7 +172,9 @@ fn apply(manager: &mut Obj) {
         return;
     }
     manager.set("_ducked", &wanted.to_variant());
-    if AudioServer::singleton().get_driver_name() == "Dummy" {
+    // Movie Maker runs the Dummy driver too, but writes its mix into the movie (GSAudioSink.device_present).
+    if AudioServer::singleton().get_driver_name() == "Dummy" && !Os::singleton().has_feature("movie")
+    {
         return;
     }
     let Some(mut mixer) = obj(manager, "mixer") else {
