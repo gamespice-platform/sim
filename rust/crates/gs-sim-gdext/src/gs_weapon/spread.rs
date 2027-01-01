@@ -643,11 +643,13 @@ pub(super) fn ready_rest(behaviour: &mut Obj) -> i64 {
 
 pub(super) fn take_rest(b: &mut Obj) {
     let mut state = super::loan::state(b).to::<VarDictionary>();
+    // `GSWeaponHitscan._SINCE` is a StringName: a String key inserted here would differ from a full tick's.
+    let key = StringName::from("since_use").to_variant();
     let since = state
-        .get("since_use")
+        .get(&key)
         .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(0x7fff_ffff);
-    state.set("since_use", (since + 1).min(0x7fff_ffff));
+    state.set(&key, (since + 1).min(0x7fff_ffff));
     b.set("_shown_stale", &true.to_variant());
 }
 

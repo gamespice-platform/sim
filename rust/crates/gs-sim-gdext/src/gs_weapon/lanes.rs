@@ -215,6 +215,7 @@ pub(crate) fn gate(arsenal: &Obj) -> bool {
 }
 
 #[cfg(feature = "weapon")]
+#[allow(clippy::too_many_arguments)]
 fn answer(
     arsenal: &Obj,
     command: &Obj,
@@ -223,11 +224,16 @@ fn answer(
     sprinting: bool,
     blocks_fire: bool,
     cool_ok: bool,
+    assume_posture: bool,
 ) -> i64 {
     if !gate(arsenal) {
         return 0;
     }
-    let row = current(arsenal);
+    let mut row = current(arsenal);
+    if assume_posture && row.len() > lanes::POSTURE_VALID {
+        // A copy of the packed row: the arsenal's own is untouched.
+        row.as_mut_slice()[lanes::POSTURE_VALID] = 1;
+    }
     let ask = lanes::Ask {
         revision: revision(arsenal),
         buttons: command.get("buttons").to(),
@@ -240,7 +246,82 @@ fn answer(
         blocks_fire,
         cool_ok,
     };
-    lanes::lane(&rules(arsenal), row.as_slice(), &ask).max(0)
+    let lane = lanes::lane(&rules(arsenal), row.as_slice(), &ask);
+    if lane == lanes::SCRIPT {
+        return asked(arsenal, row.as_slice(), &ask);
+    }
+    lane
+}
+
+/// What the row cannot answer: the behaviour in hand asked for its needs, and a dry held trigger judged. The kernel
+/// has already held every other condition of the lane it gave up on.
+#[cfg(feature = "weapon")]
+fn asked(arsenal: &Obj, row: &[i64], ask: &lanes::Ask) -> i64 {
+    // A switch still pending rests like an idle tick (the wide lanes), whatever is pressed.
+    let resting = ask.buttons == 0 || row.get(lanes::SWITCH_DONE).is_some_and(|&due| due >= 0);
+    if row.len() < lanes::LEN {
+        return lanes::NONE;
+    }
+    // A release is told to a behaviour that listens for one.
+    if resting && ask.prev_buttons > 0 && row[lanes::NEEDS_POSED] < 0 {
+        return lanes::NONE;
+    }
+    let posed = arsenal
+        .get("idle_posture")
+        .try_to::<Callable>()
+        .is_ok_and(|c| c.is_valid());
+    turn::with(arsenal.clone(), |t| {
+        let Some(mut hand) = t.hand() else {
+            return lanes::NONE;
+        };
+        if !resting {
+            if !posed {
+                return lanes::NONE;
+            }
+            let mode = row[lanes::MODE];
+            let rules = rules(arsenal);
+            if ask.tick >= row[lanes::NEXT_USE]
+                && (mode == rules.auto || mode == rules.hold)
+            {
+                let reloading = arsenal.get("_reloading").booleanize();
+                let done = arsenal
+                    .get("_reload_done_tick")
+                    .try_to_relaxed::<i64>()
+                    .unwrap_or(-1);
+                let refills = reloading && (done < 0 || ask.tick >= done);
+                let magazine = hand
+                    .def
+                    .get("magazine")
+                    .try_to_relaxed::<i64>()
+                    .unwrap_or(0);
+                let dry = if hand.def.get("auto_reload").booleanize() && magazine > 0 {
+                    if reloading {
+                        !refills
+                    } else {
+                        let pool = hand.def.get("ammo_type").to::<StringName>();
+                        !pool.is_empty() && t.reserve(&pool) < 1
+                    }
+                } else {
+                    !arsenal.get("auto_switch_on_empty").booleanize() && !refills
+                };
+                if !dry {
+                    return lanes::NONE;
+                }
+            }
+        }
+        let needs = if posed {
+            hand.behaviour
+                .call("tick_needs_context_posed", &[])
+                .booleanize()
+        } else {
+            idle_for::needs(arsenal, &hand.behaviour)
+        };
+        match (needs, resting) {
+            (true, _) => lanes::NONE,
+            (false, true) => lanes::IDLE,
+            (false, false) => lanes::COOL,
+        }
+    })
 }
 
 #[cfg(feature = "weapon")]
@@ -298,6 +379,7 @@ fn stock_rig(
         sprinting,
         blocks_fire,
         cool,
+        false,
     )
 }
 
@@ -333,13 +415,19 @@ impl GSSimArsenalTurn {
     #[cfg(feature = "weapon")]
     #[func]
     fn is_idle_for(arsenal: Obj, command: Obj, previous: Variant, tick: i64) -> bool {
-        if answer(&arsenal, &command, &previous, tick, false, false, false) != lanes::IDLE {
-            return false;
-        }
-        arsenal
+        let posed = arsenal
             .get("idle_posture")
             .try_to::<Callable>()
-            .is_ok_and(|c| c.is_valid())
+            .is_ok_and(|c| c.is_valid());
+        // With no posture to ask, the lane is judged as though there were one and the behaviour
+        // must then need none.
+        let lane = answer(
+            &arsenal, &command, &previous, tick, false, false, false, !posed,
+        );
+        if lane != lanes::IDLE {
+            return false;
+        }
+        posed
             || turn::with(arsenal.clone(), |turn| {
                 turn.hand()
                     .is_some_and(|hand| !idle_for::needs(&arsenal, &hand.behaviour))
@@ -385,6 +473,7 @@ impl GSSimArsenalTurn {
             sprinting,
             blocks_fire,
             cool_ok,
+            false,
         )
     }
 
