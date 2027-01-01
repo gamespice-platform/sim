@@ -35,6 +35,7 @@ fn team(game: &mut Obj, own: bool, sides: &AnyDictionary, player: &Obj) -> i64 {
 }
 
 /// `HsInterest._evaluate_into` of `interest` without a script call. `false` for another strategy, or a subclass with its own.
+#[cfg_attr(not(feature = "net_core"), allow(dead_code))]
 pub(crate) fn tell(interest: &Obj, out: &Variant, observer: &Variant, all: &Variant) -> bool {
     if !INTEREST.extends(interest) || INTEREST.own(interest) != 0 {
         return false;

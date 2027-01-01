@@ -207,6 +207,22 @@ impl GSSimParachute {
         queries.set_mode(motor, &mut state.clone(), mode_id);
         Some(())
     }
+
+    /// Opens the canopy of one living wearer's `worn` chute. `false` for a chute a subclass changed: its own `update`
+    /// is still to be asked.
+    pub(crate) fn open_worn(
+        &self,
+        motor: &mut Gd<Object>,
+        state: &Gd<Object>,
+        command: &Gd<Object>,
+        worn: &Gd<Object>,
+    ) -> bool {
+        if self.k.rule(worn).is_none() {
+            return false;
+        }
+        self.try_open(motor, state, command, worn);
+        true
+    }
 }
 
 #[godot_api]

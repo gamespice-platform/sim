@@ -12,6 +12,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use crate::player_controller::queries::GSSimBodyQueries;
 use crate::roster_tick::{field, put};
 use crate::stock::Stock;
 use crate::zones::{GSSimHullRider, GSSimHullVolumes, gd, hull_of, v3};
@@ -80,7 +81,7 @@ names! {
     map_event, _on_simulated, _after_move, _ask_modes, _settle, _on_admin_help, _helped_by, taint, world_is_static,
     // Its controller.
     motor, state, stats, tick_rate, static_world, tunables, radius, stand_height, crouch_height, gravity,
-    _f, tick, time_since_jump, _jumped_off_tick, velocity, modifiers, set_mode, move_and_slide,
+    _f, tick, time_since_jump, _jumped_off_tick, velocity, modifiers, set_mode,
     // Its rider, its modes and its timer.
     native, last_index, waist, reach, mode_id, update, _inside, _effects, kind, track, number,
     // The map's volumes.
@@ -173,6 +174,9 @@ struct Numbers {
 pub struct GSSimCourseTick {
     #[init(val = Names::new())]
     k: Names,
+    /// The motor's own sweep.
+    #[init(val = GSSimBodyQueries::new_gd())]
+    queries: Gd<GSSimBodyQueries>,
     numbers: Cell<Numbers>,
     course: RefCell<Rc<Course>>,
     /// Between open and close: the course was read this tick.
@@ -256,7 +260,7 @@ impl GSSimCourseTick {
         let k = &self.k;
         let own: Vector3 = crate::fps_state::field(state, "velocity").unwrap_or_default();
         put(state, &k.velocity, velocity);
-        motor.call(&k.move_and_slide, &[state.to_variant(), delta.to_variant()]);
+        self.queries.bind().slide(motor, state, delta);
         put(state, &k.velocity, own);
     }
 

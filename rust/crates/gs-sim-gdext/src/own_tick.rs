@@ -6,7 +6,7 @@
 
 use crate::fc_tick::probe::Probe;
 use crate::hulls::GSSimHullWorld;
-use crate::parachute::Chute;
+use crate::parachute::{Chute, GSSimParachute};
 use crate::roster_tick::{add, field, put};
 use crate::roster_walk;
 use godot::classes::Time;
@@ -107,6 +107,9 @@ pub struct GSSimOwnTick {
     sidearm: i64,
     melee: i64,
     chute: Chute,
+    /// Opens the player's canopy.
+    #[init(val = GSSimParachute::new_gd())]
+    canopy: Gd<GSSimParachute>,
     pub(crate) turn: crate::fatal_contact::player_turn::Turn,
     plain: RefCell<HashMap<InstanceId, bool>>,
     rewound: Cell<i64>,
@@ -330,8 +333,20 @@ impl GSSimOwnTick {
         let controller: Gd<Object> = field(&p, &k.controller)?;
         if field(&p, &k.chute_worn) == Some(true) {
             let mut chute: Gd<Object> = field(&p, &k.chute)?;
-            let (motor, state) = (controller.get(&k.motor), controller.get(&k.state));
-            chute.call(&k.update, &[motor, state, movement.to_variant()]);
+            let mut motor: Gd<Object> = field(&controller, &k.motor)?;
+            let state: Gd<Object> = field(&controller, &k.state)?;
+            let opened = self
+                .canopy
+                .bind()
+                .open_worn(&mut motor, &state, &movement, &chute);
+            if !opened {
+                let args = [
+                    motor.to_variant(),
+                    state.to_variant(),
+                    movement.to_variant(),
+                ];
+                chute.call(&k.update, &args);
+            }
         }
         let stock = self.stock(&p);
         if stock {
