@@ -816,7 +816,7 @@ impl GSSimVoiceRouter {
                 let Ok(from) = origin.try_to::<Vector3>() else {
                     return out;
                 };
-                let value = |name: &str| router.get(name).try_to::<f64>().unwrap_or(0.0);
+                let value = |name: &str| router.get(name).try_to_relaxed::<f64>().unwrap_or(0.0);
                 let range = value("proximity_range");
                 let min_distance = value("proximity_min_distance");
                 let falloff = router.get("proximity_falloff").try_to_relaxed::<i64>().unwrap_or(0);
@@ -1038,7 +1038,7 @@ fn within_rate(router: &Gd<Object>, peer: i64, size: i64) -> bool {
     if per_second <= 0 {
         return true;
     }
-    let window_sec = router.get("rate_window_sec").try_to::<f64>().unwrap_or(0.0);
+    let window_sec = router.get("rate_window_sec").try_to_relaxed::<f64>().unwrap_or(0.0);
     let now = godot::classes::Time::singleton().get_ticks_msec() as i64;
     let mut rates = router
         .get("_rates")
@@ -1084,7 +1084,7 @@ impl GSSimVoiceCapture {
         };
         let mut encoder = object(&manager, "_encoder");
         let frame_samples = frame_samples(&config);
-        let frame_ms = config.get("frame_ms").try_to::<f64>().unwrap_or(0.0);
+        let frame_ms = config.get("frame_ms").try_to_relaxed::<f64>().unwrap_or(0.0);
         let codec_id = config.get("codec_id").to_string();
 
         let mut guard = 0;
@@ -1191,7 +1191,7 @@ fn evaluate(gate: &mut Gd<Object>, samples: &PackedFloat32Array, delta_ms: f64) 
     let level = voice::rms(samples.as_slice());
     gate.set("last_rms", &level.to_variant());
     let was_open = gate.get("_open").booleanize();
-    let value = |name: &str| gate.get(name).try_to::<f64>().unwrap_or(0.0);
+    let value = |name: &str| gate.get(name).try_to_relaxed::<f64>().unwrap_or(0.0);
     let threshold = value("activation_rms");
     let ratio = value("release_ratio");
     let hangover = value("hangover_ms");

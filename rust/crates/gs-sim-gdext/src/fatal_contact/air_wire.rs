@@ -58,7 +58,7 @@ fn write(air: &mut Obj, writer: &mut Writer) {
     writer.write_bits(int(&at(&told, 0)), 32);
     write_text(writer, &at(&told, 1).stringify().to_string(), 1024);
     for i in 2..6 {
-        writer.write_float32(at(&told, i).try_to::<f64>().unwrap_or_default());
+        writer.write_float32(at(&told, i).try_to_relaxed::<f64>().unwrap_or_default());
     }
     let (age, depth) = clock(air);
     for value in [

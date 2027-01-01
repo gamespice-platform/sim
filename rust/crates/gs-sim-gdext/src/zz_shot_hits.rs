@@ -209,7 +209,7 @@ pub fn crate_shoot(
         limit("crate_shot_push_max").to(),
     );
     let mass =
-        f64::from(body.get("mass").try_to::<f32>().unwrap_or_default()).clamp(0.25, tuned[3]);
+        f64::from(body.get("mass").try_to_relaxed::<f32>().unwrap_or_default()).clamp(0.25, tuned[3]);
     let impulse = speed(tuned, damage) * factor * mass;
     props::hit(
         &mut toys,

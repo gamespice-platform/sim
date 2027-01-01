@@ -346,7 +346,7 @@ pub(crate) fn update_pass(overlay: &Gd<Node>, active: bool, source: Option<Gd<Ca
     let Some(settings) = overlay.get_script() else {
         return;
     };
-    let scale = overlay.get("size_scale").try_to::<f64>().unwrap_or(1.0);
+    let scale = overlay.get("size_scale").try_to_relaxed::<f64>().unwrap_or(1.0);
     let picture = settings
         .get("size_to_picture")
         .try_to_relaxed::<bool>()

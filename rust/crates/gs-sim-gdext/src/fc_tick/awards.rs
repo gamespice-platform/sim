@@ -51,7 +51,7 @@ impl GSSimFcMedals {
             book.set("first_blood_taken", &true.to_variant());
             out.push(FIRST_BLOOD);
         }
-        let number = |of: &Gd<Object>, name: &str| of.get(name).try_to::<f64>().unwrap_or(0.0);
+        let number = |of: &Gd<Object>, name: &str| of.get(name).try_to_relaxed::<f64>().unwrap_or(0.0);
         let dict = |name: &str| book.get(name).try_to::<VarDictionary>().unwrap_or_default();
         // The chain: a kill within the window of the killer's last one extends it.
         let tick = int(&kill.get("tick"));

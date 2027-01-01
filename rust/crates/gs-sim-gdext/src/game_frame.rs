@@ -102,7 +102,7 @@ pub(crate) fn num(of: &Obj, name: &str) -> f64 {
     float(&of.get(name))
 }
 fn int(of: &Obj, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or_default()
+    of.get(name).try_to_relaxed::<i64>().unwrap_or_default()
 }
 fn put(of: &mut Obj, name: &str, value: f64) {
     of.set(name, &value.to_variant());

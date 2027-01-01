@@ -89,7 +89,7 @@ fn look(view: &Gd<Script>, kind: &StringName, variant: i64) -> VarDictionary {
     if table(view, "NORMALS").contains_key(&body) {
         if body.stringify() == "city" {
             let count = constant(view, "CITY_LOOKS")
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or(6)
                 .max(1) as usize;
             look.set("tex", ((v >> 3) % count) as i64);

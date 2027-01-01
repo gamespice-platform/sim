@@ -511,7 +511,7 @@ impl Rules {
     fn push(&self) -> Vector3 {
         let of = |o: &Gd<Object>| {
             let way: Vector3 = o.get("direction").try_to().unwrap_or_default();
-            way * o.get("speed").try_to::<f64>().unwrap_or(0.0) as f32
+            way * o.get("speed").try_to_relaxed::<f64>().unwrap_or(0.0) as f32
         };
         match (&self.entity, &self.volume) {
             (Some(e), _) if PUSH.extends(e) => {

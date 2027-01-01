@@ -268,7 +268,7 @@ pub(crate) fn hit(secondary: &mut Gd<Object>, strength: f64) {
     let mut sim = native.bind_mut();
     if !secondary.get("_tuned").booleanize() {
         secondary.set("_tuned", &true.to_variant());
-        let value = |key: &str| secondary.get(key).try_to::<f64>().unwrap_or_default();
+        let value = |key: &str| secondary.get(key).try_to_relaxed::<f64>().unwrap_or_default();
         let fields = [
             "amount",
             "breath_seconds",

@@ -326,7 +326,7 @@ impl GSSimParachute {
         crate::calls::hit("GSSimParachute.fly");
         let (k, v) = (&self.k, &self.v);
         let queries = self.queries.bind();
-        let number = |name: &str| chute.get(name).try_to::<f64>().unwrap_or_default();
+        let number = |name: &str| chute.get(name).try_to_relaxed::<f64>().unwrap_or_default();
         let buttons = field::<i64>(&command, &v.buttons).unwrap_or_default();
         if chute.get("require_hold").booleanize() && buttons & BUTTON_JUMP == 0 {
             queries.set_mode(&mut motor, &mut state, AIR);

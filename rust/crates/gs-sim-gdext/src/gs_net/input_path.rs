@@ -216,7 +216,7 @@ impl Kinds {
                 w.write_varint(tick.wrapping_sub(previous).max(1));
             }
             previous = tick;
-            let delta = input.get("delta").try_to::<f64>().unwrap_or(0.0);
+            let delta = input.get("delta").try_to_relaxed::<f64>().unwrap_or(0.0);
             w.write_float_range(delta, 0.0, 0.5, 12);
             let own = self.script_writer()?;
             let mut own = own.try_cast::<GSSimNetWriter>().ok()?;

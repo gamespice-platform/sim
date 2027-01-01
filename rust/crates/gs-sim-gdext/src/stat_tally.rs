@@ -71,7 +71,7 @@ impl GSSimStatTally {
     fn add_stat(&mut self, def: Gd<Object>, stat: i64, cells: PackedInt64Array) -> i64 {
         crate::calls::hit("GSSimStatTally.add_stat");
         let on = |name: &str| def.get(name).booleanize();
-        let number = |name: &str| def.get(name).try_to::<f64>().unwrap_or(0.0);
+        let number = |name: &str| def.get(name).try_to_relaxed::<f64>().unwrap_or(0.0);
         let sort = def.get("value_type").try_to_relaxed::<i64>().unwrap_or(0);
         let limit = Limit {
             min: on("has_min").then(|| number("min_value")),

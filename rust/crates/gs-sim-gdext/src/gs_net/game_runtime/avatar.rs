@@ -71,7 +71,7 @@ fn now(node: &Obj) -> i64 {
     int(&node.get("now_fn").call("call", &[]))
 }
 fn number(node: &Obj, key: &str) -> f64 {
-    node.get(key).try_to::<f64>().unwrap_or_default()
+    node.get(key).try_to_relaxed::<f64>().unwrap_or_default()
 }
 fn make(node: &Obj, key: &str) -> Option<Obj> {
     obj(node, key)?.call("new", &[]).try_to().ok()

@@ -352,7 +352,7 @@ impl INode for GSSimFcLaunchNode {
     fn process(&mut self, delta: f64) {
         let mut node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
-        let waited = node.get("_waited").try_to::<f64>().unwrap_or_default() + delta;
+        let waited = node.get("_waited").try_to_relaxed::<f64>().unwrap_or_default() + delta;
         node.set("_waited", &waited.to_variant());
         let claimed = obj(&node.clone().upcast(), "console").is_some_and(|console| {
             let lines = node

@@ -876,7 +876,7 @@ impl GSSimWeaponUse {
     #[func]
     fn drop_at(&self, ballistics: Obj, range_m: f64, air: Vector3) -> VarDictionary {
         crate::calls::hit("GSSimWeaponUse.drop_at");
-        let number = |name: &str| ballistics.get(name).try_to::<f64>().unwrap_or(0.0);
+        let number = |name: &str| ballistics.get(name).try_to_relaxed::<f64>().unwrap_or(0.0);
         let tuning = bullet_flight::Tuning {
             gravity: number("bullet_gravity"),
             drag: number("drag"),

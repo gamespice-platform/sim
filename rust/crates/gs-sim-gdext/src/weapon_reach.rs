@@ -97,8 +97,8 @@ impl GSSimPickupReach {
             let (at, radius, height) = match node {
                 Some(n) => (
                     n.get_global_position(),
-                    n.get("radius").try_to::<f64>().unwrap_or(-1.0),
-                    n.get("height").try_to::<f64>().unwrap_or(-1.0),
+                    n.get("radius").try_to_relaxed::<f64>().unwrap_or(-1.0),
+                    n.get("height").try_to_relaxed::<f64>().unwrap_or(-1.0),
                 ),
                 None => (Vector3::ZERO, -1.0, -1.0),
             };

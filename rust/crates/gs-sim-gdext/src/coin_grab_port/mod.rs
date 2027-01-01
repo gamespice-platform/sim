@@ -285,8 +285,8 @@ impl GSSimCoinGrab {
             position
         } else {
             let from = Vector2::new(
-                behaviour.get(&names.net_x).try_to::<f64>().unwrap_or(0.0) as f32,
-                behaviour.get(&names.net_y).try_to::<f64>().unwrap_or(0.0) as f32,
+                behaviour.get(&names.net_x).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
+                behaviour.get(&names.net_y).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
             );
             who.set(&names.score, &behaviour.get(&names.net_score));
             let walls = vector(&game, &names.size);
@@ -311,8 +311,8 @@ impl GSSimCoinGrab {
                 continue;
             };
             let position = Vector2::new(
-                behaviour.get(&names.net_x).try_to::<f64>().unwrap_or(0.0) as f32,
-                behaviour.get(&names.net_y).try_to::<f64>().unwrap_or(0.0) as f32,
+                behaviour.get(&names.net_x).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
+                behaviour.get(&names.net_y).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
             );
             who.set(&names.position, &position.to_variant());
             who.set(&names.score, &behaviour.get(&names.net_score));

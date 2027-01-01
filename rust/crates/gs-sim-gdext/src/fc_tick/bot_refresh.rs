@@ -249,7 +249,7 @@ impl GSSimFcBotTick {
         let Some(mut game) = held::<Object>(world, &k.game) else {
             return;
         };
-        let shift = game.get(&k.clock_shift).try_to::<f64>().unwrap_or(0.0);
+        let shift = game.get(&k.clock_shift).try_to_relaxed::<f64>().unwrap_or(0.0);
         write(world, &k.clock_shift, shift);
         #[cfg(all(feature = "brain", feature = "pvs"))]
         if let Some(sight) = held::<super::bot_sight::GSSimFcSight>(world, &k.sight) {

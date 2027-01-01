@@ -101,7 +101,7 @@ impl WorldTrace for Scene<'_> {
             return;
         }
         let k = if at.player {
-            root.get(&self.names.fit).try_to::<f64>().unwrap_or(-1.0)
+            root.get(&self.names.fit).try_to_relaxed::<f64>().unwrap_or(-1.0)
         } else {
             -1.0
         };

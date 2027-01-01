@@ -742,7 +742,7 @@ impl GSSimWindSound {
             .try_to::<Gd<Node>>()
             .map_or_else(|_| node.is_processing(), |ticker| ticker.is_processing());
         if !running {
-            let heard = node.get("_heard").try_to::<f64>().unwrap_or_default();
+            let heard = node.get("_heard").try_to_relaxed::<f64>().unwrap_or_default();
             let on = node.is_inside_tree()
                 && (next > CALM || heard > 0.)
                 && godot::classes::DisplayServer::singleton().get_name() != "headless";

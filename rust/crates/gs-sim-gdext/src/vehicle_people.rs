@@ -180,9 +180,9 @@ impl GSSimVehicleRunOver {
         vehicles: AnyArray,
         delta: f64,
     ) -> VarArray {
-        let now = run.get("_now").try_to::<f64>().unwrap_or(0.0);
+        let now = run.get("_now").try_to_relaxed::<f64>().unwrap_or(0.0);
         run.set("_now", &(now + delta).to_variant());
-        self.min_speed = run.get("min_speed").try_to::<f64>().unwrap_or(0.0);
+        self.min_speed = run.get("min_speed").try_to_relaxed::<f64>().unwrap_or(0.0);
         let fast = VarArray::new();
         self.moving(vehicles, fast.clone().upcast_any_array());
         fast
@@ -318,7 +318,7 @@ impl GSSimVehicleRunOver {
         delta: f64,
     ) -> i64 {
         crate::calls::hit("GSSimVehicleRunOver.step_for");
-        let number = |name: &str| owner.get(name).try_to::<f64>().unwrap_or(0.0);
+        let number = |name: &str| owner.get(name).try_to_relaxed::<f64>().unwrap_or(0.0);
         let min_speed = number("min_speed");
         let per_speed = number("damage_per_speed");
         let (light, heavy) = (number("min_mass_scale"), number("max_mass_scale"));

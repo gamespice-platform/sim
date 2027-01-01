@@ -282,7 +282,7 @@ impl GSSimRosterFill {
                 let args = [tick.to_variant(), out, 0_i64.to_variant()];
                 r.player
                     .call(&self.k.pre_apply, &args)
-                    .try_to::<f64>()
+                    .try_to_relaxed::<f64>()
                     .unwrap_or(-1.0)
             } else {
                 self.tally[1] += i64::from(skip);

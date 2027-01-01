@@ -289,7 +289,7 @@ impl GSSimNameTags {
         };
         let of = |name: &str| rules.get(name);
         let int = |name: &str| of(name).try_to_relaxed::<i64>().unwrap_or(0);
-        let num = |name: &str| of(name).try_to::<f64>().unwrap_or(0.0);
+        let num = |name: &str| of(name).try_to_relaxed::<f64>().unwrap_or(0.0);
         let on = |name: &str| of(name).booleanize();
         let walls = on("client_through_walls") && on("server_through_walls");
         let modes = [

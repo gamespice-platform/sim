@@ -265,7 +265,7 @@ pub(crate) fn kick(rig: &mut Gd<Object>, amount: f64) {
         rig.call("kick", &[amount.to_variant()]);
         return;
     }
-    let before = rig.get("_kick").try_to::<f64>().unwrap_or_default();
+    let before = rig.get("_kick").try_to_relaxed::<f64>().unwrap_or_default();
     rig.set("_kick", &(before + amount).min(0.07).to_variant());
 }
 

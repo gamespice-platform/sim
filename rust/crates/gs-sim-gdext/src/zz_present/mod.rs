@@ -155,7 +155,7 @@ fn int(of: &Gd<Object>, name: &str) -> i64 {
 }
 
 fn number(of: &Gd<Object>, name: &str) -> f64 {
-    of.get(name).try_to::<f64>().unwrap_or(0.0)
+    of.get(name).try_to_relaxed::<f64>().unwrap_or(0.0)
 }
 
 fn flag(of: &Gd<Object>, name: &str) -> bool {
@@ -186,7 +186,7 @@ impl GSSimZzPresent {
         crate::calls::hit("GSSimZzPresent.bind");
         let at = |i: usize| with.get(i).unwrap_or_default();
         let whole = |i: usize| at(i).try_to_relaxed::<i64>().unwrap_or(0);
-        let real = |i: usize| at(i).try_to::<f64>().unwrap_or(0.0);
+        let real = |i: usize| at(i).try_to_relaxed::<f64>().unwrap_or(0.0);
         self.bound = Bound {
             life_dead: whole(0),
             life_down: whole(1),

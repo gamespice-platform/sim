@@ -17,7 +17,7 @@ pub struct GSSimFlashlightWalk {
 }
 
 fn float(of: &Gd<Object>, name: &str) -> f64 {
-    of.get(name).try_to::<f64>().unwrap_or(0.0)
+    of.get(name).try_to_relaxed::<f64>().unwrap_or(0.0)
 }
 
 fn flag(of: &Gd<Object>, name: &str) -> bool {

@@ -86,7 +86,7 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
         rows.push(&row(Variant::nil(), false));
         return;
     }
-    let step = 1.0 / game.get("tick_rate").try_to::<f64>().unwrap_or(60.0);
+    let step = 1.0 / game.get("tick_rate").try_to_relaxed::<f64>().unwrap_or(60.0);
     let Some(made) = decide(&crew, &rider, &vehicle, &seat, step) else {
         return;
     };

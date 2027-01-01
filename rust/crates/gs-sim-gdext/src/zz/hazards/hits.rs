@@ -66,7 +66,7 @@ pub(crate) fn modify(player: &Obj, id: StringName) {
     let index = if MOTOR.own(&motor) & 2 != 0 {
         motor
             .call("modifier_index", vslice![id])
-            .try_to::<i32>()
+            .try_to_relaxed::<i32>()
             .unwrap_or(-1)
     } else {
         let order = motor.get("_modifier_order").to::<Array<StringName>>();

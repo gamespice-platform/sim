@@ -330,7 +330,7 @@ pub(super) fn authoritative_into(behaviour: &Gd<Object>, out: &mut VarDictionary
         let Some(value) = baseline.get(&property) else {
             continue;
         };
-        let rate = declaration.get("max_rate").try_to::<f64>().unwrap_or(0.0);
+        let rate = declaration.get("max_rate").try_to_relaxed::<f64>().unwrap_or(0.0);
         if rate > 0.0 && !read_now.contains_key(&property) {
             continue;
         }

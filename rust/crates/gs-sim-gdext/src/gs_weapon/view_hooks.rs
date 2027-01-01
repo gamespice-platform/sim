@@ -148,7 +148,7 @@ pub(crate) fn ocular(view: &mut Gd<Node3D>) -> VarArray {
 }
 
 fn float(of: &Gd<Object>, name: &str) -> f64 {
-    of.get(name).try_to::<f64>().unwrap_or(0.0)
+    of.get(name).try_to_relaxed::<f64>().unwrap_or(0.0)
 }
 
 #[derive(GodotClass)]
@@ -292,7 +292,7 @@ impl GSSimWeaponViewHooks {
                 made
             }
         };
-        let seconds = pool.get("trim_secs").try_to::<f64>().unwrap_or(0.0);
+        let seconds = pool.get("trim_secs").try_to_relaxed::<f64>().unwrap_or(0.0);
         if seconds > 0.0 {
             clock.call("start", &[seconds.to_variant()]);
         } else {

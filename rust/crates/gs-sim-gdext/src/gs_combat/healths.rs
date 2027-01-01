@@ -198,7 +198,7 @@ pub(crate) fn heal(health: &mut Gd<Object>, amount: f64, source: i64) {
     if !health.get("alive").booleanize() || amount <= 0.0 {
         return;
     }
-    let value = |name: &str| health.get(name).try_to::<f64>().unwrap_or_default();
+    let value = |name: &str| health.get(name).try_to_relaxed::<f64>().unwrap_or_default();
     let current = value("health");
     let landed = amount.min(value("max_health").max(value("overheal_cap")) - current);
     if landed > 0.0 {

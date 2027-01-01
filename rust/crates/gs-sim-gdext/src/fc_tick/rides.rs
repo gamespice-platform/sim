@@ -250,7 +250,7 @@ fn queued(recorder: &mut Gd<Object>) -> i64 {
     #[cfg(feature = "demo_take")]
     return crate::demo_take::recorder::queued(recorder);
     #[cfg(not(feature = "demo_take"))]
-    recorder.call("queued", &[]).try_to::<i64>().unwrap_or(0)
+    recorder.call("queued", &[]).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 #[cfg(not(feature = "demo_take"))]
@@ -259,7 +259,7 @@ fn ok(result: &Variant) -> bool {
 }
 
 fn count(rides: &mut Gd<Object>, name: &str) {
-    let held = rides.get(name).try_to::<i64>().unwrap_or(0);
+    let held = rides.get(name).try_to_relaxed::<i64>().unwrap_or(0);
     rides.set(name, &(held + 1).to_variant());
 }
 
@@ -278,7 +278,7 @@ fn discard(rides: &mut Gd<Object>, reason: GString) {
     let key = reason.to_variant();
     let held = why
         .call("get", &[key.clone(), 0.to_variant()])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or(0);
     why.call("set", &[key, (held + 1).to_variant()]);
 }

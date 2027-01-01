@@ -106,7 +106,7 @@ impl Lag {
                     .try_cast::<crate::unlag::GSSimUnlagRing>()
                     .ok()?;
                 let mut world = world.bind_mut();
-                let coarse = game.get("HULL_NEAR_SQ").try_to::<f64>().unwrap_or(144.0);
+                let coarse = game.get("HULL_NEAR_SQ").try_to_relaxed::<f64>().unwrap_or(144.0);
                 world.name_ring(ring, coarse);
                 world.set_wire(&wire);
                 Some((bridge, tick))

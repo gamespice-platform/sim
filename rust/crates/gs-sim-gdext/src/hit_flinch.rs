@@ -33,7 +33,7 @@ pub(crate) fn blocked(flinch: &mut Gd<Object>) -> bool {
 }
 
 fn read(o: &Gd<Object>, key: &str) -> f64 {
-    o.get(key).try_to::<f64>().unwrap_or(0.0)
+    o.get(key).try_to_relaxed::<f64>().unwrap_or(0.0)
 }
 
 /// Quadratic fall-off: a hard start that settles, then exactly 0 at the end of the time.

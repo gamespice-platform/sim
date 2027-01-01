@@ -280,7 +280,7 @@ impl GSSimZzHolds {
             let pressed = whole(&drive, "_pressed") | (buttons & !whole(&drive, "buttons"));
             let turn = command
                 .get("yaw")
-                .try_to::<f64>()
+                .try_to_relaxed::<f64>()
                 .unwrap_or(0.0)
                 .to_radians();
             drive.set("move", &stick.to_variant());

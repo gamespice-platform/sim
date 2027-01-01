@@ -452,7 +452,7 @@ pub(crate) fn reclaimable(mut npc: Gd<Object>, own: bool, engaged_by: f64) -> Op
     } else {
         !npc.get("target_id").stringify().is_empty()
     };
-    if targeted || npc.get("engaged_at").try_to::<f64>().unwrap_or(0.0) > engaged_by {
+    if targeted || npc.get("engaged_at").try_to_relaxed::<f64>().unwrap_or(0.0) > engaged_by {
         return None;
     }
     if own {

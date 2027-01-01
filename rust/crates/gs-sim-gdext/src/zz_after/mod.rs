@@ -164,7 +164,7 @@ fn int(of: &Gd<Object>, name: &str) -> i64 {
 }
 
 fn number(of: &Gd<Object>, name: &str) -> f64 {
-    of.get(name).try_to::<f64>().unwrap_or(0.0)
+    of.get(name).try_to_relaxed::<f64>().unwrap_or(0.0)
 }
 
 fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
@@ -244,7 +244,7 @@ impl GSSimZzAfterMove {
         self.bound = Some(Bound {
             player,
             life_down: whole(0),
-            crawl_speed_min: at(1).try_to::<f64>().unwrap_or(0.0),
+            crawl_speed_min: at(1).try_to_relaxed::<f64>().unwrap_or(0.0),
             crawl_hold: whole(2),
             water_none: whole(3),
             water_eyes: whole(4),
