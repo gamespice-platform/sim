@@ -668,7 +668,10 @@ pub(crate) fn light(game: &mut Obj, session: i64, id: GString, alive: bool) {
             return;
         }
     }
-    let Some(config) = obj(game, "flashlight_config") else {
+    // `flashlight_conf` makes the config on first use, as the original toggle did.
+    let Some(config) = obj(game, "flashlight_config")
+        .or_else(|| game.call("flashlight_conf", &[]).try_to::<Obj>().ok())
+    else {
         return;
     };
     let allowed = config.get("allowed_maps").to::<PackedStringArray>();
