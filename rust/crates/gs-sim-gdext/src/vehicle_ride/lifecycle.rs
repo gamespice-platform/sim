@@ -175,6 +175,7 @@ impl GSSimVehicleSpawnerNode {
         instance_id: i64,
         #[opt(default=&StringName::default())] by: StringName,
     ) -> bool {
+        let _entered = crate::stock::entered(&this, "destroy");
         remove(&mut this.upcast(), instance_id, &by, true)
     }
     #[func(gd_self)]
@@ -183,6 +184,7 @@ impl GSSimVehicleSpawnerNode {
         instance_id: i64,
         #[opt(default=&StringName::from("admin"))] reason: StringName,
     ) -> bool {
+        let _entered = crate::stock::entered(&this, "remove");
         remove(&mut this.upcast(), instance_id, &reason, false)
     }
     #[func(gd_self)]
