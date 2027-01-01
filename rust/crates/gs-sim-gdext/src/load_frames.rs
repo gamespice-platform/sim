@@ -76,7 +76,9 @@ fn advance(gate: &mut Obj) {
     }
     let order = gate.get("_order");
     let pending = gate.get("_requires");
-    for (key, request) in crate::any_dict::element(&pending).iter_shared() {
+    // Gathered first: erasing a row ends a live walk of the dictionary.
+    let waiting: Vec<_> = crate::any_dict::element(&pending).iter_shared().collect();
+    for (key, request) in waiting {
         let Some(predicate) = request
             .try_to::<AnyArray>()
             .ok()
