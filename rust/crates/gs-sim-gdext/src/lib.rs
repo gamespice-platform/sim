@@ -477,6 +477,7 @@ mod killview_roster;
 mod knives;
 #[cfg(feature = "net_core")]
 mod layer_watch;
+mod link_rtt;
 mod lit_world;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod living;
