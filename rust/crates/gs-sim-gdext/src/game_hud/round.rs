@@ -203,7 +203,7 @@ impl Frame {
         }
         let reader = self.hud.get("key_fn").to::<Callable>();
         if reader.is_valid() {
-            reader.call(&[id.to_variant()]).to_string()
+            super::keys::said(&self.hud, &reader, action, &[id.to_variant()]).to_string()
         } else {
             action.to_owned()
         }

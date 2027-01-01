@@ -1,4 +1,5 @@
 //! Shared HUD timing and movement state for the sandbox and surf games.
+pub(crate) mod keys;
 pub(crate) mod round;
 use crate::game_frame::obj as child;
 use godot::classes::{ColorRect, Control, Label};

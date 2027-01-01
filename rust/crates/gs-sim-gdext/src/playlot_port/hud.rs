@@ -1,7 +1,7 @@
 //! Playlot's HUD reads the drawn player's own inventory, clock and map. The blind fades even
 //! when the player has gone. The two overlays cover the viewport in the HUD's local space.
 use super::{child, flag, object};
-use crate::game_hud::{blind, clock, cover, draw_timer, label, weapon};
+use crate::game_hud::{blind, clock, cover, draw_timer, keys, label, weapon};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{ColorRect, Control, IControl, Time};
@@ -152,13 +152,14 @@ fn frame(hud: Gd<Control>, delta: f64) {
             );
         let key: Callable = obj.get("key_fn").to();
         let key = if key.is_valid() {
-            key.callv(&varray![&StringName::from("pg_spawn_menu")])
+            let action = StringName::from("pg_spawn_menu").to_variant();
+            keys::said(&obj, &key, "pg_spawn_menu", &[action])
                 .stringify()
                 .to_string()
         } else {
             "Q".to_owned()
         };
-        let limit = prop_count(&props, &id);
+        let limit = prop_count(&obj, &props, &id);
         label(
             &obj,
             "_tools",
@@ -176,7 +177,7 @@ fn name(def: &Obj) -> String {
     }
 }
 
-fn prop_count(props: &Obj, id: &Variant) -> String {
+fn prop_count(hud: &Obj, props: &Obj, id: &Variant) -> String {
     let rows: AnyDictionary = props.get("_props").to();
     let owners: AnyDictionary = props.get("_by_player").to();
     let stack = owners
@@ -199,7 +200,10 @@ fn prop_count(props: &Obj, id: &Variant) -> String {
         .map_or(0, |n| n.to::<i64>().max(0));
     let resolve: Callable = props.get("limit_resolver").to();
     let max = if resolve.is_valid() {
-        resolve.callv(&varray![id, &group, base]).to::<i64>()
+        let args = [id.clone(), group.to_variant(), base.to_variant()];
+        keys::said(hud, &resolve, "limit:props", &args)
+            .try_to_relaxed::<i64>()
+            .unwrap_or(base)
     } else {
         base
     };
