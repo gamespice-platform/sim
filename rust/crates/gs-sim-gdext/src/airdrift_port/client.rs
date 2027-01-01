@@ -257,9 +257,14 @@ fn draw(
     }
     present.bind().hats(players.clone());
     let player = obj(client, "player");
-    let hide = settings(client).is_some_and(|mut s| {
-        s.call("get_bool", vslice![StringName::from("hide_others"), false])
-            .booleanize()
+    let hide = settings(client).is_some_and(|s| {
+        crate::settings::read(
+            &s,
+            &StringName::from("hide_others"),
+            false.to_variant(),
+            "get_bool",
+        )
+        .booleanize()
     });
     let (mode, target) = player
         .as_ref()
@@ -289,20 +294,26 @@ fn settings(client: &Obj) -> Option<Obj> {
 }
 
 fn look(client: &Obj) {
-    let (Some(mut settings), Some(mut tunables)) = (
+    let (Some(settings), Some(mut tunables)) = (
         settings(client),
         sampler(client).and_then(|s| obj(&s, "tunables")),
     ) else {
         return;
     };
-    let sensitivity = settings
-        .call("get_float", vslice![StringName::from("sensitivity"), 2.5])
-        .to::<f64>()
+    let sensitivity = crate::settings::read(
+        &settings,
+        &StringName::from("sensitivity"),
+        2.5.to_variant(),
+        "get_float",
+    )
+    .to::<f64>()
         .max(0.0)
         * 0.022;
-    let invert = settings.call(
+    let invert = crate::settings::read(
+        &settings,
+        &StringName::from("invert_mouse"),
+        false.to_variant(),
         "get_bool",
-        vslice![StringName::from("invert_mouse"), false],
     );
     if num(&tunables, "mouse_sensitivity") != sensitivity {
         tunables.set("mouse_sensitivity", &sensitivity.to_variant());

@@ -30,7 +30,6 @@ names!(Keys {
     downed,
     field_of_view,
     fx,
-    get_int,
     hud,
     layout,
     look_scale,
@@ -315,9 +314,11 @@ fn eyes(
         .unwrap_or(Vector3::ZERO);
     let fov: i64 = presentation
         .and_then(|presentation| held::<Object>(&presentation, &k.settings))
-        .and_then(|mut settings| {
-            let with = [k.field_of_view.to_variant(), FIELD_OF_VIEW.to_variant()];
-            settings.call(&k.get_int, &with).try_to().ok()
+        .and_then(|settings| {
+            let usual = FIELD_OF_VIEW.to_variant();
+            crate::settings::read(&settings, &k.field_of_view, usual, "get_int")
+                .try_to()
+                .ok()
         })
         .unwrap_or(FIELD_OF_VIEW);
     let zoom: f64 = sights

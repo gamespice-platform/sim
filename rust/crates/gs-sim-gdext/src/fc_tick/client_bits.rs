@@ -1,34 +1,17 @@
 //! Small per-frame work of Fatal Contact's client and side loops.
 
-use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 use super::{as_object, int, object};
-use crate::stock::Stock;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFcClientBits {}
 
-static SETTINGS: Stock = Stock::new("gs_settings_manager.gd", &["get_bool", "get_value"]);
-
-/// `GSSettingsManager.get_bool`: the chosen value; one that is clamped or that nobody chose is the script's to answer.
-fn setting(settings: &mut Gd<Object>, name: &str, fallback: bool) -> bool {
-    let key = StringName::from(name).to_variant();
-    let has = |table: &str| {
-        let table = settings.get(table).try_to::<AnyDictionary>().ok()?;
-        table.get(&key)
-    };
-    if SETTINGS.own(settings) == 0
-        && SETTINGS.extends(settings)
-        && has("_clamps").is_none()
-        && let Some(value) = has("_values")
-        && !value.is_nil()
-    {
-        return value.booleanize();
-    }
-    let asked = settings.call("get_bool", &[key, fallback.to_variant()]);
-    asked.booleanize()
+/// `GSSettingsManager.get_bool`.
+fn setting(settings: &Gd<Object>, name: &str, fallback: bool) -> bool {
+    let key = StringName::from(name);
+    crate::settings::read(settings, &key, fallback.to_variant(), "get_bool").booleanize()
 }
 
 fn call_if_parented(node: &mut Gd<Object>) {
@@ -46,7 +29,7 @@ impl GSSimFcClientBits {
         crate::calls::hit("GSSimFcClientBits.gate_jump");
         let on = object(&setup, "presentation")
             .and_then(|p| object(&p, "settings"))
-            .is_none_or(|mut s| setting(&mut s, "respawn_jump_gate", true));
+            .is_none_or(|s| setting(&s, "respawn_jump_gate", true));
         let mut player = object(&setup, "player");
         let asks = |name: &str, method: &str| {
             object(&setup, name).is_some_and(|mut o| o.call(method, &[]).booleanize())

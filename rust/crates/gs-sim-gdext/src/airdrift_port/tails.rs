@@ -168,14 +168,17 @@ impl GSSimAirdriftTails {
             }
         }
         presentation.set("_last_at", &at.to_variant());
-        if let (Some(mut bed), Some(mut settings)) = (
+        if let (Some(mut bed), Some(settings)) = (
             obj(&presentation, "ambience"),
             obj(&presentation, "settings"),
         ) {
-            let mut asked = |name: &str, fallback: f64| {
-                crate::game_frame::float(
-                    &settings.call("get_float", vslice![StringName::from(name), fallback]),
-                )
+            let asked = |name: &str, fallback: f64| {
+                crate::game_frame::float(&crate::settings::read(
+                    &settings,
+                    &StringName::from(name),
+                    fallback.to_variant(),
+                    "get_float",
+                ))
             };
             let level = Self::wind_level(
                 speed * UNITS_PER_METRE,

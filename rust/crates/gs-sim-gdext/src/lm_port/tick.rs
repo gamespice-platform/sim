@@ -96,7 +96,6 @@ names!(Keys {
     audio,
     camera,
     settings,
-    get_bool,
     allow_flashes,
 });
 
@@ -342,12 +341,9 @@ impl GSSimLookAtMeTick {
         }
         let flashes = held::<Object>(&client, &k.settings)
             .and_then(|own| held::<Object>(&own, &k.settings))
-            .is_none_or(|mut kept| {
-                kept.call(
-                    &k.get_bool,
-                    &[k.allow_flashes.to_variant(), true.to_variant()],
-                )
-                .booleanize()
+            .is_none_or(|kept| {
+                crate::settings::read(&kept, &k.allow_flashes, true.to_variant(), "get_bool")
+                    .booleanize()
             });
         let (config, space) = (packed(&game, &CONFIG, k), space(&game));
         self.draw.bind().world(

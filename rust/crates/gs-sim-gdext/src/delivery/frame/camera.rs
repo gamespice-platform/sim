@@ -101,10 +101,12 @@ fn widen(client: &mut Obj, camera: &mut Gd<Camera3D>, speed: f64, delta: f64, ca
     }
     let base = obj(client, "settings")
         .and_then(|settings| obj(&settings, "settings"))
-        .map_or(70., |mut settings| {
-            float(&settings.call(
+        .map_or(70., |settings| {
+            float(&crate::settings::read(
+                &settings,
+                &StringName::from("field_of_view"),
+                70_i64.to_variant(),
                 "get_int",
-                vslice![StringName::from("field_of_view"), 70_i64],
             ))
         });
     let t = ((speed - 8.) / 30.).clamp(0., 1.);

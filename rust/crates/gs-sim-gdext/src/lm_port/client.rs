@@ -278,16 +278,14 @@ fn present(host: &mut Obj, player: &Obj, level: &Obj, delta: f64) {
     } else if let Some(house) = house {
         let flashes = obj(host, "settings")
             .and_then(|settings| obj(&settings, "settings"))
-            .is_none_or(|mut settings| {
-                settings
-                    .call(
-                        "get_bool",
-                        &[
-                            StringName::from("allow_flashes").to_variant(),
-                            true.to_variant(),
-                        ],
-                    )
-                    .booleanize()
+            .is_none_or(|settings| {
+                crate::settings::read(
+                    &settings,
+                    &StringName::from("allow_flashes"),
+                    true.to_variant(),
+                    "get_bool",
+                )
+                .booleanize()
             });
         house.bind().dread(
             host.clone(),
