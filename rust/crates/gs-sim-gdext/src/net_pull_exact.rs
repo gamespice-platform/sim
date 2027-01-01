@@ -19,7 +19,7 @@ macro_rules! names {
 names! {
     player, controller, state, motor, arsenal, net_exact, net_carry, net_carry_hi, _carry, mask, hi, _f,
     batch_slot, batch_slot_owner, batch_slot_state, batch_slot_position, batch_slot_velocity,
-    stamina, stamina_exhausted, stamina_delay_left, batch_dirty, batch_sink, mark_dirty,
+    stamina, stamina_exhausted, stamina_delay_left, batch_dirty, batch_sink,
     _revision_box,
 }
 
@@ -146,7 +146,7 @@ pub(crate) fn go_on(
         put(&mut motor, &k.batch_slot_position, vec3(after, 0));
         put(&mut motor, &k.batch_slot_velocity, vec3(after, 3));
     } else {
-        state.call(&k.mark_dirty, &[]);
+        crate::map_warp::stale(state);
     }
 }
 

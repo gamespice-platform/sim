@@ -2,6 +2,7 @@
 //! once; the age, the wind with its gusts, the wind on the flying bullets, the snow depth, the timed reroll and the
 //! disaster nodes' step are worked out here once a tick. `GSSimMatchAirView` is a client's picture of it, once a frame.
 
+use godot::builtin::AnyArray;
 use godot::classes::INode;
 use godot::prelude::*;
 use gs_sim_weather::wind_at;
@@ -15,6 +16,31 @@ const WIND_TICKS: f64 = 8.0;
 const SNOW_FILL_SEC: f64 = 180.0;
 /// Metres the camera moves at full disaster shake (GameSpice Natural Disasters' `GSDisasterShake.MAX_OFFSET`).
 const SHAKE_METRES: f64 = 0.35;
+
+/// How many disasters [param manager] runs (`GSDisasterManager.active_count`); a class with its own count is asked.
+fn running(manager: &Gd<Object>, count: &StringName) -> i64 {
+    static MANAGER: crate::stock::Stock =
+        crate::stock::Stock::new("gs_disaster_manager.gd", &["active_count"]);
+    if MANAGER.extends(manager) && MANAGER.own(manager) == 0 {
+        return manager
+            .get("_events")
+            .try_to::<AnyArray>()
+            .map_or(0, |events| events.len() as i64);
+    }
+    let asked = manager.clone().call(count, &[]);
+    asked.try_to_relaxed().unwrap_or_default()
+}
+
+/// One step of a disaster node, in gs-sim unless its class has a `step` of its own.
+#[cfg(feature = "disasters")]
+fn stepped(node: Gd<Object>, _step: &StringName, delta: f64) {
+    crate::disasters::turn(node, delta);
+}
+
+#[cfg(not(feature = "disasters"))]
+fn stepped(mut node: Gd<Object>, step: &StringName, delta: f64) {
+    node.call(step, &[delta.to_variant()]);
+}
 
 names!(SkyKeys {
     stream,
@@ -175,13 +201,13 @@ impl GSSimMatchAir {
         if let Some((mut bullets, wind)) = gust {
             write(&mut bullets, &k.wind, wind);
         }
-        if let Some(mut director) = director.filter(Gd::is_instance_valid) {
-            director.call(&k.step, &[delta.to_variant()]);
+        if let Some(director) = director.filter(Gd::is_instance_valid) {
+            stepped(director, &k.step, delta);
         }
-        if let Some(mut manager) = manager.filter(Gd::is_instance_valid)
-            && manager.call(&k.active_count, &[]).try_to_relaxed().unwrap_or(0_i64) > 0
+        if let Some(manager) = manager.filter(Gd::is_instance_valid)
+            && running(&manager, &k.active_count) > 0
         {
-            manager.call(&k.step, &[delta.to_variant()]);
+            stepped(manager, &k.step, delta);
         }
     }
 
@@ -369,13 +395,7 @@ impl GSSimMatchAirView {
     fn shake(&mut self, delta: f64, eye: Vector3, manager: Option<Gd<Object>>) {
         let amount = manager
             .filter(Gd::is_instance_valid)
-            .filter(|m| {
-                m.clone()
-                    .call(&self.k.active_count, &[])
-                    .try_to_relaxed()
-                    .unwrap_or(0_i64)
-                    > 0
-            })
+            .filter(|m| running(m, &self.k.active_count) > 0)
             .and_then(|mut m| {
                 m.call(&self.k.shake_at, &[eye.to_variant()])
                     .try_to_relaxed::<f64>()

@@ -126,32 +126,38 @@ pub struct GSSimDisasterNode {
 #[godot_api]
 impl INode for GSSimDisasterNode {
     fn physics_process(&mut self, delta: f64) {
-        static DIRECTOR: crate::stock::Stock =
-            crate::stock::Stock::new("gs_disaster_director.gd", &["step"]);
-        static MANAGER: crate::stock::Stock =
-            crate::stock::Stock::new("gs_disaster_manager.gd", &["step"]);
-        let mut node = self.to_gd().upcast::<Object>();
+        let node = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
-        let director = DIRECTOR.extends(&node);
-        if (if director {
-            DIRECTOR.own(&node)
-        } else {
-            MANAGER.own(&node)
-        }) != 0
-        {
-            node.call("step", vslice![delta]);
-            return;
-        }
-        let Ok(native) = node.get("_native").try_to::<Gd<GSSimDisasters>>() else {
-            return;
-        };
-        if director {
-            GSSimDisasters::director_step(node, delta);
-        } else {
-            GSSimDisasters::step(native, node, delta);
-        }
+        turn(node, delta);
     }
 }
+
+/// One step of a `GSDisasterDirector` or a `GSDisasterManager`; a class with a `step` of its own is asked.
+pub(crate) fn turn(mut node: Gd<Object>, delta: f64) {
+    static DIRECTOR: crate::stock::Stock =
+        crate::stock::Stock::new("gs_disaster_director.gd", &["step"]);
+    static MANAGER: crate::stock::Stock =
+        crate::stock::Stock::new("gs_disaster_manager.gd", &["step"]);
+    let director = DIRECTOR.extends(&node);
+    let own = if director {
+        DIRECTOR.own(&node)
+    } else {
+        MANAGER.own(&node)
+    };
+    if own != 0 {
+        node.call("step", vslice![delta]);
+        return;
+    }
+    let Ok(native) = node.get("_native").try_to::<Gd<GSSimDisasters>>() else {
+        return;
+    };
+    if director {
+        GSSimDisasters::director_step(node, delta);
+    } else {
+        GSSimDisasters::step(native, node, delta);
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base=Node,init)]
 pub struct GSSimDisasterShakeNode {

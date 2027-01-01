@@ -54,7 +54,7 @@ names! {
     is_authoritative, owner_peer_id, is_predicted, net_id, net, interpolator, forget,
     // A controller, its state and a command.
     controller, state, tunables, pitch_min, pitch_max, style, filter_command, current_command, new, r#move, yaw,
-    pitch, buttons, _f, modifiers, crouch_held, stamina, stamina_exhausted, stamina_delay_left, batch_dirty, mark_dirty,
+    pitch, buttons, _f, modifiers, crouch_held, stamina, stamina_exhausted, stamina_delay_left, batch_dirty,
     // A rig.
     weapons, arsenal, _current, _slots, _switch_done_tick, _reloading, _ammo, _pools, def, ammo_type, magazine,
     fire_mode_index, fire_seq, fire_kind, mirrored, mirror_slot, mirror_switching, mirror_fired, mirror_fire_kind,
@@ -522,7 +522,7 @@ impl GSSimSeatWire {
             }
         }
         if !state.get(&n.batch_dirty).booleanize() {
-            state.call(&n.mark_dirty, &[]);
+            crate::map_warp::stale(&mut state);
         }
         Some(at)
     }

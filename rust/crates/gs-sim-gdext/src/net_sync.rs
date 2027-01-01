@@ -23,7 +23,6 @@ names!(Keys {
     stamina_delay_left,
     modifiers,
     batch_dirty,
-    mark_dirty,
     net_position,
     net_velocity,
     net_yaw,
@@ -54,7 +53,10 @@ fn cols_of(state: &Gd<Object>, k: &Keys) -> Option<PackedFloat64Array> {
 fn keep(state: &mut Gd<Object>, k: &Keys, cols: PackedFloat64Array) {
     write(state, &k.cols, cols);
     if !read::<bool>(state, &k.batch_dirty) {
-        state.call(&k.mark_dirty, &[]);
+        #[cfg(feature = "motor")]
+        crate::map_warp::stale(state);
+        #[cfg(not(feature = "motor"))]
+        state.call("mark_dirty", &[]);
     }
 }
 
