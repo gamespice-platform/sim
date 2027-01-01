@@ -83,7 +83,7 @@ fn kill_time(stage: &Obj, killer: i64, victim: i64) -> Option<f64> {
     let kills =
         ring.bind()
             .events_between(f64::NEG_INFINITY, f64::INFINITY, StringName::from("kill"));
-    for event in kills.iter_shared().rev() {
+    for event in kills.iter_shared().collect::<Vec<_>>().into_iter().rev() {
         let Some(data) = event
             .get("data")
             .and_then(|v| v.try_to::<VarDictionary>().ok())

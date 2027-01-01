@@ -4,8 +4,11 @@ use crate::game_frame::{float, num};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
 use godot::classes::{Camera3D, Texture2D, canvas_item::TextureFilter};
-use godot::global::HorizontalAlignment::{CENTER, RIGHT};
+use godot::global::HorizontalAlignment;
 use godot::prelude::*;
+
+const CENTER: HorizontalAlignment = HorizontalAlignment::CENTER;
+const RIGHT: HorizontalAlignment = HorizontalAlignment::RIGHT;
 
 static AMMO: Stock = Stock::new("gs_ammo_counter.gd", &["_rest", "_plate", "footprint"]);
 static FIRE: Stock = Stock::new(

@@ -112,7 +112,7 @@ pub(crate) fn pooled(
     } else {
         field(&profile, "dps") / field(&profile, "amount_mult").max(0.0001)
     };
-    table(&pool,"areas").set(id,&vdict!{"kind"=>kind,"at"=>at,"radius"=>r,"until"=>now+s,"since"=>now,"amount"=>paid,"owner"=>owner,"profile"=>&profile});
+    table(&pool,"areas").set(id,&vdict!{"kind"=>&kind,"at"=>at,"radius"=>r,"until"=>now+s,"since"=>now,"amount"=>paid,"owner"=>owner,"profile"=>&profile});
     pool.emit_signal("added", vslice![id, kind, at, r, s]);
     id
 }
@@ -161,7 +161,7 @@ pub(crate) fn near(horde: &Obj, at: Vector3, radius: f64) -> Vec<Obj> {
         return spawner
             .call("npcs_near", vslice![at, radius])
             .try_to::<AnyArray>()
-            .map_or_else(Vec::new, |list| {
+            .map_or_else(|_| Vec::new(), |list| {
                 list.iter_shared().filter_map(object).collect()
             });
     }

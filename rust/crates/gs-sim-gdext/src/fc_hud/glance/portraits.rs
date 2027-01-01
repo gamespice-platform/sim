@@ -1,5 +1,8 @@
 use super::*;
-use godot::global::HorizontalAlignment::{CENTER, LEFT};
+use godot::global::HorizontalAlignment;
+
+const CENTER: HorizontalAlignment = HorizontalAlignment::CENTER;
+const LEFT: HorizontalAlignment = HorizontalAlignment::LEFT;
 
 fn stat(piece: &mut Piece, mid: Vector2, tex: Option<&Gd<Texture2D>>, value: i64, tint: Color) {
     let words = GString::from(&value.to_string());

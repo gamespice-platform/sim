@@ -2,6 +2,7 @@
 mod host_calls;
 use super::{Obj, nodes::GSSimServerFrameNode, whole};
 use crate::game_frame::obj;
+use crate::any_dict::Opt;
 use crate::stock::Stock;
 use godot::classes::{Node, RefCounted};
 use godot::prelude::*;
@@ -185,7 +186,7 @@ pub(super) fn forget(envelope: &Obj, peer_id: i64) {
     let mut noted = fields(envelope, "_noted");
     for key in noted.keys_array().iter_shared() {
         if key.stringify().to_string().starts_with(&prefix) {
-            noted.remove(key);
+            noted.remove(&key);
         }
     }
 }
@@ -223,10 +224,10 @@ impl GSSimServerFrameNode {
         this: Gd<Self>,
         peer_id: i64,
         kind: StringName,
-        #[opt(default=VarDictionary::new())] payload: VarDictionary,
+        #[opt(default=Opt(VarDictionary::new()))] payload: Opt<VarDictionary>,
         #[opt(default = 0)] lane: i64,
     ) -> bool {
-        rpc(&mut this.upcast(), peer_id, &kind, payload, lane, false)
+        rpc(&mut this.upcast(), peer_id, &kind, payload.0, lane, false)
     }
 }
 #[derive(GodotClass)]
@@ -240,9 +241,9 @@ impl GSSimServerClientLink {
     fn send_kind(
         this: Gd<Self>,
         kind: StringName,
-        #[opt(default=VarDictionary::new())] payload: VarDictionary,
+        #[opt(default=Opt(VarDictionary::new()))] payload: Opt<VarDictionary>,
         #[opt(default = 0)] lane: i64,
     ) -> bool {
-        rpc(&mut this.upcast(), 1, &kind, payload, lane, true)
+        rpc(&mut this.upcast(), 1, &kind, payload.0, lane, true)
     }
 }

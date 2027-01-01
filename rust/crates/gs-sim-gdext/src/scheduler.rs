@@ -2,7 +2,7 @@
 //! and delivered after releasing it, since a finished job can submit more work immediately.
 use crate::names::{held, names, read, read_array, write};
 use crate::stock::Stock;
-use godot::classes::{Mutex, Time};
+use godot::classes::{RefCounted, Time};
 use godot::prelude::*;
 use std::rc::Rc;
 
@@ -65,17 +65,17 @@ fn finish(node: &mut Gd<Node>, job: &mut Gd<Object>, k: &Keys) {
 }
 
 fn frame(node: &mut Gd<Node>, k: &Keys) {
-    let Some(mut mutex) = held::<Mutex>(node, &k.mutex) else {
+    let Some(mut mutex) = held::<RefCounted>(node, &k.mutex) else {
         return;
     };
-    mutex.lock();
+    mutex.call("lock", &[]);
     let mut completed = read_array(node, &k.completed);
     let ready: Vec<_> = completed
         .iter_shared()
         .filter_map(|v| v.try_to::<Gd<Object>>().ok())
         .collect();
     completed.clear();
-    mutex.unlock();
+    mutex.call("unlock", &[]);
     for mut job in ready {
         finish(node, &mut job, k)
     }
@@ -122,11 +122,11 @@ fn frame(node: &mut Gd<Node>, k: &Keys) {
     let idle = if SCHEDULER.own(node) & 6 != 0 {
         node.call("is_idle", &[]).booleanize()
     } else {
-        mutex.lock();
+        mutex.call("lock", &[]);
         let idle = read_array(node, &k.thread).is_empty()
             && read::<i64>(node, &k.running) == 0
             && read_array(node, &k.completed).is_empty();
-        mutex.unlock();
+        mutex.call("unlock", &[]);
         idle
     };
     if idle {

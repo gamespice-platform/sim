@@ -152,7 +152,7 @@ fn worst(verdicts: &AnyArray) -> VarDictionary {
         if old
             .is_none_or(|old| verdict.get("category").to::<i64>() < old.get("category").to::<i64>())
         {
-            worst.set(&id, row);
+            worst.set(&id, &row);
         }
     }
     worst

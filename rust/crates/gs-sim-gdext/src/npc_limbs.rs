@@ -113,12 +113,12 @@ fn rest_points(path: &GString) -> VarDictionary {
                 out.set(&name, transform * sk.get_bone_global_rest(i).origin);
                 let parent = sk.get_bone_parent(i);
                 if parent >= 0 {
-                    out.set(format!("@{name}"), sk.get_bone_name(parent));
+                    out.set(format!("@{name}"), &sk.get_bone_name(parent));
                 }
             }
             break;
         }
-        nodes.extend(node.get_children().to_vec().into_iter().rev());
+        nodes.extend(node.get_children().iter_shared().collect::<Vec<_>>().into_iter().rev());
     }
     root.free();
     if !out.is_empty() {

@@ -196,7 +196,7 @@ fn box_data(boxes: &Obj, effect: &str) -> AnyDictionary {
         })
         .and_then(|e| e.get("data"))
         .and_then(|v| v.try_to().ok())
-        .unwrap_or_default()
+        .unwrap_or_else(crate::any_dict::no_dict)
 }
 
 pub(crate) fn properties(boxes: &Obj, id: &StringName) -> Option<AnyDictionary> {
@@ -581,7 +581,7 @@ impl Rates {
                 .and_then(|v| v.try_to::<AnyDictionary>().ok())
                 .and_then(|group| group.get(key))
                 .and_then(|v| v.try_to().ok())
-                .unwrap_or_default()
+                .unwrap_or_else(crate::any_dict::no_dict)
         };
         let scopes = [
             scope("types", &kind.to_string()),

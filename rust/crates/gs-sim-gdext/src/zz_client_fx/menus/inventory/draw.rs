@@ -373,7 +373,7 @@ fn chosen(menu: &mut Obj, look: &Obj, items: &[Item], selected: &StringName, hel
                 if owner.is_instance_valid() {
                     actions::act(&mut owner.clone(), action, &id);
                 }
-                Ok(Variant::nil())
+                Variant::nil()
             }),
         );
         controls.add_child(&button);
@@ -458,7 +458,7 @@ fn chosen(menu: &mut Obj, look: &Obj, items: &[Item], selected: &StringName, hel
                     if owner.is_instance_valid() {
                         actions::fit_item(&mut owner.clone(), &chosen, &mount, &id);
                     }
-                    Ok(Variant::nil())
+                    Variant::nil()
                 }),
             );
             line.add_child(&button);

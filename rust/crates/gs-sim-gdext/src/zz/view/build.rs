@@ -499,7 +499,7 @@ pub(crate) fn rest(view: &mut Gd<Script>, kind: &StringName, variant: i64) -> GS
             );
             let parent = skeleton.get_bone_parent(i);
             if parent >= 0 {
-                filed.set(format!("@{bone}"), skeleton.get_bone_name(parent));
+                filed.set(format!("@{bone}"), &skeleton.get_bone_name(parent));
             }
         }
     }

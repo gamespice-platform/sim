@@ -114,7 +114,7 @@ pub(crate) fn decode(payload: Variant) -> Option<Obj> {
         return Some(notice);
     };
     for (key, value) in bounded(&mut script.upcast(), &raw).iter_shared() {
-        let field = key.stringify();
+        let field = StringName::from(&key.stringify());
         if matches!(field.to_string().as_str(), "cue" | "topic") {
             notice.set(&field, &StringName::from(&value.stringify()).to_variant());
         } else {

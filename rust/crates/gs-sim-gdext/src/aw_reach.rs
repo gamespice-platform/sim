@@ -168,7 +168,7 @@ fn points(
 
 fn apply(mut arms: Gd<Node3D>, reach: Reach) {
     KEYS.with(|k| {
-        write(&mut arms, &k.pose, &reach.pose);
+        write(&mut arms, &k.pose, reach.pose.clone());
         write(&mut arms, &k.grip, reach.grip);
         write(&mut arms, &k.fore, reach.fore);
         write(&mut arms, &k.grip_axis, reach.grip_axis);

@@ -1,7 +1,9 @@
 use super::*;
 use crate::game_frame::float;
 use godot::classes::{HBoxContainer, IHBoxContainer};
-use godot::global::HorizontalAlignment::CENTER;
+use godot::global::HorizontalAlignment;
+
+const CENTER: HorizontalAlignment = HorizontalAlignment::CENTER;
 
 fn tag(p: &mut Piece) {
     let reveal = num(&p.clone().upcast(), "_reveal") as f32;

@@ -301,14 +301,14 @@ fn put_body(objective: &Obj, kind: usize, out: &mut VarDictionary) {
             let entry = any_dict::element(&entry);
             let of = |key: &str| entry.get(key).unwrap_or_default();
             let row = varray![int(&of("state")), &of("at"), &of("leader").stringify()];
-            packed.set(id.stringify(), &row);
+            packed.set(&id.stringify(), &row);
         }
         out.set("fw", &packed);
         out.set("rn", whole(objective, "_rescued"));
     } else if kind == HOLDOUT {
         let mut packed = VarDictionary::new();
         for (team, left) in dict(objective, "clocks").iter_shared() {
-            packed.set(team.stringify(), int(&left));
+            packed.set(&team.stringify(), int(&left));
         }
         out.set("cl", &packed);
     }
@@ -483,7 +483,7 @@ pub(crate) fn take_manager(manager: &mut Obj, wire: &VarDictionary) {
 fn ctf_body(ctf: &Obj) -> VarDictionary {
     let mut scores = VarDictionary::new();
     for (team, score) in dict(ctf, "scores").iter_shared() {
-        scores.set(team.stringify(), &score);
+        scores.set(&team.stringify(), &score);
     }
     let mut out = obj(ctf, "manager").map_or_else(VarDictionary::new, |mut m| manager_wire(&mut m));
     let mut state = VarDictionary::new();

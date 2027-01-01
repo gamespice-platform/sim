@@ -2,8 +2,11 @@ use super::ink::{self, CLEAR, DEFAULT, Piece, alpha, colour, label, plate, text,
 use super::paint::{i, n, on};
 use crate::stock::Stock;
 use godot::classes::{Texture2D, canvas_item::TextureFilter};
-use godot::global::HorizontalAlignment::{CENTER, RIGHT};
+use godot::global::HorizontalAlignment;
 use godot::prelude::*;
+
+const CENTER: HorizontalAlignment = HorizontalAlignment::CENTER;
+const RIGHT: HorizontalAlignment = HorizontalAlignment::RIGHT;
 
 pub(super) static SLOTS: Stock = Stock::new(
     "gs_loadout_bar.gd",

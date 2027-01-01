@@ -75,7 +75,7 @@ fn entity(rules: &Obj, world: &Obj, io: &Obj, mut node: Gd<Node>) -> Option<Obj>
                     }
                     let model = key(&mover, "model").to_string();
                     if let Some(id) = model.strip_prefix('*') {
-                        table.set(id.parse::<i64>().unwrap_or_default(), entry);
+                        table.set(id.parse::<i64>().unwrap_or_default(), &entry);
                     }
                 }
             }
@@ -161,7 +161,7 @@ fn label(rules: &Obj, node: &Obj, state: &StringName) -> GString {
         _ => "Use",
     };
     if duration(rules, state) > 0.0 {
-        format!("Hold to {}", text.to_lowercase()).into()
+        GString::from(&format!("Hold to {}", text.to_lowercase()))
     } else {
         text.into()
     }

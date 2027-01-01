@@ -7,6 +7,7 @@ use super::{
     nodes::GSSimServerFrameNode,
     packets, replicated, services, session_api, sessions, whole,
 };
+use crate::any_dict::Opt;
 use crate::{
     game_frame::obj,
     gs_net::{
@@ -536,24 +537,24 @@ impl GSSimServerFrameNode {
     fn kick(
         this: Gd<Self>,
         session: Option<Obj>,
-        #[opt(default=GString::from("Kicked"))] reason: GString,
-        #[opt(default=None)] why: Option<Obj>,
+        #[opt(default=&GString::from("Kicked"))] reason: GString,
+        #[opt(default=Opt(None::<Obj>))] why: Opt<Option<Obj>>,
     ) -> Option<Obj> {
         let _entered = crate::stock::entered(&this, "kick");
         let Some(mut session) = session else {
             return fail("invalid", "No such player.", "");
         };
-        kick(&mut this.upcast(), &mut session, &reason, why.as_ref())
+        kick(&mut this.upcast(), &mut session, &reason, why.0.as_ref())
     }
     #[func(gd_self)]
     fn _reject_session(
         this: Gd<Self>,
         mut session: Obj,
         reason: GString,
-        #[opt(default=None)] why: Option<Obj>,
+        #[opt(default=Opt(None::<Obj>))] why: Opt<Option<Obj>>,
     ) {
         let _entered = crate::stock::entered(&this, "_reject_session");
-        reject(&mut this.upcast(), &mut session, &reason, why.as_ref())
+        reject(&mut this.upcast(), &mut session, &reason, why.0.as_ref())
     }
     #[func(gd_self)]
     fn _reject_peer(this: Gd<Self>, peer_id: i64, reason: GString) {
@@ -574,10 +575,10 @@ impl GSSimServerFrameNode {
         this: Gd<Self>,
         peer_id: i64,
         reason: GString,
-        #[opt(default=None)] why: Option<Obj>,
+        #[opt(default=Opt(None::<Obj>))] why: Opt<Option<Obj>>,
     ) {
         let _entered = crate::stock::entered(&this, "_notify_peer_disconnect");
-        notify(&mut this.upcast(), peer_id, &reason, why.as_ref())
+        notify(&mut this.upcast(), peer_id, &reason, why.0.as_ref())
     }
     #[func(gd_self)]
     fn _disconnect_peer(this: Gd<Self>, peer_id: i64) {

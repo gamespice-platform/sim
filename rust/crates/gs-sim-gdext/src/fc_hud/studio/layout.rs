@@ -196,7 +196,7 @@ pub(super) fn place(view: &mut Obj, size: Vector2, k: f64) {
     let mut x = 40. * u;
     for m in mounts.iter_shared() {
         if !chips.contains_key(&m) {
-            chips.set(m, Rect2::new(Vector2::new(x, 128. * u), chip));
+            chips.set(&m, Rect2::new(Vector2::new(x, 128. * u), chip));
             x += chip.x + 14. * u;
         }
     }

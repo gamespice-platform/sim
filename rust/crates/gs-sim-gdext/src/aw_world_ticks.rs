@@ -170,7 +170,7 @@ impl GSSimAwWorldTicks {
 
     #[func(gd_self)]
     fn hand_step(this: Gd<Self>, mut model: Gun) {
-        let ticks = this.upcast();
+        let ticks: Ticker = this.upcast();
         KEYS.with(|k| {
             if obj(&model.clone().upcast(), "_awake_by")
                 .is_some_and(|owner| owner.instance_id() == ticks.instance_id())
@@ -283,7 +283,7 @@ fn step_resting(ticks: &Ticker, frame: i64, k: &Keys) {
 }
 
 fn idle(ticks: &Ticker, model: &mut Gun, k: &Keys) {
-    write(model, &k.idle_by, ticks);
+    write(model, &k.idle_by, ticks.clone());
     let mut idle: VarDictionary = read(ticks, &k.idle);
     idle.set(model.instance_id().to_i64(), true);
 }
@@ -345,7 +345,7 @@ fn hand_over(ticks: &Ticker, model: &mut Gun, k: &Keys) -> bool {
     waking.set(slot as usize, &*model);
     let count = read::<i64>(ticks, &k.count);
     write(&mut ticks.clone(), &k.count, count + 1);
-    write(model, &k.awake_by, ticks);
+    write(model, &k.awake_by, ticks.clone());
     write(model, &k.slot, slot);
     parts(&mut awake, model, slot, k);
     true
@@ -534,7 +534,7 @@ pub(crate) fn person(model: &mut Gun) -> Option<Gd<Object>> {
         for _ in 0..10 {
             let node = parent?;
             if node.has_method(&k.swing) && node.has_method(&k.hold) {
-                write(model, &k.owner, &node);
+                write(model, &k.owner, node.clone());
                 write(model, &k.owner_ok, true);
                 write(model, &k.grips, node.has_method(&k.support));
                 return Some(node.upcast());
@@ -853,7 +853,7 @@ pub(crate) fn arm_reach(model: &mut Gun, owner: &Gd<Object>) -> f64 {
         if model.get(&k.skeleton) != sk.to_variant() {
             let shoulder = sk.find_bone("UpperArm.L");
             let wrist = sk.find_bone("Middle1.L");
-            write(model, &k.skeleton, &sk);
+            write(model, &k.skeleton, sk.clone());
             write(
                 model,
                 &k.bones,

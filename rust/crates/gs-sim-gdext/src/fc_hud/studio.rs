@@ -108,7 +108,7 @@ pub struct GSSimFcAttachPanelNode {
 #[godot_api]
 impl ICanvasLayer for GSSimFcAttachPanelNode {
     fn process(&mut self, _delta: f64) {
-        let mut panel = self.to_gd().upcast::<Obj>();
+        let mut panel = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         let Some(mut menu) = obj(&panel, "menu") else {
             return;
@@ -426,7 +426,7 @@ fn keys(view: &mut Obj, event: Event) -> bool {
     true
 }
 fn mouse(control: &mut View, event: Event) {
-    let mut view = control.clone().upcast::<Obj>();
+    let mut view = control.clone().upcast::<Object>();
     if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
         view.set("_pad", &false.to_variant());
         if flag(&view, "_dragging") {
@@ -531,7 +531,7 @@ impl IControl for GSSimFcAttachStudioNode {
         if !control.is_visible_in_tree() {
             return;
         }
-        let mut view = control.clone().upcast::<Obj>();
+        let mut view = control.clone().upcast::<Object>();
         let blend = animate(&mut view, delta);
         layout::place(&mut view, control.get_size(), blend);
         if let Some(mut overlay) = child(&view, "_overlay") {

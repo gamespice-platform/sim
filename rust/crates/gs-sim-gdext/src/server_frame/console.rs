@@ -1,5 +1,6 @@
 //! Statement boundaries and quoted arguments are shared by the queued, stdin and remote consoles.
 use super::{Obj, admission::log, nodes::GSSimServerFrameNode, whole};
+use crate::any_dict::Opt;
 use crate::{
     game_frame::obj,
     gs_net::moderation::{fail, success},
@@ -304,10 +305,10 @@ impl GSSimServerFrameNode {
     fn execute(
         this: Gd<Self>,
         line: GString,
-        #[opt(default=None)] ctx_template: Option<Obj>,
+        #[opt(default=Opt(None::<Obj>))] ctx_template: Opt<Option<Obj>>,
     ) -> Option<Obj> {
         let _entered = crate::stock::entered(&this, "execute");
-        execute(&mut this.upcast(), &line, ctx_template.as_ref())
+        execute(&mut this.upcast(), &line, ctx_template.0.as_ref())
     }
     #[func(gd_self)]
     fn enqueue(this: Gd<Self>, line: GString) {

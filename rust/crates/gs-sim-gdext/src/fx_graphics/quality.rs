@@ -342,7 +342,7 @@ pub(super) fn refresh(node: &mut Gd<Node>) {
         let mut state = node.get("_state").to::<VarDictionary>();
         let values = node.get("values").to::<VarDictionary>();
         for (key, value) in values.iter_shared() {
-            state.set(key.stringify(), value);
+            state.set(&key.stringify(), &value);
         }
         state.set("prop_distance_effective", distance(node, hooks));
         state.set("dyn_scale", &node.get("dyn_scale"));

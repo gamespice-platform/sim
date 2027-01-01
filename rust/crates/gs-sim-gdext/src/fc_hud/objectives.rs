@@ -215,7 +215,8 @@ fn paint_points(cp: &mut Gd<Control>) {
             middle + (i as f32 - (rows.len() as f32 - 1.) * 0.5) * 50.,
             23.,
         );
-        emblem.set_position(at - emblem.get_size() * 0.5);
+        let size = emblem.get_size();
+        emblem.set_position(at - size * 0.5);
         let by = row.at("capturing").to::<i64>();
         let colour = tint(row.at("owner").to());
         let Some(mut mat) = emblem

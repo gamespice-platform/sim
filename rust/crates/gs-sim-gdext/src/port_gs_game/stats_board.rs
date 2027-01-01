@@ -190,7 +190,7 @@ impl Column {
         let text = stock
             .format
             .to_variant()
-            .evaluate(&value.to_variant(), VariantOperator::MODULE)
+            .evaluate(&value.to_variant(), VariantOperator::MODULO)
             .map(|text| text.stringify())
             .unwrap_or_default();
         if stock.unit.is_empty() {

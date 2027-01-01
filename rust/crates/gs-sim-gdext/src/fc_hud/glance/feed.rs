@@ -1,6 +1,8 @@
 use super::*;
 use godot::classes::canvas_item::TextureFilter;
-use godot::global::HorizontalAlignment::LEFT;
+use godot::global::HorizontalAlignment;
+
+const LEFT: HorizontalAlignment = HorizontalAlignment::LEFT;
 
 fn short(raw: &Variant) -> GString {
     let name = raw.stringify();

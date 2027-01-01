@@ -68,7 +68,7 @@ fn silence(server: &mut Obj, session: &Obj) -> f64 {
 }
 /// Seconds a session may say nothing: `sv_timeout`, or longer after a granted background announcement.
 pub(super) fn stock_silence(server: &Obj, session: Option<&Obj>) -> f64 {
-    let mut budget = obj(server, "_cv_timeout").map_or(0.0, |mut cvar| {
+    let mut budget: f64 = obj(server, "_cv_timeout").map_or(0.0, |mut cvar| {
         if CVAR.own(&cvar) != 0 {
             return cvar.call("get_float", &[]).to();
         }

@@ -285,7 +285,7 @@ impl Frame {
             if let Ok(player) = player.try_to::<Obj>()
                 && alive(&player)
                 && let Some(side) = sides
-                    .get(id)
+                    .get(&id)
                     .and_then(|v| v.try_to::<i64>().ok())
                     .filter(|s| *s == 1 || *s == 2)
             {

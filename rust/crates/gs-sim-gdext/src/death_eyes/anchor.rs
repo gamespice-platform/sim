@@ -58,7 +58,7 @@ pub(crate) fn ready(view: &mut Obj, victim: &mut Obj) {
     if let Ok(node) = victim.get("_crest").try_to::<Gd<Node>>()
         && node.is_instance_valid()
     {
-        for mesh in meshes(&node).chain(node.try_cast::<MeshInstance3D>().ok()) {
+        for mesh in meshes(&node).chain(node.clone().try_cast::<MeshInstance3D>().ok()) {
             if let Some(resource) = mesh.get_mesh() {
                 crest.push(&resource);
             }

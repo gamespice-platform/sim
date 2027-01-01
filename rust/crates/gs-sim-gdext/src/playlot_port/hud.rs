@@ -183,7 +183,7 @@ fn prop_count(hud: &Obj, props: &Obj, id: &Variant) -> String {
     let stack = owners
         .get(id)
         .and_then(|v| v.try_to::<AnyArray>().ok())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_array);
     let used = stack
         .iter_shared()
         .filter_map(|n| rows.get(&n))

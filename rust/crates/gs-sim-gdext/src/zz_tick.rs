@@ -769,7 +769,7 @@ impl GSSimZzTick {
             feature = "survivors",
             feature = "motor"
         ))]
-        if let Ok(native) = field
+        if let Ok(mut native) = field
             .get("_native")
             .try_to::<Gd<crate::prop_field::GSSimPropField>>()
         {

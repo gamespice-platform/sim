@@ -106,7 +106,7 @@ fn streak(p: &mut Piece, y: f32, w: f32) {
         p.call("streak_text", &[]).to()
     } else {
         p.get("streak_format")
-            .evaluate(&count.to_variant(), godot::builtin::VariantOperator::MODULE)
+            .evaluate(&count.to_variant(), godot::builtin::VariantOperator::MODULO)
             .unwrap_or_default()
             .stringify()
     };

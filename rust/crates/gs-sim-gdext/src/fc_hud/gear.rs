@@ -265,7 +265,7 @@ pub(super) fn throw_meter(frame: &mut Frame, delta: f64) -> f64 {
         .game
         .as_ref()
         .map(|game| game.get("knife_rules").to::<AnyDictionary>())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_dict);
     let knives = frame.game.as_ref().and_then(|game| obj(game, "knives"));
     let winding = frame.alive
         && frame.player.as_ref().is_some_and(|p| flag(p, "aim_held"))

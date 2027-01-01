@@ -187,7 +187,7 @@ impl GSSimPlaylotClientNode {
 
 /// A callable others poll about `client`: null once it is freed.
 fn polled(
-    name: &str,
+    name: &'static str,
     client: &Gd<GSSimPlaylotClientNode>,
     ask: impl Fn(&Obj) -> Variant + 'static,
 ) -> Callable {

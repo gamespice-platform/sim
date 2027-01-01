@@ -114,7 +114,7 @@ pub struct GSSimWeaponScopeNode {
     #[var(set=set_lens_scale)]
     #[init(val = 1.0)]
     lens_scale: f64,
-    #[export(range=(1,2,1))]
+    #[export(range=(1.0,2.0,1.0))]
     #[var(set=set_mode)]
     #[init(val = 1)]
     mode: i64,
@@ -291,7 +291,7 @@ impl INode3D for GSSimHumanoidFigureNode {
         use crate::figure_ticks::GSSimFigureTicks;
         let mut node = node;
         let engine = Engine::singleton();
-        node.set("_ticked_frame", &engine.get_process_frames().to_variant());
+        node.set("_ticked_frame", &(engine.get_process_frames() as i64).to_variant());
         let Ok(config) = node.get("_ticker_type").try_to::<Gd<Object>>() else {
             return;
         };

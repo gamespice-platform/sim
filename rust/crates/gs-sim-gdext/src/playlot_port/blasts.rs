@@ -19,6 +19,7 @@ use super::{child, flag, number, object, vector};
 use crate::gs_fx::lights::GSSimFxMeshPool;
 use crate::gs_weapon::grenade::GSSimGrenade;
 use crate::gs_weapon::grenade_effects::blast_seen;
+use crate::any_dict::Opt;
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
@@ -208,11 +209,11 @@ impl GSSimPlaylotProjectiles {
         this: Gd<Self>,
         spawn: Obj,
         owner_id: StringName,
-        #[opt(default=Variant::nil())] owner_rid: Variant,
+        #[opt(default=Opt(Variant::nil()))] owner_rid: Opt<Variant>,
         #[opt(default = 0)] serial: i64,
     ) -> Flying {
         crate::calls::hit("GSSimPlaylotProjectiles.launch");
-        launch(&this, spawn, owner_id, rid(&owner_rid), serial)
+        launch(&this, spawn, owner_id, rid(&owner_rid.0), serial)
     }
 
     /// Takes every spawn of a weapon's outcome, thrown by `owner_id` from the body `owner_rid`. A spawn's fuse and life
@@ -415,7 +416,7 @@ impl GSSimPlaylotProjectiles {
         damage: f64,
         owner_id: StringName,
         distance: f64,
-        #[opt(default=Variant::nil())] at: Variant,
+        #[opt(default=Opt(Variant::nil()))] at: Opt<Variant>,
     ) {
         crate::calls::hit("GSSimPlaylotProjectiles.hurt");
         let game = child(&this.upcast(), "game");
@@ -425,7 +426,7 @@ impl GSSimPlaylotProjectiles {
             damage,
             &owner_id,
             distance,
-            at.try_to::<Vector3>().ok(),
+            at.0.try_to::<Vector3>().ok(),
         );
     }
 

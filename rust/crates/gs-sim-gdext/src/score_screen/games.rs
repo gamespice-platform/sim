@@ -79,7 +79,7 @@ pub(super) fn search(control: Gd<Control>, event: Gd<InputEvent>) {
     {
         return;
     }
-    if let Ok(mut search) = owner.get("_search_box").try_to::<LineEdit>() {
+    if let Ok(mut search) = owner.get("_search_box").try_to::<Gd<LineEdit>>() {
         search.grab_focus();
         search.select_all();
     }

@@ -247,10 +247,10 @@ pub(super) fn splashes(client: &mut Obj) {
         client.set("_wet_source", &source);
         client.set("_wet_size", &(liquids.len() as i64).to_variant());
     }
-    let props = child(&game, "props").map(live_props).unwrap_or_default();
+    let props = child(&game, "props").map(live_props).unwrap_or_else(crate::any_dict::no_array);
     let nets = child(client, "bridge")
         .map(|bridge| bridge.get("_prop_nets").to())
-        .unwrap_or_default();
+        .unwrap_or_else(crate::any_dict::no_dict);
     let points = native
         .bind_mut()
         .splashes(game.get("players").to(), props, nets);

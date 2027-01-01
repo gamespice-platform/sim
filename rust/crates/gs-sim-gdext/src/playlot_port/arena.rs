@@ -167,7 +167,7 @@ impl GSSimPlaylotArenaNode {
         victim: StringName,
         amount: f64,
         distance: f64,
-        #[opt(default=StringName::from(CHEST))] group: StringName,
+        #[opt(default=&StringName::from(CHEST))] group: StringName,
         #[opt(default = false)] admin: bool,
     ) -> Option<Obj> {
         crate::calls::hit("GSSimPlaylotArenaNode.hurt");

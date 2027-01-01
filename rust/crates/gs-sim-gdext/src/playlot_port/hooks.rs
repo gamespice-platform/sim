@@ -178,7 +178,7 @@ fn doll_parts(
     } else {
         yard.call("live", &[])
             .try_to::<AnyArray>()
-            .unwrap_or_default()
+            .unwrap_or_else(|_| crate::any_dict::no_array())
     };
     for doll in dolls.iter_shared() {
         let Some(mut doll) = super::object(&doll) else {

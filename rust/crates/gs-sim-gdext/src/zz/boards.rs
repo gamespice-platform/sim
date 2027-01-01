@@ -186,7 +186,7 @@ fn tell(game: &mut Obj) {
             entry(&map, "_barricades", &id.stringify())
                 .map_or(Aabb::default(), |board| board.at("bounds").to())
         };
-        standing.set(id, bounds);
+        standing.set(&id, bounds);
     }
     if HORDE.own(&horde) & 8 != 0 {
         horde.call("set_barricades", vslice![standing]);
@@ -196,7 +196,7 @@ fn tell(game: &mut Obj) {
     boards.clear();
     for (id, raw) in standing.iter_shared() {
         let bounds = raw.to::<Aabb>();
-        boards.set(id, &vdict! {"bounds"=>bounds,"centre"=>bounds.center()});
+        boards.set(&id, &vdict! {"bounds"=>bounds,"centre"=>bounds.center()});
     }
     horde.set("_barricades_reach", &(-1.0f64).to_variant());
     refresh(&mut horde);

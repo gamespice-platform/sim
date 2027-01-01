@@ -113,8 +113,8 @@ fn air(hud: &Obj, game: &Obj, me: &Obj) {
     if let Some(mut fill) = rect(hud, "_air_fill") {
         fill.set_visible(show && fraction > 0.0);
         if show {
-            let left = fill.get_offset(godot::global::Side::LEFT);
-            fill.set_offset(godot::global::Side::RIGHT, left + 200.0 * fraction);
+            let left = fill.get_offset(godot::builtin::Side::LEFT);
+            fill.set_offset(godot::builtin::Side::RIGHT, left + 200.0 * fraction);
             fill.set_color(if fraction > 0.0 {
                 Color::from_rgb(0.55, 0.85, 1.0)
             } else {
@@ -221,10 +221,10 @@ fn hurt(hud: &Obj, delta: f64) {
         color.a = (left / 1.2).clamp(0.0, 1.0) as f32 * 0.7;
         rect.set_color(color);
         // Offsets, not a position: the marks are anchored to the middle of the screen.
-        rect.set_offset(godot::global::Side::LEFT, x);
-        rect.set_offset(godot::global::Side::TOP, y);
-        rect.set_offset(godot::global::Side::RIGHT, x + w);
-        rect.set_offset(godot::global::Side::BOTTOM, y + h);
+        rect.set_offset(godot::builtin::Side::LEFT, x);
+        rect.set_offset(godot::builtin::Side::TOP, y);
+        rect.set_offset(godot::builtin::Side::RIGHT, x + w);
+        rect.set_offset(godot::builtin::Side::BOTTOM, y + h);
     }
 }
 

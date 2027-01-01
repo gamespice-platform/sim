@@ -97,7 +97,7 @@ pub(super) fn saved(client: &mut Obj) -> VarDictionary {
             .call("get_string", vslice![StringName::from(SETTING)])
             .stringify();
         for (key, value) in parse(&text).iter_shared() {
-            saved.set(&key, value);
+            saved.set(&key, &value);
         }
     }
     saved
@@ -164,7 +164,7 @@ pub(crate) fn wear(client: &mut Obj) {
                 if let Ok(mut arsenal) = Gd::<Object>::try_from_instance_id(handle) {
                     fitting::apply_saved(&mut arsenal, &saved);
                 }
-                Ok(Variant::nil())
+                Variant::nil()
             }),
         );
     }

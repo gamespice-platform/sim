@@ -22,7 +22,7 @@ fn weapon_ids(client: &Obj) -> Vec<StringName> {
     };
     game.get("weapons")
         .try_to::<AnyArray>()
-        .unwrap_or_default()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
         .iter_shared()
         .filter_map(|def| object(&def)?.get("id").try_to().ok())
         .collect()

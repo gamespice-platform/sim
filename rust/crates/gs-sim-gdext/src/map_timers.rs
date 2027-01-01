@@ -104,7 +104,7 @@ fn arm(io: &mut Obj, node: &mut Obj) {
     let generation = generation(node);
     node.set("_armed", &true.to_variant());
     let delay = interval(io, node).max(1.0 / number(io, "rate"));
-    queue(io, node, "__timer", generation.to_string().into(), delay);
+    queue(io, node, "__timer", GString::from(&generation.to_string()), delay);
 }
 
 fn timer(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor: &Variant) -> bool {
@@ -163,12 +163,12 @@ fn beats(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor: &Vari
                 vdict! {"entity":&node.get("index"),"beat":count,"bar":(count-1)/per,
                 "in_bar":in_bar,"downbeat":in_bar==0,"bpm":bpm},
             );
-            output(io, node, "OnBeat", actor.clone(), count.to_string().into());
+            output(io, node, "OnBeat", actor.clone(), GString::from(&count.to_string()));
             queue(
                 io,
                 node,
                 "__beat",
-                whole(node, "_gen").to_string().into(),
+                GString::from(&whole(node, "_gen").to_string()),
                 60.0 / bpm,
             );
         }
@@ -195,7 +195,7 @@ fn arm_beat(io: &mut Obj, node: &mut Obj) {
             io,
             node,
             "__beat",
-            generation_id.to_string().into(),
+            GString::from(&generation_id.to_string()),
             60.0 / bpm,
         );
     }
@@ -261,12 +261,12 @@ fn run(io: &mut Obj, node: &mut Obj, seconds: f64) {
                 io,
                 node,
                 "__mark",
-                format!("{generation_id}:{mark}").into(),
+                GString::from(&format!("{generation_id}:{mark}")),
                 seconds - mark as f64,
             );
         }
     }
-    queue(io, node, "__end", generation_id.to_string().into(), seconds);
+    queue(io, node, "__end", GString::from(&generation_id.to_string()), seconds);
     announce(io, node);
 }
 

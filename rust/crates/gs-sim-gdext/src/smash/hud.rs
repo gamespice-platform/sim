@@ -106,7 +106,7 @@ fn tilt(hud: &Obj, blind: bool) {
     let tilt = deck.get("lean").to::<Vector2>().length();
     let fraction =
         (tilt / (num(&config, "platform_collapse_lean").max(0.001) as f32)).clamp(0., 1.);
-    fill.set_offset(godot::global::Side::RIGHT, -150.0 + 300.0 * fraction);
+    fill.set_offset(godot::builtin::Side::RIGHT, -150.0 + 300.0 * fraction);
     let color = if tilt >= 0.244 {
         Color::from_rgba(0.92, 0.28, 0.26, 0.95)
     } else {

@@ -294,7 +294,7 @@ fn drive(entity: &mut Obj, own: u32, direction: Vector3, speed: f64, delta: f64,
 pub(super) fn stock_target(entity: &mut Obj) -> Option<Gd<Node3D>> {
     KEYS.with(|k| {
         let game = alive::<Object>(entity, &k.game)?;
-        let npc = held::<Object>(entity, &k.npc)?;
+        let mut npc = held::<Object>(entity, &k.npc)?;
         let mut senses = alive::<Object>(&game, &k.npc_senses)?;
         let mut id: StringName = read(entity, &k.target_known);
         let looked = read::<bool>(entity, &k.ticking)

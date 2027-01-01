@@ -287,7 +287,7 @@ fn kinds(envelope: &Obj, required: bool) -> PackedStringArray {
     keys.sort();
     let mut out = PackedStringArray::new();
     for key in keys {
-        out.push(&GString::from(key))
+        out.push(&GString::from(&key))
     }
     out
 }

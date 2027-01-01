@@ -1,4 +1,5 @@
 use super::{Obj, nodes::GSSimServerFrameNode, whole};
+use crate::any_dict::Opt;
 use crate::stock::Stock;
 use godot::classes::{Script, Time};
 use godot::prelude::*;
@@ -69,16 +70,16 @@ impl GSSimServerFrameNode {
     fn fire(
         this: Gd<Self>,
         name: GString,
-        #[opt(default=VarDictionary::new())] data: VarDictionary,
+        #[opt(default=Opt(VarDictionary::new()))] data: Opt<VarDictionary>,
     ) -> Option<Obj> {
-        run(&mut this.upcast(), &name, data)
+        run(&mut this.upcast(), &name, data.0)
     }
     #[func(gd_self)]
     fn notify(
         this: Gd<Self>,
         name: GString,
-        #[opt(default=VarDictionary::new())] data: VarDictionary,
+        #[opt(default=Opt(VarDictionary::new()))] data: Opt<VarDictionary>,
     ) {
-        fire(&mut this.upcast(), &name.to_string(), data);
+        fire(&mut this.upcast(), &name.to_string(), data.0);
     }
 }

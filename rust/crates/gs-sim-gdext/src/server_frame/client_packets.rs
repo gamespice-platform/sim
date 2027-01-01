@@ -130,7 +130,7 @@ fn page(link: &mut Obj, packet: VarDictionary) {
     }
     for key in held.keys_array().iter_shared() {
         if key.try_to::<i64>().is_ok_and(|k| k >= count) {
-            held.remove(key);
+            held.remove(&key);
         }
     }
     board.set("players", &rows);
@@ -310,7 +310,7 @@ impl GSSimServerClientLink {
             if before.get(&name).is_none_or(|v| v.stringify() != value) {
                 changed.push(name.clone())
             }
-            next.set(&name, value);
+            next.set(&name, &value);
         }
         link.set("replicated_cvars", &next.to_variant());
         if !skipped.is_empty() {

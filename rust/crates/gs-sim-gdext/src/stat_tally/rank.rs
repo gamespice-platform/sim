@@ -74,7 +74,7 @@ fn combine(rank: &Obj, id: &Variant, session: &Obj, schema: Option<Obj>) -> Opti
             return None;
         }
         for (key, value) in base.get("values").to::<VarDictionary>().iter_shared() {
-            merged.set(key.stringify(), float(&value));
+            merged.set(&key.stringify(), float(&value));
         }
     }
     for (id, reading) in session.get("values").to::<VarDictionary>().iter_shared() {

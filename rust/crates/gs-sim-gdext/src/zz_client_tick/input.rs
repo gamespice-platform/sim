@@ -112,7 +112,7 @@ fn select(c: &mut Obj, key: i64) {
         let assigned = items
             .get("assigned")
             .try_to::<AnyDictionary>()
-            .unwrap_or_default();
+            .unwrap_or_else(|_| crate::any_dict::no_dict());
         if let Some(id) = assigned.get(key).filter(|v| !v.stringify().is_empty()) {
             let field = if id.stringify() == "medkit" {
                 "medkits"

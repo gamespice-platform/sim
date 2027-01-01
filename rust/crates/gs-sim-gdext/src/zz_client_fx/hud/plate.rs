@@ -1,7 +1,7 @@
 //! Native health plate, team, stamina and use cues.
 use super::{Obj, flag, int, num, obj, player, rect, zz_asks};
+use godot::builtin::Side;
 use godot::classes::{CanvasItem, ColorRect, Control, Label, Time};
-use godot::global::Side;
 use godot::prelude::*;
 
 fn key(action: &str) -> GString {

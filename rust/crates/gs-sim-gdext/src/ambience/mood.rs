@@ -196,7 +196,7 @@ fn start(layer: &mut Obj, id: StringName, retry: bool) {
             let volume = float(&bed.at("volume")) * num(&mood, "volume");
             voices.set(
                 handle,
-                &vdict! {"id":name,"target":1f64,"gain":if fade>0.{0.}else{1.},"volume":volume},
+                &vdict! {"id":&name,"target":1f64,"gain":if fade>0.{0.}else{1.},"volume":volume},
             );
         }
     }

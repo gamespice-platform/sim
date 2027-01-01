@@ -135,7 +135,7 @@ fn sync(bar: &mut Gd<Control>) {
         let (texture, retry) = picture(bar, &id, horizontal);
         pending |= retry;
         let slot = row.at("slot");
-        scratch.push(&vdict!{"key"=>row.get("key").unwrap_or_else(||slot.clone()),"icon"=>&texture,"name"=>row.at("name"),"id"=>&id,"selected"=>slot.to::<i64>()==current}.to_variant());
+        scratch.push(&vdict!{"key"=>&row.get("key").unwrap_or_else(||slot.clone()),"icon"=>&texture,"name"=>&row.at("name"),"id"=>&id,"selected"=>slot.to::<i64>()==current}.to_variant());
     }
     bar.set("_icons_pending", &pending.to_variant());
     if !godot::global::is_equal_approx(num(&bar.clone().upcast(), "stack_pitch"), pitch) {

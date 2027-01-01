@@ -194,15 +194,15 @@ pub(super) fn drag(menu: &Obj, control: &mut Gd<Control>, id: &StringName, on: &
     let item = id.clone();
     let source = Callable::from_fn("inventory_drag", move |_| {
         if item.is_empty() || !owner.is_instance_valid() {
-            return Ok(Variant::nil());
+            return Variant::nil();
         }
         let Ok(mut control) = owner.clone().try_cast::<Control>() else {
-            return Ok(Variant::nil());
+            return Variant::nil();
         };
         let state = owner.get("_state").to::<VarDictionary>();
         let rows = carried(&owner, &state);
         let Some(row) = rows.iter().find(|row| row.id == item) else {
-            return Ok(Variant::nil());
+            return Variant::nil();
         };
         let mut label = Label::new_alloc();
         label.set_text(&row.title(&owner));
@@ -210,7 +210,7 @@ pub(super) fn drag(menu: &Obj, control: &mut Gd<Control>, id: &StringName, on: &
             label.add_theme_color_override("font_color", look.get("accent").to());
         }
         control.set_drag_preview(&label);
-        Ok(vdict! {"zz_inv"=>&item}.to_variant())
+        vdict! {"zz_inv"=>&item}.to_variant()
     });
     let target = on.to_owned();
     let can = Callable::from_fn("inventory_can_drop", move |args| {
@@ -218,7 +218,7 @@ pub(super) fn drag(menu: &Obj, control: &mut Gd<Control>, id: &StringName, on: &
             .get(1)
             .and_then(|data| dragged(data))
             .is_some_and(|id| can_drop(&id, &target));
-        Ok(result.to_variant())
+        result.to_variant()
     });
     let owner = menu.clone();
     let target = on.to_owned();
@@ -229,7 +229,7 @@ pub(super) fn drag(menu: &Obj, control: &mut Gd<Control>, id: &StringName, on: &
         {
             drop_item(&mut owner.clone(), &id, &target);
         }
-        Ok(Variant::nil())
+        Variant::nil()
     });
     control.set_drag_forwarding(&source, &can, &drop);
 }
@@ -247,7 +247,7 @@ pub(super) fn wire(menu: &Obj, button: &mut Gd<Button>, id: &StringName, target:
             if owner.is_instance_valid() {
                 select(&mut owner.clone(), &chosen);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         }),
     );
     let owner = menu.clone();
@@ -264,7 +264,7 @@ pub(super) fn wire(menu: &Obj, button: &mut Gd<Button>, id: &StringName, target:
             {
                 popup(&mut owner.clone(), &chosen);
             }
-            Ok(Variant::nil())
+            Variant::nil()
         }),
     );
 }

@@ -1,8 +1,11 @@
 use super::ink::{self, DEFAULT, Piece, alpha, colour, label, plate, text, width};
 use super::paint::{i, n, on};
 use crate::stock::Stock;
-use godot::global::HorizontalAlignment::{CENTER, RIGHT};
+use godot::global::HorizontalAlignment;
 use godot::prelude::*;
+
+const CENTER: HorizontalAlignment = HorizontalAlignment::CENTER;
+const RIGHT: HorizontalAlignment = HorizontalAlignment::RIGHT;
 
 pub(super) static PROMPT: Stock = Stock::new("gs_key_prompt.gd", &["footprint", "_total"]);
 pub(super) static HINT: Stock = Stock::new("gs_key_hints.gd", &["footprint", "_row_width"]);

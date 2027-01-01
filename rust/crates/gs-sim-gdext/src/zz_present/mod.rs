@@ -87,7 +87,7 @@ pub(crate) fn atlas_of(player: &Gd<Object>) -> Option<GString> {
         && let Ok(parts) = avatar.get("parts").try_to::<VarDictionary>()
     {
         chosen = parts
-            .get(constants.get("SLOT_SKIN")?)
+            .get(&constants.get("SLOT_SKIN")?)
             .and_then(|id| id.try_to().ok())
             .unwrap_or_default();
     }
