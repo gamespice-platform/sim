@@ -1,6 +1,7 @@
 //! Shared input gates for screen stacks, chat, console focus and pointer modals.
 use crate::game_frame::obj;
 use crate::stock::Stock;
+use godot::classes::Control;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;

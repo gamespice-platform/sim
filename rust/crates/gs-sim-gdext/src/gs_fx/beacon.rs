@@ -209,7 +209,8 @@ fn build(marker: &mut Gd<Node3D>) {
         marker.set("_voice", &voice.to_variant());
     }
     if marker.get("_phase").to::<f64>() < 0.0 {
-        marker.set("_phase", &marker.get("period"));
+        let phase_now = marker.get("period");
+        marker.set("_phase", &phase_now);
     }
     marker.set("_built", &true.to_variant());
 }

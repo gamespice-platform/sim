@@ -1114,7 +1114,8 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
         if crate::zz_own::says_again(&body, &["set_flag"]) {
             body.call("set_flag", vslice![bit, true]);
         } else {
-            body.set("flags", &(int(&body, "flags") | bit).to_variant());
+            let flags_now = (int(&body, "flags") | bit).to_variant();
+            body.set("flags", &flags_now);
         }
     }
     let scale = num(horde, "wave_health_scale");

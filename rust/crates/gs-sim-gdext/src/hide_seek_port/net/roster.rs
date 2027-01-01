@@ -111,7 +111,7 @@ pub(crate) fn admit(bridge: &mut Obj, peer: i64) {
 pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reader) -> bool {
     match kind {
         0 => hello(bridge, game, r),
-        1 | 16 => roster::mapped(bridge, game, r, kind == 16),
+        1 | 16 => roster::map_stream(bridge, game, r, kind == 16),
         2 => joined(bridge, game, r),
         3 => left(bridge, game, r),
         6 => roster::round(bridge, game, r),
@@ -252,7 +252,7 @@ impl GSSimHsBridge {
         if let Some(mut game) = obj(&bridge, "game") {
             reader
                 .bind_mut()
-                .cursor(|r| roster::mapped(&mut bridge, &mut game, r, false));
+                .cursor(|r| roster::map_stream(&mut bridge, &mut game, r, false));
         }
     }
     #[func(gd_self)]
@@ -383,7 +383,7 @@ impl GSSimHsBridge {
         if let Some(mut game) = obj(&bridge, "game") {
             reader
                 .bind_mut()
-                .cursor(|r| roster::mapped(&mut bridge, &mut game, r, true));
+                .cursor(|r| roster::map_stream(&mut bridge, &mut game, r, true));
         }
     }
     #[func(gd_self)]

@@ -303,11 +303,12 @@ fn icon(p: &mut Piece, draw: bool) -> Rect2 {
     if ICON.own(p) & 2 != 0 {
         p.call("_apply_filter", &[]);
     } else {
-        p.set_texture_filter(if on(p, "smooth") {
+        let smooth = if on(p, "smooth") {
             TextureFilter::LINEAR_WITH_MIPMAPS
         } else {
             TextureFilter::NEAREST
-        });
+        };
+        p.set_texture_filter(smooth);
     }
     if on(p, "show_plate") {
         plate(p, rect, DEFAULT, 9, DEFAULT, 1);

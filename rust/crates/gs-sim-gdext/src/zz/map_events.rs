@@ -410,7 +410,8 @@ pub(crate) fn decide(game: &mut Obj, won: bool, why: &GString) {
         let hold = crate::zz_asks::is_survival(game);
         for mut player in active(game) {
             let added = if zz_survivor::is_up(&player) { 15 } else { 10 };
-            player.set("points", &(int(&player, "points") + added).to_variant());
+            let points_now = (int(&player, "points") + added).to_variant();
+            player.set("points", &points_now);
             if let Some(mut progress) = obj(game, "progress") {
                 super::progress::survived(&mut progress, &player.get("player_id"), hold);
             }

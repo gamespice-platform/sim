@@ -290,7 +290,8 @@ pub(crate) fn reload(lane: &mut Obj, boxes: Array<Aabb>) {
         lane.set("_boxes", &boxes.to_variant());
         lane.set("_box_count", &(boxes.len() as i64).to_variant());
         after.set("_mechanics_id", &(-1i64).to_variant());
-        lane.set("loads", &(int(lane, "loads") + 1).to_variant());
+        let loads = (int(lane, "loads") + 1).to_variant();
+        lane.set("loads", &loads);
         water.bind_mut().load(boxes);
     } else {
         lane.call("reload_water", vslice![boxes]);

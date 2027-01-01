@@ -283,7 +283,7 @@ fn measured(
                 let measured = zee_measure(fit, weapon, holder, forward);
                 line = vdict! {"rear"=>rear,"front"=>rear+forward.normalized_or_zero()*0.2,"back"=>&measured.get("back").unwrap_or_else(||rear.to_variant())};
             } else {
-                line = own(
+                line = self::own(
                     weapon,
                     holder,
                     forward,
@@ -309,7 +309,7 @@ fn measured(
             let rear = basis.inverse()
                 * (Vector3::FORWARD * art.get("aim_eye_relief").to::<f64>() as f32
                     - art.get("aim_offset").to::<Vector3>());
-            line = own(
+            line = self::own(
                 weapon,
                 holder,
                 forward,

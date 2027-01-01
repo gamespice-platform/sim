@@ -74,7 +74,7 @@ impl GSSimSkinMesh {
                 .unwrap_or_default();
             let index = read(ArrayType::INDEX)
                 .try_to::<PackedInt32Array>()
-                .unwrap_or_else(|| {
+                .unwrap_or_else(|_| {
                     PackedInt32Array::from((0..verts.len() as i32).collect::<Vec<_>>().as_slice())
                 });
             if !sorter.bind_mut().add(

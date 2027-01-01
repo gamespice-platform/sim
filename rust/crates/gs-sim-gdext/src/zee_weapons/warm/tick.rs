@@ -23,7 +23,8 @@ fn release(warm: &mut Warm) {
         return;
     }
     warm.set("_holding", &false.to_variant());
-    warm.set("held_built", &warm.get("built"));
+    let held_built = warm.get("built");
+    warm.set("held_built", &held_built);
     let spent = Time::singleton().get_ticks_msec() as i64 - count(warm, "_began_msec");
     warm.set("_held_msec", &spent.to_variant());
     let key = StringName::from("weapons");
@@ -56,7 +57,8 @@ pub(super) fn to_play(warm: &mut Warm) {
     warm.set("_arts", &later.duplicate_shallow().to_variant());
     later.clear();
     warm.set("_next", &0i64.to_variant());
-    warm.set("_wait_frames", &warm.get("play_delay_frames"));
+    let wait_frames_value = warm.get("play_delay_frames");
+    warm.set("_wait_frames", &wait_frames_value);
 }
 
 fn pending() -> bool {
@@ -139,7 +141,8 @@ fn open(gate: &mut Obj) -> bool {
 
 pub(super) fn play(this: &Gd<GSSimZeeWarm>, warm: &mut Warm, gate: &mut Obj) {
     if !open(gate) || pending() {
-        warm.set("_wait_frames", &warm.get("play_delay_frames"));
+        let wait_frames_now = warm.get("play_delay_frames");
+        warm.set("_wait_frames", &wait_frames_now);
         return;
     }
     if count(warm, "_wait_frames") > 0 {
@@ -193,7 +196,8 @@ pub(super) fn play(this: &Gd<GSSimZeeWarm>, warm: &mut Warm, gate: &mut Obj) {
         art
     };
     prepare::build(warm, art);
-    warm.set("_wait_frames", &warm.get("play_gap_frames"));
+    let wait_frames = warm.get("play_gap_frames");
+    warm.set("_wait_frames", &wait_frames);
 }
 
 pub(super) fn frame(this: &Gd<GSSimZeeWarm>, warm: &mut Warm) {

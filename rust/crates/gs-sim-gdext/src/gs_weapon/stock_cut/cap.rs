@@ -427,5 +427,6 @@ pub(super) fn add(mesh: &mut Gd<ArrayMesh>, rim: &Loop, z: f32, least_y: f32, tu
         super::super::finish::detail(&mut base, 0.35, 9.0, false);
     }
     mat.set("resource_name", &"ads_cap".to_variant());
-    mesh.surface_set_material(mesh.get_surface_count() - 1, &mat);
+    let material = mesh.get_surface_count() - 1;
+    mesh.surface_set_material(material, &mat);
 }

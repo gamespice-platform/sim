@@ -116,7 +116,8 @@ fn merge(source: &Model) -> Model {
                 continue;
             }
             if let Some(material) = surface.material.as_ref() {
-                mesh.surface_set_material(mesh.get_surface_count() - 1, material);
+                let material_now = mesh.get_surface_count() - 1;
+                mesh.surface_set_material(material_now, material);
             }
         }
         if mesh.get_surface_count() == 0 {

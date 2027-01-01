@@ -166,9 +166,10 @@ fn bots(mut bots: Obj, delta: f64) {
         num(&bots, "SETTLE_RADIUS"),
     );
     if let Some(mut route) = obj(&bots, "AirdriftRouteBot") {
+        let native_driven = (whole(&route, "native_driven") + count).to_variant();
         route.set(
             "native_driven",
-            &(whole(&route, "native_driven") + count).to_variant(),
+            &native_driven,
         );
     }
 }
@@ -293,7 +294,8 @@ fn props(game: &Obj, players: &AnyDictionary, delta: f64) {
         return;
     };
     if let Some(mut spawner) = obj(&props, "spawner") {
-        spawner.set("_now", &(num(&spawner, "_now") + delta).to_variant());
+        let now = (num(&spawner, "_now") + delta).to_variant();
+        spawner.set("_now", &now);
     }
     #[cfg(feature = "net_pull_batch")]
     if let Ok(hands) = props

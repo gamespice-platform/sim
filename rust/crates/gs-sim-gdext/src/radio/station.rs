@@ -212,7 +212,8 @@ fn advance(station: &mut Obj, start: f64) {
     if hooks & 32 != 0 {
         station.call("_bump", &[]);
     } else {
-        station.set("rev", &(whole(station, "rev") + 1).to_variant());
+        let rev_now = (whole(station, "rev") + 1).to_variant();
+        station.set("rev", &rev_now);
     }
     if id.is_empty() {
         station.set("running", &false.to_variant());

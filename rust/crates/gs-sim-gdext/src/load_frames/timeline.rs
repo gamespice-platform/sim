@@ -17,7 +17,8 @@ pub(crate) fn mark(script: &Obj, label: &str, detail: Variant) {
 }
 
 fn bump(owner: &mut Obj, key: &str, amount: i64) {
-    owner.set(key, &(whole(owner, key) + amount).to_variant());
+    let raised = (whole(owner, key) + amount).to_variant();
+    owner.set(key, &raised);
 }
 
 fn record(owner: &mut Obj, script: &Obj, now: i64, settling: bool) {
@@ -59,9 +60,10 @@ fn advance(node: &mut Gd<Node>) {
             owner.set("_settle_until", &0i64.to_variant());
             node.set_process(false);
             if flag(&owner, "_trace_load") {
+                let trace_left = whole(&owner, "_trace_left").min(1).to_variant();
                 owner.set(
                     "_trace_left",
-                    &whole(&owner, "_trace_left").min(1).to_variant(),
+                    &trace_left,
                 );
             }
             owner.call_deferred(

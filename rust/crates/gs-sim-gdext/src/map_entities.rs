@@ -528,9 +528,10 @@ fn relay(io: &mut Obj, node: &mut Obj, name: &str, actor: &Variant) -> bool {
         "trigger" => {
             if flag(node, "enabled") && !flag(node, "_spent") {
                 output(io, node, "OnTrigger", actor.clone(), GString::new());
+                let spent = ((key(node, "spawnflags").to_float() as i64) & 1 != 0).to_variant();
                 node.set(
                     "_spent",
-                    &((key(node, "spawnflags").to_float() as i64) & 1 != 0).to_variant(),
+                    &spent,
                 );
             }
         }

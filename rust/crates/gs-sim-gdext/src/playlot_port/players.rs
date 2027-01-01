@@ -132,7 +132,7 @@ impl GSSimPlaylotPlayers {
                 rows = None;
             }
         }
-        let around = hulls.as_ref().filter(|_| lagged).to_variant();
+        let around = hulls.clone().filter(|_| lagged).to_variant();
         let gathered = self.gather(
             seated,
             ids.clone(),

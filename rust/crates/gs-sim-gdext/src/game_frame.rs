@@ -436,8 +436,8 @@ impl GSSimGameFrame {
     }
 
     /// Whether [param client]'s input should be off: covered, a menu open, typing, or busy.
-    #[func(gd_self)]
-    fn blocked(_this: Gd<Self>, mut client: Obj) -> bool {
+    #[func(gd_self, rename = blocked)]
+    fn blocked_call(_this: Gd<Self>, mut client: Obj) -> bool {
         crate::calls::hit("GSSimGameFrame.blocked");
         Self::blocks(&mut client)
     }

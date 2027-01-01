@@ -99,7 +99,8 @@ fn apply(effect: &Obj) {
 }
 
 pub(super) fn advance(effect: &mut Obj, delta: f64) {
-    effect.set("age", &(num(effect, "age") + delta.max(0.0)).to_variant());
+    let age = (num(effect, "age") + delta.max(0.0)).to_variant();
+    effect.set("age", &age);
     apply(effect);
 }
 

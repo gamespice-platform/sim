@@ -236,17 +236,17 @@ impl INode for GSSimZzMapTicker {
                 let at = drawn.to_local(camera.get_global_position());
                 if BUDGET.own(&budget) != 0 {
                     budget.call("update", vslice![at, delta]);
-                } else if let Ok(native) = budget.get("_native").try_to::<Gd<GSSimZzLampBudget>>() {
+                } else if let Ok(mut native) = budget.get("_native").try_to::<Gd<GSSimZzLampBudget>>() {
                     native.bind_mut().update(at, delta);
                 }
             }
             Work::Flight => {
-                if let Ok(native) = owner.get("_flight").try_to::<Gd<GSSimZzSkyFlight>>() {
+                if let Ok(mut native) = owner.get("_flight").try_to::<Gd<GSSimZzSkyFlight>>() {
                     native.bind_mut().advance(owner.clone(), delta);
                 }
             }
             Work::Worn(side) => {
-                if let Ok(native) = owner.get("_worn").try_to::<Gd<GSSimZzWorn>>()
+                if let Ok(mut native) = owner.get("_worn").try_to::<Gd<GSSimZzWorn>>()
                     && let Ok(game) = owner.get("_game").try_to::<Obj>()
                 {
                     native.bind_mut().frame(owner.clone(), game, *side);

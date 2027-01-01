@@ -320,7 +320,8 @@ impl Paint {
                 let tint = self.handle_tint(name, colour);
                 self.line(at, p, tint, 3.);
                 if !self.cam.is_position_behind(p) {
-                    self.canvas.draw_circle(self.at(p), 5. * self.scale, tint);
+                    let draw_circle_value = self.at(p);
+                    self.canvas.draw_circle(draw_circle_value, 5. * self.scale, tint);
                 }
             }
         }
@@ -336,7 +337,8 @@ impl Paint {
                 last = next;
             }
             if !self.cam.is_position_behind(p) {
-                self.canvas.draw_circle(self.at(p), 6. * self.scale, tint);
+                let draw_circle_now = self.at(p);
+                self.canvas.draw_circle(draw_circle_now, 6. * self.scale, tint);
             }
         }
         for name in ["size_x", "size_y", "size_z", "move_ground"] {
@@ -345,7 +347,8 @@ impl Paint {
             {
                 let half = Vector2::ONE * 5. * self.scale;
                 let rect = Rect2::new(self.at(p) - half, half * 2.);
-                self.canvas.draw_rect(rect, self.handle_tint(name, "text"));
+                let text_now = self.handle_tint(name, "text");
+                self.canvas.draw_rect(rect, text_now);
             }
         }
     }
@@ -403,9 +406,11 @@ impl Paint {
         }
         let area = self.host.get("marquee").to::<Rect2>();
         if area.size.x > 0. && area.size.y > 0. {
-            self.canvas.draw_rect(area, self.tint("accent", 0.12));
+            let accent_now = self.tint("accent", 0.12);
+            self.canvas.draw_rect(area, accent_now);
+            let accent = self.tint("accent", 0.8);
             self.canvas
-                .draw_rect_ex(area, self.tint("accent", 0.8))
+                .draw_rect_ex(area, accent)
                 .filled(false)
                 .width(1.)
                 .done();

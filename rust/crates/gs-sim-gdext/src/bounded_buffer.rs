@@ -9,7 +9,8 @@ fn items(owner: &Obj) -> VarArray {
 }
 
 fn add(owner: &mut Obj, field: &str, delta: i64) {
-    owner.set(field, &(whole(owner, field) + delta).to_variant());
+    let raised = (whole(owner, field) + delta).to_variant();
+    owner.set(field, &raised);
 }
 
 fn size(owner: &Obj) -> i64 {

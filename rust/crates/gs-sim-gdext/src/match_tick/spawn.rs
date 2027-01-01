@@ -316,9 +316,10 @@ fn select(
             best = Some(p.clone());
         }
     }
+    let selections = (whole(selector, "_selections") + 1).to_variant();
     selector.set(
         "_selections",
-        &(whole(selector, "_selections") + 1).to_variant(),
+        &selections,
     );
     if best.is_none() && own & FALLBACK != 0 {
         best = selector
@@ -332,9 +333,10 @@ fn select(
             .min_by_key(|p| (!allowed(p, team), whole(p, "last_used_tick"), name(p)))
             .cloned();
         if best.is_some() {
+            let fallbacks = (whole(selector, "_fallbacks") + 1).to_variant();
             selector.set(
                 "_fallbacks",
-                &(whole(selector, "_fallbacks") + 1).to_variant(),
+                &fallbacks,
             );
         } else {
             unusable(tick);

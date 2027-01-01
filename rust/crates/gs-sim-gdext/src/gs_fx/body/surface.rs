@@ -136,7 +136,7 @@ pub(crate) fn drain(node: &mut Gd<Node3D>, seconds: f64) {
         emitter.set_emitting(false);
     }
     let mut tween = node.create_tween();
-    if let Ok(material) = node.get("_material").try_to::<Gd<ShaderMaterial>>() {
+    if let Ok(mut material) = node.get("_material").try_to::<Gd<ShaderMaterial>>() {
         material.set_shader_parameter("fade", &1f64.to_variant());
         tween.tween_property(
             &material,

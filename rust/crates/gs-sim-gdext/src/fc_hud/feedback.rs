@@ -306,7 +306,8 @@ fn prepare_points(hud: &mut Obj) {
 }
 fn points(frame: &mut Frame) {
     if frame.own & 256 != 0 {
-        frame.hud.call("_present_points", vslice![frame.live()]);
+        let present_points = frame.live();
+        frame.hud.call("_present_points", vslice![present_points]);
         return;
     }
     prepare_points(&mut frame.hud);

@@ -448,9 +448,10 @@ impl GSSimNetInterestHost {
         for key in ["_cache", "_lingering"] {
             set.get(key).call("clear", &[]);
         }
+        let invalidation_serial = (whole(&set, "invalidation_serial") + 1).to_variant();
         set.set(
             "invalidation_serial",
-            &(whole(&set, "invalidation_serial") + 1).to_variant(),
+            &invalidation_serial,
         );
     }
 }

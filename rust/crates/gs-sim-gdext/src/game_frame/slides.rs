@@ -89,7 +89,8 @@ pub(super) fn keep(host: &mut Obj, slide: &mut Obj) {
                 probes.set(&key, &Callable::from_object_method(&state, "is_sliding"));
             }
         }
-        host.set("_spare_states", &host.get("_states"));
+        let spare_states = host.get("_states");
+        host.set("_spare_states", &spare_states);
         host.set("_states", &states.to_variant());
     }
     crate::audio_nodes::follow::slides(slide, &followed, &probes, host);

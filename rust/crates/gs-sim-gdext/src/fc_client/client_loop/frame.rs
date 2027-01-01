@@ -3,7 +3,8 @@
 
 use super::super::{spectator::GSSimFcSpectator, view::GSSimFcView};
 use crate::fc_tick::view::GSSimFcClientFrame;
-use godot::classes::{CanvasItem, Engine, Node, Time};
+use crate::fc_tick::who;
+use godot::classes::{CanvasItem, Control, Engine, Node, Time};
 use godot::prelude::*;
 
 use super::step::tick_period;

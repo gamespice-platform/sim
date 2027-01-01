@@ -70,7 +70,8 @@ fn release(game: &mut Obj, player: &mut Obj, reach: f64) {
         if !near || !free(&mut pins, &victim) {
             continue;
         }
-        player.set("points", &(int(player, "points") + 2).to_variant());
+        let points = (int(player, "points") + 2).to_variant();
+        player.set("points", &points);
         if let Some(mut progress) = obj(game, "progress") {
             #[cfg(feature = "volumes")]
             super::progress::event(&mut progress, &id, 3);

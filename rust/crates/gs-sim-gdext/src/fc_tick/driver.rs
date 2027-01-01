@@ -223,7 +223,8 @@ impl Turn {
                     && GLASS.extends(&trace)
                 {
                     trace.set("drops", &drops.to_variant());
-                    trace.set("drops_observer", &trace.get("ray_observer"));
+                    let drops_observer = trace.get("ray_observer");
+                    trace.set("drops_observer", &drops_observer);
                 }
                 return;
             }

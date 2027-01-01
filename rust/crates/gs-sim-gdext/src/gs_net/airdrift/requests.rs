@@ -18,7 +18,7 @@ pub(super) fn ask(bridge: &Obj, kind: i64, body: &PackedByteArray) {
     }
 }
 
-pub(super) fn index(bridge: &Obj, kind: i64, value: i64) {
+pub(crate) fn index(bridge: &Obj, kind: i64, value: i64) {
     let mut w = Writer::new();
     w.write_varint(value.max(0));
     ask(bridge, kind, &PackedByteArray::from(w.bytes));

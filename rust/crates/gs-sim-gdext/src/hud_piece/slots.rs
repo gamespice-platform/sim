@@ -280,7 +280,8 @@ fn row(p: &mut Piece, slot: &VarDictionary, mut rect: Rect2, mut lift: f32, any_
     if filling > 0. {
         let at = rect.position + Vector2::new(8., rect.size.y - 5.);
         let size = Vector2::new(rect.size.x - 16., 3.);
-        p.draw_rect(Rect2::new(at, size), colour(p, "track"));
+        let track = colour(p, "track");
+        p.draw_rect(Rect2::new(at, size), track);
         p.draw_rect(
             Rect2::new(at, Vector2::new(size.x * filling.min(1.), 3.)),
             accent,
@@ -430,14 +431,15 @@ fn button(p: &mut Piece, slot: &VarDictionary, rect: Rect2) {
             rect.position.y - 9.,
         );
         p.draw_circle(at, 5., Color::from_rgba(0., 0., 0., 0.55));
-        p.draw_circle(
-            at,
-            3.8,
-            if index < count {
+        let highlight = if index < count {
                 colour(p, "highlight")
             } else {
                 alpha(Color::WHITE, 0.25)
-            },
+            };
+        p.draw_circle(
+            at,
+            3.8,
+            highlight,
         );
     }
     let key = word(slot, "key");

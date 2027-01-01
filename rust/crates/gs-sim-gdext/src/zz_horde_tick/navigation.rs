@@ -179,12 +179,15 @@ pub(super) fn land(job: &mut Obj) -> bool {
         return job.call("finish", &[]).booleanize();
     }
     join(job);
+    let adopt_now = job.get("graph");
+    let adopt_value = job.get("_twin");
     let adopted = job
-        .call("_adopt", vslice![job.get("graph"), job.get("_twin")])
+        .call("_adopt", vslice![adopt_now, adopt_value])
         .booleanize();
     job.set("_twin", &Variant::nil());
     if adopted {
-        job.set("routes", &job.get("_found"));
+        let routes = job.get("_found");
+        job.set("routes", &routes);
     }
     adopted
 }

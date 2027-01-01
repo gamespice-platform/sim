@@ -159,7 +159,7 @@ impl GSSimDirectorStress {
     /// back as `last`.
     #[func(gd_self)]
     pub(crate) fn gather_report(
-        this: Gd<Self>,
+        mut this: Gd<Self>,
         mut director: Gd<Object>,
         players: AnyDictionary,
         prefix: GString,

@@ -252,9 +252,10 @@ pub(super) fn present(frame: &mut Frame) {
 }
 pub(super) fn throw_meter(frame: &mut Frame, delta: f64) -> f64 {
     if frame.own & 64 != 0 {
+        let present_throw_meter = frame.live();
         return frame
             .hud
-            .call("present_throw_meter", vslice![delta, frame.live()])
+            .call("present_throw_meter", vslice![delta, present_throw_meter])
             .to();
     }
     let Some(mut meter) = obj(&frame.hud, "throw_meter") else {
@@ -356,9 +357,10 @@ pub(super) fn prompt(frame: &mut Frame) {
     };
     let state = state(frame).map(|(state, _)| state);
     if frame.own & 128 != 0 {
+        let present_prompt = frame.live();
         frame
             .hud
-            .call("_present_prompt", vslice![state, frame.live()]);
+            .call("_present_prompt", vslice![state, present_prompt]);
         return;
     }
     let (words, key) = if state.as_ref().is_some_and(|s| active(s, false)) {

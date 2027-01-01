@@ -102,8 +102,8 @@ pub(super) fn stop(k: &Kit, f: &Script) {
     let overlay = field::<StringName>(f, &b.overlay).unwrap_or_default();
     if !overlay.is_empty() {
         if yes(f, &b._overlay_loop) {
-            if !yes(f, &b._overlay_stopping) {
-                lower::set(f, &b._overlay_stopping, true);
+            if !yes(f, &k.n._overlay_stopping) {
+                lower::set(f, &k.n._overlay_stopping, true);
                 lower::set(f, &"_stop_time".into(), 0.0);
             }
         } else if !field::<StringName>(f, &b.action)

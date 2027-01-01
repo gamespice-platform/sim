@@ -673,7 +673,8 @@ pub(crate) fn light(game: &mut Obj, session: i64, id: GString, alive: bool) {
     };
     let allowed = config.get("allowed_maps").to::<PackedStringArray>();
     if flag(&config, "enabled") && (allowed.is_empty() || allowed.as_slice().contains(&id)) {
-        player.set("flashlight", &(!flag(&player, "flashlight")).to_variant());
+        let flashlight = (!flag(&player, "flashlight")).to_variant();
+        player.set("flashlight", &flashlight);
     }
 }
 

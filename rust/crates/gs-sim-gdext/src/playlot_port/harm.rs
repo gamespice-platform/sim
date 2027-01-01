@@ -261,7 +261,8 @@ fn exploded(game: &mut Obj, at: Vector3, radius: f64, damage: f64, by: &StringNa
         }
     }
 
-    game.set("_blast_depth", &(int(game, "_blast_depth") + 1).to_variant());
+    let blast_depth = (int(game, "_blast_depth") + 1).to_variant();
+    game.set("_blast_depth", &blast_depth);
     blast_toys(game, at, radius);
     #[cfg(all(feature = "senses", feature = "npc_ai_think"))]
     if child(game, "addons").is_some() {

@@ -150,7 +150,8 @@ fn team_hit(game: &mut Obj, shot: &mut Obj) {
     };
     record(&mut team, &by, amount, now(game));
     if reflects(&mut team, &by) {
-        shot.set("victim", &shot.get("attacker"));
+        let victim_now = shot.get("attacker");
+        shot.set("victim", &victim_now);
         let mut context = dict(shot, "context");
         context.set("why", &StringName::from("reflected"));
         context.set("reflected_from", &victim.get("entity_id"));

@@ -85,7 +85,8 @@ pub(in crate::zz) fn route(
     };
     let original = nav.get("filter");
     if ZZ.extends(&nav) {
-        nav.set("filter", &nav.get("bot_filter"));
+        let filter = nav.get("bot_filter");
+        nav.set("filter", &filter);
     }
     #[cfg(all(feature = "navbuild", feature = "npc_ai_think"))]
     let path = crate::gs_npc::search::single(&mut nav, from, to, 2.5, partial, true, horizon);

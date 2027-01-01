@@ -261,7 +261,8 @@ pub(crate) fn stop(view: &mut Obj) {
         {
             sk.remove_child(&hider);
             let bone = hider.bind().bone;
-            sk.set_bone_pose_scale(bone, sk.get_bone_pose_scale(bone));
+            let bone_pose_scale = sk.get_bone_pose_scale(bone);
+            sk.set_bone_pose_scale(bone, bone_pose_scale);
         }
         hider.queue_free();
     }

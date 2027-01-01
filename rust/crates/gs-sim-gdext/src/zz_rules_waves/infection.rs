@@ -103,7 +103,8 @@ fn turn(infection: &mut Obj, player: &mut Obj) {
     }) else {
         return;
     };
-    infection.set("turned", &(whole(infection, "turned") + 1).to_variant());
+    let turned_now = (whole(infection, "turned") + 1).to_variant();
+    infection.set("turned", &turned_now);
     if !player.get("input_move").is_nil()
         && let Some(mut possession) = obj(&game, "possession")
     {

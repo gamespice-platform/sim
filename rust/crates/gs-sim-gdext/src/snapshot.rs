@@ -9,7 +9,7 @@ use gs_sim_snapshot::{
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimSnapshotCodec {
-    decls: Vec<Decl>,
+    pub(crate) decls: Vec<Decl>,
     writer: Writer,
     entries: Vec<(usize, Value)>,
     decoded: Decoded,

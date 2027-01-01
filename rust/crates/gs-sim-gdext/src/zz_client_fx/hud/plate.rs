@@ -1,11 +1,11 @@
 //! Native health plate, team, stamina and use cues.
 use super::{Obj, flag, int, num, obj, player, rect, zz_asks};
-use godot::classes::{CanvasItem, Control, Label, Time};
+use godot::classes::{CanvasItem, ColorRect, Control, Label, Time};
 use godot::global::Side;
 use godot::prelude::*;
 
 fn key(action: &str) -> GString {
-    let map = godot::classes::InputMap::singleton();
+    let mut map = godot::classes::InputMap::singleton();
     let event = map.action_get_events(&StringName::from(action)).get(0);
     event.map_or_else(|| GString::from("—"), |e| e.as_text())
 }

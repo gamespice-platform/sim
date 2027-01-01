@@ -165,14 +165,15 @@ pub(super) fn slide(t: &mut Obj, config: Option<&Obj>, rules: Option<Obj>) {
         &(sprint && value("slide_enabled", 1.) >= 0.5).to_variant(),
     );
     t.set("slide_requires_sprint", &true.to_variant());
-    t.set(
-        "slide_min_speed",
-        &(if minimum > 0. {
+    let slide_min_speed = (if minimum > 0. {
             minimum
         } else {
             num(t, "max_speed") * 1.05
         })
-        .to_variant(),
+        .to_variant();
+    t.set(
+        "slide_min_speed",
+        &slide_min_speed,
     );
     t.set("slide_max_speed", &max.to_variant());
     for (field, default) in [

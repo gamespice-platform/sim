@@ -132,7 +132,7 @@ pub fn level_at(
             .get("water_native")
             .try_to::<Gd<GSSimWaterBoxes>>()
             .unwrap_or_else(|_| {
-                let native = GSSimWaterBoxes::new_gd();
+                let mut native = GSSimWaterBoxes::new_gd();
                 native.bind_mut().load(player.get("water").to());
                 player.set("water_native", &native.to_variant());
                 native

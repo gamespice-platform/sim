@@ -5,7 +5,7 @@ use crate::{
 };
 use godot::{
     classes::{
-        Camera3D, CanvasLayer, ColorRect, Control, CpuParticles2D, InputEvent, InputMap, Label,
+        Camera3D, CanvasLayer, ColorRect, Control, CpuParticles2D, ICanvasLayer, InputEvent, InputMap, Label,
         SubViewport, Timer, sub_viewport::UpdateMode,
     },
     prelude::*,
@@ -287,7 +287,8 @@ fn pose(node: &mut Obj) {
     let fade = pose.phase(0.15, 0.55);
     title.set_size(Vector2::new(size.x, 50. * unit));
     title.set_position(Vector2::new(0., size.y * 0.1));
-    title.set_pivot_offset(title.get_size() * 0.5);
+    let pivot_offset = title.get_size() * 0.5;
+    title.set_pivot_offset(pivot_offset);
     title.set_scale(
         Vector2::ONE
             * if fade > 0. {
@@ -318,10 +319,11 @@ fn pose(node: &mut Obj) {
         widget.add_theme_font_size_override("font_size", (15. * unit) as i32);
     }
     hint.set_size(Vector2::new(size.x * 0.4, 32. * unit));
-    hint.set_position(Vector2::new(
+    let position = Vector2::new(
         size.x - 104. * unit - hint.get_size().x,
         size.y - 44. * unit,
-    ));
+    );
+    hint.set_position(position);
     button.set_position(Vector2::new(size.x - 92. * unit, size.y - 44. * unit));
     button.set_size(Vector2::new(76. * unit, 32. * unit));
     pose.confetti();

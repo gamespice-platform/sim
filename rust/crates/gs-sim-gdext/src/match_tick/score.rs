@@ -90,11 +90,13 @@ fn count(
         killer.set("last_active_tick", &tick.to_variant());
         let team = number(killer, "team");
         if team > 0 && team == number(victim, "team") {
+            let team_kills = (number(killer, "team_kills") + 1).to_variant();
             killer.set(
                 "team_kills",
-                &(number(killer, "team_kills") + 1).to_variant(),
+                &team_kills,
             );
-            killer.set("score", &(number(killer, "score") + friendly).to_variant());
+            let score_value = (number(killer, "score") + friendly).to_variant();
+            killer.set("score", &score_value);
         } else {
             if let Ok(record) = killer.clone().try_cast::<GSSimPlayerScore>() {
                 GSSimPlayerScore::note_kill(record, points);
@@ -105,8 +107,10 @@ fn count(
         }
         board.emit_signal("score_changed", vslice![*killer]);
     } else {
-        victim.set("suicides", &(number(victim, "suicides") + 1).to_variant());
-        victim.set("score", &(number(victim, "score") + suicide).to_variant());
+        let suicides = (number(victim, "suicides") + 1).to_variant();
+        victim.set("suicides", &suicides);
+        let score_now = (number(victim, "score") + suicide).to_variant();
+        victim.set("score", &score_now);
     }
     board.emit_signal("score_changed", vslice![*victim]);
 }

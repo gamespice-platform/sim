@@ -485,5 +485,6 @@ pub(crate) fn weapon_state(net: &mut Gd<Object>) {
             return;
         }
     }
-    net.set("_seen_fire_seq", &net.get("net_fire_seq"));
+    let seen_fire_seq_now = net.get("net_fire_seq");
+    net.set("_seen_fire_seq", &seen_fire_seq_now);
 }

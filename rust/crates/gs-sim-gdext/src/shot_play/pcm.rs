@@ -48,7 +48,7 @@ fn wav(frames: &PackedVector2Array, rate: i32) -> Option<Wav> {
         .done()?;
     (wav.get_format() == Format::FORMAT_16_BITS).then_some(wav)
 }
-fn decode(stream: Stream, rate: i32, mut out: VarArray) {
+fn decode(mut stream: Stream, rate: i32, mut out: VarArray) {
     let wanted = (stream.get_length() * rate as f64).ceil() as usize;
     if wanted == 0 || rate <= 0 {
         return;
@@ -137,7 +137,7 @@ fn step(script: &mut Gd<Script>, slices: &mut VarDictionary) {
     let key = slices.keys_array().at(0);
     let mut job = slices.at(&key).to::<VarArray>();
     if job.at(0).is_nil() {
-        let stream = job.at(5).to::<Stream>();
+        let mut stream = job.at(5).to::<Stream>();
         if let Some(mut playback) = stream.instantiate_playback() {
             playback.start();
             job.set(0, &playback.to_variant());

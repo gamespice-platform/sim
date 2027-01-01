@@ -149,7 +149,8 @@ impl Layout {
                 );
                 r.position.x -= self.slide(r, anchor);
             } else {
-                label.set_meta("gs_label_text", &label.get_text().to_variant());
+                let gs_label_text = label.get_text().to_variant();
+                label.set_meta("gs_label_text", &gs_label_text);
                 label.set_text(&GString::from(&format!("{text}{PIN}")));
                 let extra = PIN.chars().count() as f32 * font * 0.55 * px;
                 r = r.grow_individual(extra * 0.5, 0., extra * 0.5, 0.);

@@ -283,7 +283,7 @@ impl GSSimTextureTiers {
         let Some((root, rel)) = original.rsplit_once("/assets/") else {
             return original.to_owned();
         };
-        let loader = ResourceLoader::singleton();
+        let mut loader = ResourceLoader::singleton();
         // At or below the base tier a missing file means the texture is already that small: never draw a smaller one.
         let base = self.base_name(root);
         let wanted = self.wanted.to_string();

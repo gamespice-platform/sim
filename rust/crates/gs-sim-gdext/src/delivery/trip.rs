@@ -309,7 +309,8 @@ pub(super) fn put_at(game: &mut Obj, driver: &Obj, stage: i64) {
         trailer.call("rehitch", vslice![truck]);
     }
     trip.set("distance", &d.to_variant());
-    trip.set("furthest", &num(&trip, "furthest").max(d).to_variant());
+    let furthest = num(&trip, "furthest").max(d).to_variant();
+    trip.set("furthest", &furthest);
     trip.set("hint", &(i as i64).to_variant());
     trip.set("last_velocity", &Vector3::ZERO.to_variant());
     if int(&trip, "state") != 0 {

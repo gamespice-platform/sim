@@ -341,7 +341,8 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     if path.to::<GString>().is_empty() {
         view.set("_muzzle", &Vector3::ZERO.to_variant());
         super::reach::reach(view, &art, zee);
-        view.emit_signal("model_ready", &[view.get("_id"), Variant::nil()]);
+        let model_ready = view.get("_id");
+        view.emit_signal("model_ready", &[model_ready, Variant::nil()]);
         return success(Variant::nil());
     }
     if !zee {
@@ -379,7 +380,7 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
     }
     let mut holder = view.get("_holder").to::<Model>();
     holder.add_child(&weapon);
-    super::materials::on_top(view, weapon.upcast(), zee);
+    super::materials::on_top(view, weapon.clone().upcast(), zee);
     success(weapon.to_variant())
 }
 
@@ -496,7 +497,9 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
         }
         super::hand_cache::note(view, art);
     }
-    view.emit_signal("model_ready", &[view.get("_id"), view.get("_weapon")]);
+    let model_ready_now = view.get("_id");
+    let model_ready_value = view.get("_weapon");
+    view.emit_signal("model_ready", &[model_ready_now, model_ready_value]);
 }
 
 fn stock(view: &mut Obj, art: Option<Obj>, zee: bool) -> Option<Obj> {

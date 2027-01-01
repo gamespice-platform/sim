@@ -143,7 +143,7 @@ pub(super) fn act(client: &mut Obj, action: &str, mut args: VarDictionary) {
     let key = client.get("local_key").to::<StringName>();
     let mut body = args.duplicate_shallow();
     body.set("action", action);
-    let done = game::act(&mut game, &key, body);
+    let done = super::action::act(&mut game, &key, body);
     let Ok(result) = done.try_to::<Obj>() else {
         return;
     };

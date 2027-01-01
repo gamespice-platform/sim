@@ -142,9 +142,10 @@ fn restore(health: &mut Obj, fraction: f64) {
         return;
     }
     health.set("alive", &true.to_variant());
+    let health_now = (num(health, "max_health") * fraction).max(1.).to_variant();
     health.set(
         "health",
-        &(num(health, "max_health") * fraction).max(1.).to_variant(),
+        &health_now,
     );
     health.set("last_fatal", &Variant::nil());
     health.emit_signal("revived", &[]);
@@ -254,16 +255,18 @@ fn damaged(game: &mut Obj, player: &mut Obj, damage: &Obj) {
         }
         player.set("temp_health", &temp.to_variant());
     }
+    let damage_taken_map = (num(player, "damage_taken_map") + lost).to_variant();
     player.set(
         "damage_taken_map",
-        &(num(player, "damage_taken_map") + lost).to_variant(),
+        &damage_taken_map,
     );
     if let Some(mut attacker) = player_for_entity(game, int(damage, "attacker"))
         && attacker != *player
     {
+        let friendly_damage = (num(&attacker, "friendly_damage") + lost).to_variant();
         attacker.set(
             "friendly_damage",
-            &(num(&attacker, "friendly_damage") + lost).to_variant(),
+            &friendly_damage,
         );
     }
     if lost >= 5. && matches!(player.get("using").to_string().as_str(), "heal" | "defib") {
@@ -297,7 +300,8 @@ fn down(game: &mut Obj, player: &mut Obj, cfg: &Obj, by: StringName, why: String
         return;
     };
     player.set("life", &DOWN.to_variant());
-    player.set("incaps", &(int(player, "incaps") + 1).to_variant());
+    let incaps = (int(player, "incaps") + 1).to_variant();
+    player.set("incaps", &incaps);
     player.set("temp_health", &0.0.to_variant());
     health.set("max_health", &cfg.get("downed_health"));
     restore(&mut health, 1.);
@@ -349,8 +353,10 @@ pub(crate) fn revive(game: &mut Obj, player: &mut Obj, by: Option<Obj>) {
     fit(player);
     let mut from = StringName::default();
     if let Some(mut by) = by {
-        by.set("revives_done", &(int(&by, "revives_done") + 1).to_variant());
-        by.set("points", &(int(&by, "points") + 3).to_variant());
+        let revives_done_now = (int(&by, "revives_done") + 1).to_variant();
+        by.set("revives_done", &revives_done_now);
+        let points_value = (int(&by, "points") + 3).to_variant();
+        by.set("points", &points_value);
         from = by.get("player_id").to();
         if let Some(mut progress) = obj(game, "progress") {
             super::progress::event(&mut progress, &from.to_variant(), 1);
@@ -511,7 +517,8 @@ pub(crate) fn defib(game: &mut Obj, body: &mut Obj, by: &mut Obj) {
         return;
     }
     let at = now(game);
-    by.set("defibs", &(int(by, "defibs") - 1).max(0).to_variant());
+    let defibs = (int(by, "defibs") - 1).max(0).to_variant();
+    by.set("defibs", &defibs);
     by.set(
         "defib_ready_at",
         &(at + num(&config, "defib_cooldown_seconds")).to_variant(),
@@ -525,8 +532,10 @@ pub(crate) fn defib(game: &mut Obj, body: &mut Obj, by: &mut Obj) {
         Some(num(&config, "defib_invulnerable_seconds")),
     );
     let id = body.get("player_id");
-    by.set("revives_done", &(int(by, "revives_done") + 1).to_variant());
-    by.set("points", &(int(by, "points") + 5).to_variant());
+    let revives_done = (int(by, "revives_done") + 1).to_variant();
+    by.set("revives_done", &revives_done);
+    let points_now = (int(by, "points") + 5).to_variant();
+    by.set("points", &points_now);
     let user = by.get("player_id");
     if let Some(mut progress) = obj(game, "progress") {
         super::progress::event(&mut progress, &user, 1);

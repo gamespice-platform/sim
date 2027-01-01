@@ -227,7 +227,8 @@ impl IControl for GSSimHudMeterViewNode {
             };
             num(&cfg, "meter_low") > 0. && fraction < num(&cfg, "meter_low")
         };
-        view.draw_rect(Rect2::new(Vector2::ZERO, size), tint(&view, "back_colour"));
+        let back_colour = tint(&view, "back_colour");
+        view.draw_rect(Rect2::new(Vector2::ZERO, size), back_colour);
         for (key, method, mask, col) in [
             ("trail", "trail_fraction", 4, "trail_colour"),
             (
@@ -244,9 +245,10 @@ impl IControl for GSSimHudMeterViewNode {
             } else {
                 num(&meter, key) / max
             };
+            let draw_rect_now = tint(&view, col);
             view.draw_rect(
                 Rect2::new(Vector2::ZERO, Vector2::new(size.x * frac as f32, size.y)),
-                tint(&view, col),
+                draw_rect_now,
             );
         }
     }
@@ -539,13 +541,14 @@ impl IControl for GSSimHudMinimapViewNode {
             return;
         };
         let centre = view.get_size() * 0.5;
+        let minimap_radius = tint(&view, "ring_color");
         view.draw_arc_ex(
             centre,
             num(&cfg, "minimap_radius") as f32,
             0.,
             std::f32::consts::TAU,
             48,
-            tint(&view, "ring_color"),
+            minimap_radius,
         )
         .width(1.5)
         .done();

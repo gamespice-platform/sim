@@ -81,7 +81,8 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
         }
     }
     if !horizontal {
-        return (icon, icon.is_nil());
+        let missing = icon.is_nil();
+        return (icon, missing);
     }
     let Some(mut renders) = obj(&bar.clone().upcast(), "_renders") else {
         return (icon, false);
@@ -95,7 +96,8 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
         })
         .stringify();
     if model.is_empty() {
-        return (icon, icon.is_nil());
+        let missing = icon.is_nil();
+        return (icon, missing);
     }
     let views = renders.get("_views").to::<AnyDictionary>();
     let Some(value) = views.get(&model) else {
@@ -103,7 +105,8 @@ fn picture(bar: &mut Gd<Control>, id: &StringName, horizontal: bool) -> (Variant
         return (icon, true);
     };
     let Ok(view) = value.try_to::<Gd<SubViewport>>() else {
-        return (icon, icon.is_nil());
+        let missing = icon.is_nil();
+        return (icon, missing);
     };
     let built = renders
         .get("_built_at")

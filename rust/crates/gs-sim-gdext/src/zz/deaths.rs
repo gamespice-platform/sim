@@ -185,7 +185,8 @@ fn bile_on(horde: &mut Obj, victim: &StringName, seconds: f64) {
             if crate::zz_own::says_again(&body, &["set_flag"]) {
                 body.call("set_flag", vslice![4i64, true]);
             } else {
-                body.set("flags", &(int(&body, "flags") | 4).to_variant());
+                let flags = (int(&body, "flags") | 4).to_variant();
+                body.set("flags", &flags);
             }
         }
     }
@@ -229,8 +230,10 @@ fn killed(game: &mut Obj, npc: &Obj, killer: StringName, damage: Option<Obj>) {
             "brute" => ("specials_killed", 25),
             _ => ("specials_killed", 5),
         };
-        player.set(count, &(int(&player, count) + 1).to_variant());
-        player.set("points", &(int(&player, "points") + points).to_variant());
+        let raised = (int(&player, count) + 1).to_variant();
+        player.set(count, &raised);
+        let points_now = (int(&player, "points") + points).to_variant();
+        player.set("points", &points_now);
         if let Some(mut progress) = obj(game, "progress") {
             super::progress::killed(&mut progress, &player.get("player_id"), &kind, head);
         }

@@ -4,6 +4,7 @@ use godot::builtin::math::ApproxEq;
 use super::GSSimZombieView;
 use crate::{
     game_frame::{float, num, obj},
+    net_glue::flag,
     stock::Stock,
 };
 use godot::builtin::AnyArray;

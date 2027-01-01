@@ -206,7 +206,8 @@ fn guard(guard: &mut Obj, address: &GString, items: &PackedStringArray) -> Optio
     if current < limit {
         return success(current.to_variant());
     }
-    guard.set("refused", &(whole(guard, "refused") + 1).to_variant());
+    let refused = (whole(guard, "refused") + 1).to_variant();
+    guard.set("refused", &refused);
     fail(
         "forbidden",
         &format!("Too many connections from your address ({limit} allowed)."),

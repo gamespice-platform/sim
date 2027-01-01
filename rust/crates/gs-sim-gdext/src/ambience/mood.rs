@@ -245,7 +245,8 @@ pub(super) fn apply(layer: &mut Obj, config: &Obj) {
                 .and_then(|v| v.try_to::<Obj>().ok())
                 .is_some_and(|m| !m.get("beds").to::<Array<VarDictionary>>().is_empty())
         {
-            layer.set("_retry_at", &(num(layer, "_clock") + 2.).to_variant());
+            let retry_at = (num(layer, "_clock") + 2.).to_variant();
+            layer.set("_retry_at", &retry_at);
             start(layer, from, true);
         }
         return;
@@ -297,7 +298,8 @@ fn shot(
     if handle == 0 {
         return;
     }
-    layer.set("_played", &(whole(layer, "_played") + 1).to_variant());
+    let played = (whole(layer, "_played") + 1).to_variant();
+    layer.set("_played", &played);
     let name = mood.get("name");
     let clock = num(layer, "_clock");
     let message = vdict! {"mood":&name.stringify(),"index":index as i64,"distance":(distance*10.).round()/10.,"at":(clock*10.).round()/10.};

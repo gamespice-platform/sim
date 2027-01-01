@@ -18,7 +18,7 @@ const CUES: &str = "res://addons/fc_weapons/view/aw_modern_cues.gd";
 static HOOKS: Stock = Stock::new("aw_shot_layers.gd", &["setup", "_register_gun"]);
 
 pub(super) fn available() -> bool {
-    let loader = ResourceLoader::singleton();
+    let mut loader = ResourceLoader::singleton();
     [PLAYER, MANAGER, ENCLOSURE, CATALOGUE, STOCK]
         .iter()
         .all(|path| loader.exists(*path))
@@ -77,7 +77,7 @@ pub(crate) fn gun_shot(gun: &StringName) -> Option<Obj> {
             || format!("res://addons/fc_weapons/assets/sounds/{gun}/"),
             |v| v.stringify().to_string(),
         );
-    let loader = ResourceLoader::singleton();
+    let mut loader = ResourceLoader::singleton();
     for layer in [
         "attack",
         "body",
@@ -219,7 +219,8 @@ pub(super) fn setup_stock(layers: &mut Gd<Node>, bus: &StringName, first: bool) 
         }
     }
     layers.set("_ready_ok", &true.to_variant());
-    layers.set_process(layers.get("follow_camera").booleanize());
+    let follow_camera = layers.get("follow_camera").booleanize();
+    layers.set_process(follow_camera);
     true
 }
 

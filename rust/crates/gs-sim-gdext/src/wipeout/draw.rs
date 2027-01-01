@@ -259,7 +259,7 @@ fn lights(client: &mut Obj, game: &Obj, player: Obj, camera: Gd<Camera3D>, own_e
                 num(client, "_flash_msec"),
             )
         });
-    if let Ok(lamps) = client.get("_lamps").try_to::<Gd<GSSimRoundFrame>>() {
+    if let Ok(mut lamps) = client.get("_lamps").try_to::<Gd<GSSimRoundFrame>>() {
         lamps
             .bind_mut()
             .lights(players, Some(player), own_eye, allowed, crowd);

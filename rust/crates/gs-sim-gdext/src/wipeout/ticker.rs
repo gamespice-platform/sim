@@ -115,7 +115,7 @@ fn weather(view: &mut Obj, delta: f64) {
     } else {
         tick.call(&[]).try_to_relaxed().unwrap_or(-1)
     };
-    let stormy = if let Ok(bolts) = view
+    let stormy = if let Ok(mut bolts) = view
         .get("_bolts")
         .try_to::<Gd<crate::strike_bolts::GSSimStrikeBolts>>()
     {

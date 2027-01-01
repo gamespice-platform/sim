@@ -46,7 +46,8 @@ fn lathe(mesh: &mut Gd<ArrayMesh>, profile: &[Vector2], colour: Color, metal: f6
     mat.set("metallic", &metal.to_variant());
     mat.set("roughness", &rough.to_variant());
     mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
-    mesh.surface_set_material(mesh.get_surface_count() - 1, &mat);
+    let material_now = mesh.get_surface_count() - 1;
+    mesh.surface_set_material(material_now, &mat);
 }
 fn round() -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();

@@ -74,9 +74,10 @@ pub(crate) fn rate(health: &mut Obj, rate: i64) {
         return;
     }
     health.set("_tick_rate", &rate.to_variant());
+    let guard_revision = (health.get("guard_revision").to::<i64>() + 1).to_variant();
     health.set(
         "guard_revision",
-        &(health.get("guard_revision").to::<i64>() + 1).to_variant(),
+        &guard_revision,
     );
     health.emit_signal("regen_changed", &[]);
 }

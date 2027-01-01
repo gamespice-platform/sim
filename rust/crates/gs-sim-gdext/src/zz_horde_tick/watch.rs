@@ -166,9 +166,10 @@ fn step(watch: &Obj, id: i64, verdict: &Obj) {
     };
     let from = body.get_global_position();
     if toward != Vector3::INF && nudge(body, toward - from) {
+        let stuck_nudges = (int(&horde, "stuck_nudges") + 1).to_variant();
         horde.set(
             "stuck_nudges",
-            &(int(&horde, "stuck_nudges") + 1).to_variant(),
+            &stuck_nudges,
         );
     }
 }
@@ -201,9 +202,10 @@ fn fallen(horde: &mut Obj, npc: &Obj) {
     let mut reasons = horde.get("fallen_how").to::<AnyArray>();
     places.push(&from.to_variant());
     reasons.push(&how.to_variant());
+    let fallen_count = (int(horde, "fallen_count") + 1).to_variant();
     horde.set(
         "fallen_count",
-        &(int(horde, "fallen_count") + 1).to_variant(),
+        &fallen_count,
     );
     if places.len() > 16 {
         places.pop_front();
@@ -231,9 +233,10 @@ fn despawn(watch: &Obj, id: i64, verdict: &Obj) {
         fallen(&mut horde, &npc);
     }
     if npc.get("owner_id").stringify() == "wave" {
+        let refused_wave = (int(&horde, "refused_wave") + 1).to_variant();
         horde.set(
             "refused_wave",
-            &(int(&horde, "refused_wave") + 1).to_variant(),
+            &refused_wave,
         );
     }
     events::remove(&mut spawner, id, StringName::from("cleanup"));

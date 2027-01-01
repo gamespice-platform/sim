@@ -271,7 +271,8 @@ pub(crate) fn repair(game: &mut Obj, index: i64, mut by: Option<Obj>) -> bool {
     }
     game.emit_signal("barricade_changed", vslice![id, fraction, true]);
     if let Some(by) = by.as_mut() {
-        by.set("points", &(int(by, "points") + 1).to_variant());
+        let points = (int(by, "points") + 1).to_variant();
+        by.set("points", &points);
     }
     true
 }

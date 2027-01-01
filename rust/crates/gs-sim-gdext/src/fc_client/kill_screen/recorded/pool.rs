@@ -208,7 +208,8 @@ pub(super) fn mount(screen: &mut Script, mut cam: Gd<Camera3D>) {
     }
     cam.add_child(&rig);
     if !rig.has_meta("fc_own_lean") {
-        rig.set_meta("fc_own_lean", &rig.get("max_lean"));
+        let fc_own_lean = rig.get("max_lean");
+        rig.set_meta("fc_own_lean", &fc_own_lean);
     }
     screen.set("_own_lean", &rig.get_meta("fc_own_lean"));
     screen.set("_has_min_depth", &true.to_variant());

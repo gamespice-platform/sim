@@ -490,7 +490,8 @@ fn give(
             if num(&health, "health") >= num(&health, "max_health") {
                 return refuse("You are at full health.");
             }
-            health.set("health", &health.get("max_health"));
+            let health_now = health.get("max_health");
+            health.set("health", &health_now);
             return ok;
         }
         "armour" => {

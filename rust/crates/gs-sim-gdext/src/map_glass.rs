@@ -185,7 +185,8 @@ fn burst(pane: &Gd<Node3D>, at: Vector3) {
         audio.set_stream(&stream);
         parent.add_child(&audio);
         audio.set_global_position(at);
-        audio.connect("finished", &audio.callable("queue_free"));
+        let finished = audio.callable("queue_free");
+        audio.connect("finished", &finished);
         audio.play();
     }
 }

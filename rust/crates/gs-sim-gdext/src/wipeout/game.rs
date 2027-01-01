@@ -367,7 +367,7 @@ pub(super) fn step(game: &mut Obj, delta: f64) {
     roster(game, delta);
     if IO.own(game) & 1 != 0 {
         game.call("_use_io", &[]);
-    } else if let Some(hands) = hands(game) {
+    } else if let Some(mut hands) = hands(game) {
         hands.bind_mut().map_use(game.clone());
     }
     if hooks & 4 != 0 {

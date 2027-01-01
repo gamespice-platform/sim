@@ -88,7 +88,8 @@ pub(super) fn walk(client: &mut Obj, camera: &mut Gd<Camera3D>, walker: &Gd<Node
         return;
     }
     let wanted = eyes - look * 4.2 + Vector3::UP * 0.6;
-    camera.set_global_position(probe(client, camera, eyes, wanted, delta, true));
+    let global_position = probe(client, camera, eyes, wanted, delta, true);
+    camera.set_global_position(global_position);
     camera.look_at(eyes + look * 6.);
     client.set("_was_cab", &true.to_variant());
 }

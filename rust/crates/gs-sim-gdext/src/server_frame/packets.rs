@@ -41,7 +41,8 @@ fn note(envelope: &mut Obj, peer: i64, kind: &StringName, what: &str) {
     envelope.call("_log_drop", vslice![peer, *kind, what]);
 }
 fn count(envelope: &mut Obj, key: &str) {
-    envelope.set(key, &(whole(envelope, key) + 1).to_variant())
+    let raised = (whole(envelope, key) + 1).to_variant();
+    envelope.set(key, &raised)
 }
 fn allowed(envelope: &mut Obj, peer: i64, kind: &StringName) -> bool {
     let understood = if ENVELOPE.own(envelope) & 2 != 0 {

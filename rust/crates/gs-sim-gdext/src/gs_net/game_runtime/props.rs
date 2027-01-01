@@ -364,7 +364,8 @@ fn draw(host: &mut Obj, key: Vector3i) {
         };
         let mut transform = pose(&item);
         transform.basis = transform.basis * Basis::from_scale(vec(&item, "scale"));
-        model.set_transform(transform * model.get_transform());
+        let transform_now = transform * model.get_transform();
+        model.set_transform(transform_now);
         view.add_child(&model);
     }
     if let Some(mut script) = field(host, "_batcher")

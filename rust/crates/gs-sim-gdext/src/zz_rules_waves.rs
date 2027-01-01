@@ -68,8 +68,10 @@ fn return_slots(waves: &mut Obj, n: i64) {
         return;
     }
     if n > 0 {
-        waves.set("sent", &(whole(waves, "sent") - n).max(0).to_variant());
-        waves.set("_owed", &(num(waves, "_owed") + n as f64).to_variant());
+        let sent = (whole(waves, "sent") - n).max(0).to_variant();
+        waves.set("sent", &sent);
+        let owed_now = (num(waves, "_owed") + n as f64).to_variant();
+        waves.set("_owed", &owed_now);
     }
 }
 

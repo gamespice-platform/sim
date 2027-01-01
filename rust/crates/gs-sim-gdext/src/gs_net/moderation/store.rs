@@ -83,7 +83,8 @@ fn flush(store: &mut Obj) -> Option<Obj> {
             .try_to()
             .ok();
     }
-    store.set("writes", &(field(store, "writes") + 1).to_variant());
+    let writes = (field(store, "writes") + 1).to_variant();
+    store.set("writes", &writes);
     sync();
     success((table(store, "_records").len() as i64).to_variant())
 }
@@ -339,9 +340,10 @@ impl GSSimPunishmentStore {
             table(&store, "_remote").set(&id, &punishment);
             return;
         }
+        let remote_failures = (field(&store, "remote_failures") + 1).to_variant();
         store.set(
             "remote_failures",
-            &(field(&store, "remote_failures") + 1).to_variant(),
+            &remote_failures,
         );
         table(&store, "_pending").set(&id, &punishment);
         let why = obj(&sent, "error")

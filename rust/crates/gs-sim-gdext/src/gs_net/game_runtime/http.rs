@@ -36,7 +36,8 @@ fn time() -> i64 {
     Time::singleton().get_ticks_msec() as i64
 }
 fn add(host: &mut Obj, key: &str) {
-    host.set(key, &(number(host, key) + 1).to_variant());
+    let raised = (number(host, key) + 1).to_variant();
+    host.set(key, &raised);
 }
 fn log(host: &Obj, message: &str, fields: VarDictionary) {
     if let Some(mut log) = field(host, "_log_script") {

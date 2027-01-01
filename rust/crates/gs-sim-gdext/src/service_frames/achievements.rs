@@ -225,7 +225,8 @@ fn stock_award(
             return false;
         }
         unlocked.set(&id, at);
-        progress.set("points", &(whole(progress, "points") + points).to_variant());
+        let points_now = (whole(progress, "points") + points).to_variant();
+        progress.set("points", &points_now);
         progress.set("dirty", &true.to_variant());
     }
     log_unlock(player, &id, points, reason);

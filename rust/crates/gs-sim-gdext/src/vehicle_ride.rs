@@ -105,9 +105,10 @@ pub(crate) fn free_seat(vehicle: &Obj) -> Option<Obj> {
 }
 /// Counts a refusal and says why.
 fn turn_away(ride: &mut Obj, rider: &StringName, vehicle: &Variant, reason: &GString) -> Refused {
+    let refusal_count = (whole(ride, "refusal_count") + 1).to_variant();
     ride.set(
         "refusal_count",
-        &(whole(ride, "refusal_count") + 1).to_variant(),
+        &refusal_count,
     );
     ride.emit_signal("refused", vslice![*rider, *vehicle, *reason]);
     Refused::new("forbidden", &reason.to_string(), String::new())
@@ -221,9 +222,10 @@ fn seated(
     if let Some(node) = node.filter(|_| flag(ride, "carry_rider_nodes")) {
         stow(ride, rider, node, vehicle, &seat);
     }
+    let enter_count = (whole(ride, "enter_count") + 1).to_variant();
     ride.set(
         "enter_count",
-        &(whole(ride, "enter_count") + 1).to_variant(),
+        &enter_count,
     );
     note(ride, "on_seated", "entered", vehicle, rider, &seat, None);
     Ok(seat)
@@ -405,7 +407,8 @@ fn unseated(
     };
     vehicle.get("occupants").to::<VarDictionary>().remove(&id);
     let out = eject(ride, rider, at);
-    ride.set("exit_count", &(whole(ride, "exit_count") + 1).to_variant());
+    let exit_count = (whole(ride, "exit_count") + 1).to_variant();
+    ride.set("exit_count", &exit_count);
     note(
         ride,
         "on_unseated",

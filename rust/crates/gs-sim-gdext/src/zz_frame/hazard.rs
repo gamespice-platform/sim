@@ -145,7 +145,8 @@ fn ticking(view: &mut Gd<Node3D>, node: &mut Gd<Node3D>, radius: f64, life: f64)
     player.set_bus("SFX");
     player.set_max_distance(80.);
     player.set_unit_size(12.);
-    player.connect("finished", &player.callable("queue_free"));
+    let finished = player.callable("queue_free");
+    player.connect("finished", &finished);
     view.add_child(&player);
     player.set_global_position(node.get_global_position());
     if life <= 0.7 {

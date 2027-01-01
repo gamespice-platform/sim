@@ -2,6 +2,7 @@
 //! time budget. A strike that starts early can still force a full map read.
 use super::*;
 mod shot;
+use crate::game_frame::num;
 use crate::stock::Stock;
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 pub(super) use shot::{drop_rock, fly, impact, release};

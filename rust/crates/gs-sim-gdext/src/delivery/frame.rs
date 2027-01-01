@@ -468,7 +468,8 @@ fn effects(client: &mut Obj, camera: &mut Gd<Camera3D>, delta: f64) {
     };
     let shaken = basis * offset;
     client.set("_shaken", &shaken.to_variant());
-    camera.set_global_position(camera.get_global_position() + shaken);
+    let global_position_now = camera.get_global_position() + shaken;
+    camera.set_global_position(global_position_now);
 }
 
 pub(super) fn present(client: &mut Obj, delta: f64) {
@@ -577,7 +578,8 @@ pub(super) fn present(client: &mut Obj, delta: f64) {
     spray(client, &me, &sky);
     if let (Some(truck), Some(me)) = (truck, me) {
         let previous = client.get("_shaken").to::<Vector3>();
-        camera.set_global_position(camera.get_global_position() - previous);
+        let global_position = camera.get_global_position() - previous;
+        camera.set_global_position(global_position);
         client.set("_shaken", &Vector3::ZERO.to_variant());
         camera::follow(client, &mut camera, &truck, &me, delta);
     }

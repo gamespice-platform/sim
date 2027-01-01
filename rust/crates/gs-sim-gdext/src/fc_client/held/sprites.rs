@@ -65,9 +65,10 @@ pub(crate) fn living(sprite: &mut Script, alive: bool) {
     if SPRITE.own(sprite) & 2 != 0 {
         sprite.call("set_alive", vslice![alive]);
     } else {
+        let visible = (alive && !sprite.get("texture").is_nil()).to_variant();
         sprite.set(
             "visible",
-            &(alive && !sprite.get("texture").is_nil()).to_variant(),
+            &visible,
         );
     }
 }

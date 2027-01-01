@@ -438,9 +438,10 @@ fn update(this: &mut Gd<GSSimMapVis>, view: &mut Gd<Node>, local: Vector3, outsi
     view.set("_dirty", &false.to_variant());
     let clusters = this.bind().camera_clusters();
     view.set("_camera_clusters", &clusters.to_variant());
+    let updates = ((num(view, "_updates") as i64) + 1).to_variant();
     view.set(
         "_updates",
-        &((num(view, "_updates") as i64) + 1).to_variant(),
+        &updates,
     );
     if outside {
         if VIEW.own(view) & 8 != 0 {

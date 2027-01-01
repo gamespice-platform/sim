@@ -299,7 +299,7 @@ pub struct GSSimBusLookout {
 impl GSSimBusLookout {
     /// Holds the bodies a bus cannot break, until the next call.
     #[func]
-    fn set_blocks(&mut self, bodies: AnyArray) -> i64 {
+    pub(crate) fn set_blocks(&mut self, bodies: AnyArray) -> i64 {
         crate::calls::hit("GSSimBusLookout.set_blocks");
         self.blocks = bodies
             .iter_shared()

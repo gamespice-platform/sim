@@ -3,7 +3,7 @@
 
 use crate::game_frame::{float, num};
 use crate::net_core::position::world_position;
-use crate::net_glue::{at, empty_like, flag, int, len, whole};
+use crate::net_glue::{at, empty_like, flag, int, len, prop, whole};
 use crate::stock::Stock;
 use godot::prelude::*;
 
@@ -185,7 +185,7 @@ pub(crate) fn prepare_grid(_interest: &mut Obj, _identities: &Variant) {}
 #[cfg(feature = "interest")]
 pub(crate) fn grid_candidates(interest: &Obj, observer: &Variant, identities: &Variant) -> Variant {
     if whole(interest, "far_every") <= 1 {
-        return entities.clone();
+        return identities.clone();
     }
     let Ok(view) = observer.try_to::<Obj>() else {
         return Variant::nil();

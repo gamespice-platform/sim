@@ -148,7 +148,8 @@ fn draw_bar(widget: &mut Gd<Control>) {
             Vector2::new(0., size.y - height),
             Vector2::new(size.x, height),
         );
-        widget.draw_rect(bar, themed(widget, "track_colour", "track"));
+        let track_colour = themed(widget, "track_colour", "track");
+        widget.draw_rect(bar, track_colour);
         widget.draw_rect(
             Rect2::new(bar.position, Vector2::new(size.x * filled, height)),
             colour,

@@ -60,9 +60,10 @@ fn insert(
     if !key.is_empty() {
         keys.set(key, id);
     }
+    let opened_total = (table.get("_opened_total").to::<i64>() + 1).to_variant();
     table.set(
         "_opened_total",
-        &(table.get("_opened_total").to::<i64>() + 1).to_variant(),
+        &opened_total,
     );
     table.emit_signal("opened", vslice![handle]);
     Some(handle)

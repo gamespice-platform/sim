@@ -87,9 +87,10 @@ pub(super) fn build(pre: &mut Obj, map: &Obj) -> bool {
             .filter_map(|row| bounds(&row).map(|area| (area, PIT))),
     );
     pre.set("_boxes", &(boxes.len() as i64).to_variant());
+    let builds = (super::int(&pre.get("_builds")) + 1).to_variant();
     pre.set(
         "_builds",
-        &(super::int(&pre.get("_builds")) + 1).to_variant(),
+        &builds,
     );
     let usable = !own_pits && !own_mech;
     pre.set("_usable", &usable.to_variant());
@@ -237,7 +238,8 @@ pub(super) fn batch(pre: &mut Obj, native: &Obj, map: &Obj, gravity: f64) -> boo
         p.swim,
     );
     pre.set("_told_batch", &native.instance_id().to_i64().to_variant());
-    pre.set("_told_build", &pre.get("_builds"));
+    let told_build = pre.get("_builds");
+    pre.set("_told_build", &told_build);
     pre.set("_told_gravity", &gravity.to_variant());
     pre.set("_told", &ok.to_variant());
     ok

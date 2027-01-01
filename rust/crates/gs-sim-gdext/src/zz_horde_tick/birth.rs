@@ -203,9 +203,10 @@ fn boxes(horde: &Obj, body: &mut Gd<Node3D>, meta: &VarDictionary) -> Option<Gd<
             hit.connect("altered", &changed);
         }
     }
+    let revision = (int(&set.clone().upcast(), "revision") + 1).to_variant();
     set.set(
         "revision",
-        &(int(&set.clone().upcast(), "revision") + 1).to_variant(),
+        &revision,
     );
     set.set("_owner", &body.to_variant());
     Some(set)

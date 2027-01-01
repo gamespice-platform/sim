@@ -173,7 +173,8 @@ fn replace(arms: &mut Obj, look: Option<Obj>) {
             crate::arms_tick::build::build(&mut rig, Some(own), arms.get("height").to());
             return;
         }
-        arms.call("build", vslice![own, arms.get("height")]);
+        let build_now = arms.get("height");
+        arms.call("build", vslice![own, build_now]);
     }
 }
 

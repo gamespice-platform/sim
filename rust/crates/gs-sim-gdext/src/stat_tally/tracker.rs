@@ -471,9 +471,10 @@ fn add_kind(
         .get("_kind_cells")
         .to::<Array<PackedStringArray>>()
         .push(&cells);
+    let kind_count = ((num(tally, "_kind_count") as i64 + 1).to_variant());
     tally.set(
         "_kind_count",
-        &((num(tally, "_kind_count") as i64 + 1).to_variant()),
+        &kind_count,
     );
     kind
 }

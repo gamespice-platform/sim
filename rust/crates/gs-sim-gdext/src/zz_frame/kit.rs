@@ -156,7 +156,8 @@ fn voice(stream: Option<Gd<AudioStream>>, at: Vector3) -> Gd<AudioStreamPlayer3D
     voice.set_position(at);
     voice.set_max_distance(24.);
     voice.set_autoplay(true);
-    voice.connect("finished", &voice.callable("queue_free"));
+    let finished = voice.callable("queue_free");
+    voice.connect("finished", &finished);
     voice
 }
 
@@ -244,7 +245,8 @@ fn show(holder: &mut Gd<Node3D>, id: &StringName, on: bool, at: Vector3) {
     }
     match id.to_string().as_str() {
         "zz_molotov" => {
-            holder.add_child(&voice(sound(holder, "lighter_strike"), at));
+            let lighter_strike = voice(sound(holder, "lighter_strike"), at);
+            holder.add_child(&lighter_strike);
             holder.add_child(&flame(at));
         }
         "zz_pipe_bomb" => {

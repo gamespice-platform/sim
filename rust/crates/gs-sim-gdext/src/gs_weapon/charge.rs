@@ -151,10 +151,12 @@ pub(super) fn spare() -> Option<Fx> {
         };
         let mut parked = pool.get("_parked").to::<Gd<Node>>();
         parked.remove_child(&fx);
-        pool.set("handed", &(pool.get("handed").to::<i64>() + 1).to_variant());
+        let handed = (pool.get("handed").to::<i64>() + 1).to_variant();
+        pool.set("handed", &handed);
         return Some(fx);
     }
-    pool.set("missed", &(pool.get("missed").to::<i64>() + 1).to_variant());
+    let missed = (pool.get("missed").to::<i64>() + 1).to_variant();
+    pool.set("missed", &missed);
     None
 }
 

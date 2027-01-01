@@ -110,7 +110,8 @@ pub(crate) fn expire(body: &mut Body, seconds: f64) {
         return;
     }
     body.set("expiring", &true.to_variant());
-    body.set("_fade_from", &body.get("age"));
+    let fade_from = body.get("age");
+    body.set("_fade_from", &fade_from);
     body.set("_fade_len", &seconds.to_variant());
     let skinned = !body.get("_skel").is_nil();
     let parts = parts(body);
@@ -143,7 +144,8 @@ fn wake(body: &mut Body) {
     {
         pose.bind_mut().stir();
     }
-    body.set("_sim_from", &body.get("age"));
+    let sim_from = body.get("age");
+    body.set("_sim_from", &sim_from);
 }
 
 fn open(parent: &mut Body, script: Gd<Script>) -> Gd<Node> {

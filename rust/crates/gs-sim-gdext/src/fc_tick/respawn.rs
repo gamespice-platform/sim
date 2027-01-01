@@ -257,7 +257,8 @@ fn reset_health(health: &mut Obj, tick: i64, protection: i64) {
         health.call("reset", vslice![tick]);
         return;
     }
-    health.set("health", &health.get("max_health"));
+    let health_now = health.get("max_health");
+    health.set("health", &health_now);
     health.set("armour", &0.0.to_variant());
     health.set("alive", &true.to_variant());
     health.set("damage_taken", &0.0.to_variant());

@@ -309,7 +309,8 @@ fn tick(o: &mut Obj, delta: f64) {
     let mut since = num(o, "_since_flush") + delta;
     if since >= flush && !queue(o, "_queue").is_empty() && queue(o, "_batch").is_empty() {
         since = 0.;
-        o.set("_batch", &o.get("_queue"));
+        let batch_now = o.get("_queue");
+        o.set("_batch", &batch_now);
         set(o, "_queue", VarArray::new());
         set(o, "_queue_bytes", 0i64);
     }
@@ -344,7 +345,8 @@ fn tick(o: &mut Obj, delta: f64) {
         set(o, "written", written);
         return;
     }
-    o.call("_write_some", vslice![count(o, "write_budget_usec")]);
+    let write_some = count(o, "write_budget_usec");
+    o.call("_write_some", vslice![write_some]);
 }
 
 #[derive(GodotClass)]

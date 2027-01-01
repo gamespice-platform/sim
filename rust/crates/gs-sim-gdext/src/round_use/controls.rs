@@ -65,7 +65,8 @@ pub(crate) fn light(game: &mut Obj, id: &StringName) -> bool {
     if !flag(&cfg, "enabled") || (!maps.is_empty() && !maps.as_slice().contains(&name)) {
         return false;
     }
-    player.set("flashlight", &(!flag(&player, "flashlight")).to_variant());
+    let flashlight = (!flag(&player, "flashlight")).to_variant();
+    player.set("flashlight", &flashlight);
     true
 }
 fn played(
@@ -266,7 +267,8 @@ pub(crate) fn taunt(
     let Some((sound, points)) = played(game, &mut taunts, id, now, key, forced, seed) else {
         return false;
     };
-    player.set("points", &(whole(&player, "points") + points).to_variant());
+    let points_now = (whole(&player, "points") + points).to_variant();
+    player.set("points", &points_now);
     player.set("taunting_id", &sound.to_variant());
     progress(game, id, forced);
     game.emit_signal("taunted", vslice![*id, sound, forced]);

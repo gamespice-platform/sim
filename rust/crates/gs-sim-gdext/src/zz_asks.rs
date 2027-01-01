@@ -180,7 +180,8 @@ pub(crate) fn world_mask(game: &Obj) -> i64 {
     } else {
         1
     };
-    game.set("_world_mask_of", &game.get("physics"));
+    let world_mask_of = game.get("physics");
+    game.set("_world_mask_of", &world_mask_of);
     game.set("_world_mask_bits", &bits.to_variant());
     bits
 }

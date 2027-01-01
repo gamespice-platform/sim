@@ -157,7 +157,9 @@ pub(crate) fn step(view: &mut Obj) -> bool {
         return true;
     }
     view.set("_prewarm_stage", &(-1i64).to_variant());
-    view.emit_signal("model_ready", &[view.get("_id"), view.get("_weapon")]);
+    let model_ready_now = view.get("_id");
+    let model_ready_value = view.get("_weapon");
+    view.emit_signal("model_ready", &[model_ready_now, model_ready_value]);
     hand_cache::keep(view);
     empty(view, false);
     queue(view)

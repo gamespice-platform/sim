@@ -5,6 +5,7 @@
 use godot::prelude::*;
 
 use super::object;
+use crate::net_glue::int;
 
 /// Fatal Contact's `fc_surf_rides.gd`, per tick and per frame.
 #[derive(GodotClass)]

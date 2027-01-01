@@ -17,9 +17,10 @@ fn trim(relay: &mut Obj) {
     for _ in 0..excess {
         queue.remove(0);
     }
+    let dropped = (relay.get("_dropped").to::<i64>() + excess as i64).to_variant();
     relay.set(
         "_dropped",
-        &(relay.get("_dropped").to::<i64>() + excess as i64).to_variant(),
+        &dropped,
     );
 }
 fn flush(relay: &mut Obj) {
@@ -145,9 +146,10 @@ impl GSSimChatRelay {
                 .call(vslice![id])
                 .stringify()
         };
+        let received = (relay.get("_received").to::<i64>() + 1).to_variant();
         relay.set(
             "_received",
-            &(relay.get("_received").to::<i64>() + 1).to_variant(),
+            &received,
         );
         let Some(mut router) = obj(&relay, "router") else {
             return;

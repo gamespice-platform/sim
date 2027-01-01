@@ -394,9 +394,10 @@ fn candidate<'a>(
         }
         let Some(split) = search.search(&pool, &mut chosen, anchor.size) else {
             if search.budget == 0 {
+                let budget_exhausted = (whole(queue, "budget_exhausted") + 1).to_variant();
                 queue.set(
                     "budget_exhausted",
-                    &(whole(queue, "budget_exhausted") + 1).to_variant(),
+                    &budget_exhausted,
                 );
             }
             continue;
@@ -499,9 +500,10 @@ pub(super) fn stock_form(queue: &mut Obj, now: f64) -> Vec<Obj> {
             }
         }
     }
+    let formed_now = (whole(queue, "_formed") + out.len() as i64).to_variant();
     queue.set(
         "_formed",
-        &(whole(queue, "_formed") + out.len() as i64).to_variant(),
+        &formed_now,
     );
     out
 }

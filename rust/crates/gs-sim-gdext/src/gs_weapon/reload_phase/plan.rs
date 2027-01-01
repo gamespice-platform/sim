@@ -217,8 +217,9 @@ impl<'a> Plan<'a> {
         let pouch = self.mid("pouch");
         let seat = self.t1("seat");
         if self.zee {
+            let own_out = varray![self.t0("grab"), seat].to_variant();
             self.seq
-                .set("own_out", &varray![self.t0("grab"), seat].to_variant());
+                .set("own_out", &own_out);
             let old = if self.empty {
                 varray![&varray![start, end + 0.08, "fall", well, 0i64]]
             } else {

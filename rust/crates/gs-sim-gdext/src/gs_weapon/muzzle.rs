@@ -196,7 +196,8 @@ impl GSSimWeaponMuzzle {
         };
         let meta = "gs_weapon_flash_home";
         if !node.has_meta(meta) {
-            node.set_meta(meta, &node.get_position().to_variant());
+            let meta_now = node.get_position().to_variant();
+            node.set_meta(meta, &meta_now);
         }
         let home = node.get_meta(meta).to::<Vector3>();
         let scale = if on {

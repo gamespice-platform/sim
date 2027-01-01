@@ -176,7 +176,7 @@ impl GSSimAnimationPlayerViewNode {
         let shown = view.get("_clip").to::<StringName>();
         static MACHINE: Stock = Stock::new("gs_animation_machine.gd", &["drive"]);
         let clip = if MACHINE.extends(&owner) && MACHINE.own(&owner) == 0 {
-            drive(owner, player, shown, params, delta)
+            drive(owner, player, shown.clone(), params, delta)
         } else {
             owner
                 .call("drive", vslice![player, shown, params, delta])

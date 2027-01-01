@@ -126,7 +126,8 @@ fn passed(game: &mut Obj, stage: &mut Obj, player: &mut Obj, what: i64, which: i
                 && child(game, "config").is_some_and(|c| flag(&c, "checkpoint_heals"))
                 && let Some(mut health) = child(player, "health")
             {
-                health.call("heal", &[health.get("max_health")]);
+                let heal = health.get("max_health");
+                health.call("heal", &[heal]);
             }
         }
         5 => {

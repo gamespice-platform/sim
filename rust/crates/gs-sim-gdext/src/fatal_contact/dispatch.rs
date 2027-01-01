@@ -42,14 +42,14 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     let name = crate::net_packets::stock_name(&message);
     if method == "_on_request"
         && hooks & 2 == 0
-        && name.is_some_and(|v| v.stringify() == "arena.request")
+        && name.as_ref().is_some_and(|v| v.stringify() == "arena.request")
     {
         request(bridge, message);
         return true;
     }
     if method == "_on_event"
         && hooks & 1 == 0
-        && name.is_some_and(|v| v.stringify() == "arena.event")
+        && name.as_ref().is_some_and(|v| v.stringify() == "arena.event")
     {
         event(bridge, message);
         return true;

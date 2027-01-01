@@ -134,9 +134,10 @@ fn run_lanes(rows: &mut Obj, tick: i64, delta: f64) -> Option<PackedInt64Array> 
     );
     walk.set("_busy", &false.to_variant());
     for (key, index) in [("native_rows", 1), ("script_rows", 11)] {
+        let raised = (int(rows, key) + told.get(index).unwrap_or_default()).to_variant();
         rows.set(
             key,
-            &(int(rows, key) + told.get(index).unwrap_or_default()).to_variant(),
+            &raised,
         );
     }
     Some(PackedInt64Array::from(&told.as_slice()[12..]))
@@ -446,7 +447,8 @@ pub(super) fn tick_once(game: &mut Obj, tick: i64) {
 }
 
 fn simulate(game: &mut Obj, delta: f64) {
-    game.set("_tick", &(int(game, "_tick") + 1).to_variant());
+    let tick_now = (int(game, "_tick") + 1).to_variant();
+    game.set("_tick", &tick_now);
     let held = game
         .get("hold_clock")
         .try_to::<Callable>()

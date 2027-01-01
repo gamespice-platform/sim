@@ -134,7 +134,8 @@ impl<'a> Layout<'a> {
     fn player(&mut self) {
         let hooks = PLAYER.own(self.net);
         if hooks & 3 == 0 {
-            self.net.set("net_work", &self.net.get("_work"));
+            let net_work = self.net.get("_work");
+            self.net.set("net_work", &net_work);
         } else {
             self.net.set("net_work", &Variant::nil());
         }
@@ -356,7 +357,8 @@ impl<'a> Layout<'a> {
     }
     fn vehicle(&mut self) {
         self.vehicle_field("net_present".into(), "BOOL", 0, false);
-        self.net.set("_sync", &self.net.get("_sync_type"));
+        let sync_now = self.net.get("_sync_type");
+        self.net.set("_sync", &sync_now);
         self.vehicle_field("net_position".into(), "VECTOR3_POSITION", 0, true);
         for source in ["_sync", "mounts"] {
             let Some(mut sync) = obj(self.net, source) else {

@@ -165,7 +165,8 @@ pub(crate) fn add(
     let until = if life > 0. {
         at = clear_spot(loot, &game, at);
         let until = now(&game) + life;
-        loot.set("_next_end", &num(loot, "_next_end").min(until).to_variant());
+        let next_end = num(loot, "_next_end").min(until).to_variant();
+        loot.set("_next_end", &next_end);
         until
     } else {
         -1.
@@ -354,7 +355,7 @@ pub(crate) fn span(
     Vector2::new(low as f32, low.max(high) as f32)
 }
 
-fn random_type(boxes: &mut Obj, source: &StringName, rng: &mut Rng) -> StringName {
+pub(crate) fn random_type(boxes: &mut Obj, source: &StringName, rng: &mut Rng) -> StringName {
     if !BOXES.extends(boxes) || BOXES.own(boxes) & 4 != 0 {
         return boxes.call("random_type", vslice![*source, *rng]).to();
     }

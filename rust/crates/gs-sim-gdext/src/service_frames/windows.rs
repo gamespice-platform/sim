@@ -110,7 +110,8 @@ fn panel(control: &mut Gd<Control>, delta: f64) {
         if snap == 1 {
             control.set("_restore_to", &(-1.0).to_variant());
             if follow {
-                bar.set("value", &num(&bar, "max_value").to_variant());
+                let value = num(&bar, "max_value").to_variant();
+                bar.set("value", &value);
             }
         }
     }

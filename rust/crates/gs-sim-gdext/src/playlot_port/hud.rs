@@ -4,7 +4,7 @@ use super::{child, flag, object};
 use crate::game_hud::{blind, clock, cover, draw_timer, label, weapon};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{ColorRect, Control, Time};
+use godot::classes::{ColorRect, Control, IControl, Time};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 

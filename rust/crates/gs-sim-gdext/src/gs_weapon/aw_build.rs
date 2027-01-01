@@ -256,9 +256,10 @@ fn motion(model: &mut Model, art: &Obj) {
     }
     let rest = rest(model, art);
     model.set("_rest_native", &rest.to_variant());
+    let muzzle_native = world_shot::local_muzzle(model, art).to_variant();
     model.set(
         "_muzzle_native",
-        &world_shot::local_muzzle(model, art).to_variant(),
+        &muzzle_native,
     );
     let mut offset = art.get("sprint_world_offset").to::<Vector3>();
     let mut turn = art.get("sprint_world_rotation").to::<Vector3>();
@@ -354,7 +355,8 @@ fn build(model: &mut Model, art: &Obj) -> bool {
         && DisplayServer::singleton().get_name() != "headless"
         && let Some(mut node) = super::housing::build(&scope)
     {
-        node.set_transform(weapon.get_transform() * node.get_transform());
+        let transform_now = weapon.get_transform() * node.get_transform();
+        node.set_transform(transform_now);
         holder.add_child(&node);
         attachments.push(&node);
     }

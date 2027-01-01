@@ -40,7 +40,7 @@ pub(super) fn mask(mut physics: Obj, props: bool) -> i64 {
 /// Plays what the machines did between the last frame and `seconds`; the count that started. A jump in time (a new stage,
 /// a reconnect, a pause) is not a sweep: that frame only remembers the time.
 fn machinery(audio: &mut Obj, stage: &mut Obj, at: Vector3, seconds: f64) -> i64 {
-    let Ok(native) = audio.get("_machines").try_to::<Gd<GSSimWipeoutMachines>>() else {
+    let Ok(mut native) = audio.get("_machines").try_to::<Gd<GSSimWipeoutMachines>>() else {
         return 0;
     };
     let manager = child(audio, "manager");

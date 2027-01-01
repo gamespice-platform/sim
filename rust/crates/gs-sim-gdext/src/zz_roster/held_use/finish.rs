@@ -39,10 +39,12 @@ pub(in crate::zz_roster) fn pills(game: &mut Obj, player: &mut Obj) {
         player.call("grant_temp", vslice![amount]).to::<f64>()
     } else if is_up(player) && amount > 0. {
         let add = amount.min(gap);
-        health.set("health", &(num(&health, "health") + add).to_variant());
+        let health_now = (num(&health, "health") + add).to_variant();
+        health.set("health", &health_now);
+        let temp_health = (num(player, "temp_health") + add).to_variant();
         player.set(
             "temp_health",
-            &(num(player, "temp_health") + add).to_variant(),
+            &temp_health,
         );
         add
     } else {
@@ -78,7 +80,8 @@ fn heal(game: &mut Obj, healer: &mut Obj, who: &mut Obj) {
     who.set("incaps", &0i64.to_variant());
     let other = who != healer;
     if other {
-        healer.set("points", &(int(healer, "points") + 2).to_variant());
+        let points = (int(healer, "points") + 2).to_variant();
+        healer.set("points", &points);
     }
     let id = healer.get("player_id");
     let target = who.get("player_id");

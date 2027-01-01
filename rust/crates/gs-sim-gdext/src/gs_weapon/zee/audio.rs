@@ -1,5 +1,5 @@
 //! Sound classes and the six pooled voices of a Zee shot.
-use super::GSSimRigHooks;
+use super::{GSSimRigHooks, Obj};
 use crate::gs_weapon::sounds::{self, Handling};
 use crate::stock::Stock;
 use godot::classes::{AudioStream, AudioStreamPlayer3D, Script, Time};

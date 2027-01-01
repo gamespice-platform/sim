@@ -97,7 +97,8 @@ fn add(
     data.set(ArrayType::INDEX.ord() as usize, &index.to_variant());
     mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &data);
     if let Some(mat) = source.surface_get_material(surface) {
-        mesh.surface_set_material(mesh.get_surface_count() - 1, &mat);
+        let material = mesh.get_surface_count() - 1;
+        mesh.surface_set_material(material, &mat);
     }
 }
 fn deal(source: &Resource, plane: &Plane) -> VarArray {

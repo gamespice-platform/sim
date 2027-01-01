@@ -98,8 +98,10 @@ fn swing(
     if num(hammer, "cooldown") > 0.0 {
         return false;
     }
-    hammer.set("cooldown", &hammer.get("interval"));
-    hammer.set("swings", &(int(hammer, "swings") + 1).to_variant());
+    let cooldown = hammer.get("interval");
+    hammer.set("cooldown", &cooldown);
+    let swings = (int(hammer, "swings") + 1).to_variant();
+    hammer.set("swings", &swings);
     let Some(mut space) = world
         .clone()
         .try_cast::<Node3D>()
@@ -153,7 +155,8 @@ fn swing(
         .as_mut()
         .is_some_and(|d| crate::gs_props::hurt(d, id, num(hammer, "damage"), &by));
     if broke {
-        hammer.set("breaks", &(int(hammer, "breaks") + 1).to_variant());
+        let breaks = (int(hammer, "breaks") + 1).to_variant();
+        hammer.set("breaks", &breaks);
     }
     hammer.emit_signal("hit", vslice![id, at, broke]);
     true

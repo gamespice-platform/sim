@@ -43,8 +43,10 @@ fn spin(rng: &mut Rng) -> Vector3 {
     )
 }
 fn add(rb: &mut Rigid, v: Vector3, w: Vector3) {
-    rb.set_linear_velocity(rb.get_linear_velocity() + v);
-    rb.set_angular_velocity(rb.get_angular_velocity() + w);
+    let linear_velocity = rb.get_linear_velocity() + v;
+    rb.set_linear_velocity(linear_velocity);
+    let angular_velocity = rb.get_angular_velocity() + w;
+    rb.set_angular_velocity(angular_velocity);
 }
 fn step_out(body: &Body, parts: &[Obj], rules: &Obj) {
     if !rules.get("hold_walls").booleanize() || !body.is_inside_tree() {
@@ -90,10 +92,12 @@ fn step_out(body: &Body, parts: &[Obj], rules: &Obj) {
     }
     for part in parts {
         let mut rb = rigid(part);
-        rb.set_global_position(rb.get_global_position() + back);
+        let global_position_now = rb.get_global_position() + back;
+        rb.set_global_position(global_position_now);
         rb.force_update_transform();
         if let Ok(mut joint) = part.get("joint").try_to::<Body>() {
-            joint.set_global_position(joint.get_global_position() + back);
+            let global_position = joint.get_global_position() + back;
+            joint.set_global_position(global_position);
         }
     }
 }

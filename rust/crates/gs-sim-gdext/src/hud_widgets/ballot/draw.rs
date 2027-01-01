@@ -178,7 +178,8 @@ pub(in crate::hud_widgets) fn draw(panel: &mut Panel) {
     border.set_border_color(theme.get("outline").to());
     border.set_border_width_all(num(&theme, "border") as i32);
     border.set_corner_radius_all(corner);
-    panel.draw_style_box(&border, Rect2::new(Vector2::ZERO, panel.get_size()));
+    let draw_style_box_now = Rect2::new(Vector2::ZERO, panel.get_size());
+    panel.draw_style_box(&border, draw_style_box_now);
     let open = panel.get("_open").booleanize();
     let winner = panel.get("_winner").stringify();
     let title = panel.get("_title").stringify();

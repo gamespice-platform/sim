@@ -3,7 +3,7 @@
 
 mod quality;
 use godot::classes::display_server::VSyncMode;
-use godot::classes::{DisplayServer, Engine, Viewport};
+use godot::classes::{Camera3D, DisplayServer, Engine, Viewport};
 use godot::prelude::*;
 pub(crate) use quality::queue;
 

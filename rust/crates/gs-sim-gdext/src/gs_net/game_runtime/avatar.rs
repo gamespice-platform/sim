@@ -438,7 +438,8 @@ fn pump(node: &mut Obj) {
     while whole(node, "_in_flight") < whole(node, "max_concurrent") && len(&queue) > 0 {
         let peer = int(&queue.call("pop_front", &[]));
         add(node, "_in_flight", 1);
-        node.call_deferred("_read", vslice![peer, int(&get(node, "_gen", peer))]);
+        let read = int(&get(node, "_gen", peer));
+        node.call_deferred("_read", vslice![peer, read]);
     }
 }
 fn refresh(node: &mut Obj, peer: i64, joining: bool) -> bool {

@@ -357,7 +357,8 @@ pub(super) fn burst(world: &mut Obj, monster: &mut Obj, by: i64, into: i64) -> i
                 continue;
             };
             if let Some(mut child_state) = obj(&child, "state") {
-                child_state.set("flags", &(whole(&child_state, "flags") | 128).to_variant());
+                let flags = (whole(&child_state, "flags") | 128).to_variant();
+                child_state.set("flags", &flags);
             }
             impulse(
                 world,

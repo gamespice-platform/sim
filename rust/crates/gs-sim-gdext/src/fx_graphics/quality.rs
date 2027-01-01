@@ -33,7 +33,8 @@ fn value(row: &VarDictionary, key: &str, default: f64) -> f64 {
 }
 fn environment(node: &mut Gd<Node>, mut env: Obj, hooks: u32) {
     if !env.has_meta(META) {
-        env.set_meta(META,&vdict!{"ssao":&env.get("ssao_enabled"),"glow":&env.get("glow_enabled"),"ssr":&env.get("ssr_enabled")}.to_variant());
+        let ssao = vdict!{"ssao":&env.get("ssao_enabled"),"glow":&env.get("glow_enabled"),"ssr":&env.get("ssr_enabled")}.to_variant();
+        env.set_meta(META,&ssao);
     }
     if hooks & 4 != 0 {
         node.call("_apply_env", vslice![env]);
@@ -79,7 +80,8 @@ pub(super) fn camera(node: &mut Gd<Node>, vp: &Gd<Viewport>) {
         return;
     };
     if !cam.has_meta(META) {
-        cam.set_meta(META, &vdict! {"far":cam.get_far()}.to_variant());
+        let far_now = vdict! {"far":cam.get_far()}.to_variant();
+        cam.set_meta(META, &far_now);
     }
     let far = cam
         .get_meta(META)

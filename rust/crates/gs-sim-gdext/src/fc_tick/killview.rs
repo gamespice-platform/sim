@@ -27,7 +27,9 @@ const DEFAULT_FOV: f64 = 83.6;
 /// Fatal Contact's kill view rows. `kill_pov` is the fc_kill_pov.gd script.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimFcKillviewRows {}
+pub struct GSSimFcKillviewRows {
+    base: Base<RefCounted>,
+}
 
 #[godot_api]
 impl GSSimFcKillviewRows {

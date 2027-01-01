@@ -140,8 +140,10 @@ fn cone(body: &mut Body, parent: &Obj, part: &mut Obj, looseness: f32) {
     {
         joint.call("set_param", vslice![index as i64, value]);
     }
-    joint.set_node_a(&joint.get_path_to(&upper));
-    joint.set_node_b(&joint.get_path_to(&child));
+    let node_a_now = joint.get_path_to(&upper);
+    joint.set_node_a(&node_a_now);
+    let node_b_now = joint.get_path_to(&child);
+    joint.set_node_b(&node_b_now);
     if let Some(mut record) = record_kind("Cone") {
         let inverse = upper
             .get_global_transform()
@@ -237,8 +239,10 @@ fn hinge(body: &mut Body, upper: &Obj, lower: &mut Obj, forward: Vector3) {
     joint.call("set_param", vslice![1i64, now.max(0.0) + give]);
     let parent = rigid(upper);
     let child = rigid(lower);
-    joint.set_node_a(&joint.get_path_to(&parent));
-    joint.set_node_b(&joint.get_path_to(&child));
+    let node_a = joint.get_path_to(&parent);
+    joint.set_node_a(&node_a);
+    let node_b = joint.get_path_to(&child);
+    joint.set_node_b(&node_b);
     lower.set("joint", &joint.to_variant());
     let script = body.get_script();
     if !leg {

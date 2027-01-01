@@ -685,7 +685,7 @@ pub(super) fn choose(stack: &mut Obj, id: i64) -> Option<Transform3D> {
         if !scatter_mode {
             let fresh: Vec<Obj> = pool
                 .iter()
-                .filter(|s| !recent.contains(&s.get("position").to::<Vector3>()))
+                .filter(|s| !recent.contains(s.get("position").to::<Vector3>()))
                 .cloned()
                 .collect();
             if !fresh.is_empty() {

@@ -147,7 +147,7 @@ impl Inner {
             }
             None => VarDictionary::new().to_variant(),
         };
-        crate::fc_tick::driver::advance(game, commands);
+        crate::fc_tick::driver::advance(game.clone(), commands);
         self.probe.add("game_tick", started);
         if let Some(view) = alive::<Object>(client, &k.solo_killview) {
             killview_solo::advance(&view, who::tick(&mut game.clone()));

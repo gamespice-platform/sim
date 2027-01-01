@@ -299,5 +299,6 @@ pub(crate) fn broken(best: &mut Obj, at: Vector3) {
     if let Some(mut visual) = object(best, "visual").filter(Gd::is_instance_valid) {
         visual.set("visible", &false.to_variant())
     }
-    best.emit_signal("broken", vslice![best.get("holds"), at]);
+    let broken_now = best.get("holds");
+    best.emit_signal("broken", vslice![broken_now, at]);
 }

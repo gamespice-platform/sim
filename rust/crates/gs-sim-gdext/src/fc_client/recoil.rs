@@ -124,7 +124,9 @@ pub(crate) fn step(recoil: &Gd<Object>, delta: f64, alive: bool) -> Vector2 {
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimFcRecoil {}
+pub struct GSSimFcRecoil {
+    base: Base<RefCounted>,
+}
 
 #[godot_api]
 impl GSSimFcRecoil {

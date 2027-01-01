@@ -221,7 +221,8 @@ fn command(node: &mut Obj, io: &mut Obj, name: &str, param: &GString, actor: &Va
 }
 
 pub(crate) fn enable(node: &mut Obj, io: &mut Obj, on: bool) {
-    node.set("_gen", &(int(node, "_gen") + 1).to_variant());
+    let gen_now = (int(node, "_gen") + 1).to_variant();
+    node.set("_gen", &gen_now);
     node.set("_armed", &false.to_variant());
     if on {
         arm(node, io);

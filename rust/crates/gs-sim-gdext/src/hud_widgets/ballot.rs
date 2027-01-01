@@ -67,12 +67,13 @@ fn choose(panel: &mut Panel, index: usize) {
         }
         panel.set("_pending_ids", &ids.to_variant());
     }
+    let chosen = panel.get("_command");
     panel.emit_signal(
         "chosen",
         vslice![
             index as i64,
             options.at(index).at("id").stringify(),
-            panel.get("_command")
+            chosen
         ],
     );
     panel.queue_redraw();

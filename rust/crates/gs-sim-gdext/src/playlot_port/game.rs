@@ -202,7 +202,8 @@ fn senses(
     }
     let world = child(game, "npc_world");
     if let Some(mut world) = world.clone() {
-        world.set("_now", &(real(&world, "_now") + delta).to_variant());
+        let now_value = (real(&world, "_now") + delta).to_variant();
+        world.set("_now", &now_value);
     }
     if stage(game, 16, "_tick_entities", &[delta.to_variant()]) {
         return;
@@ -572,7 +573,8 @@ fn simulate(mut game: Obj, delta: f64) {
     let ticks = native.bind();
     flashlight(&mut game, &ticks, &players);
     if let Some(mut props) = child(&game, "props") {
-        props.set("_now", &(real(&props, "_now") + delta).to_variant());
+        let now_now = (real(&props, "_now") + delta).to_variant();
+        props.set("_now", &now_now);
     }
     if let Some(maps) = child(&game, "maps") {
         crate::map_clock::advance(&maps, delta);

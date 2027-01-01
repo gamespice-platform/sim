@@ -18,6 +18,7 @@ names!(Keys {
     pickup_radius,
     drop_use_radius,
     use_radius,
+    players_in_reach,
 });
 
 thread_local! {

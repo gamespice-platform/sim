@@ -51,7 +51,8 @@ fn restore_stock(cut: &mut Obj) {
         && body.is_instance_valid()
     {
         let moved = cut.get("_moved").to::<Vector3>();
-        body.set_position(body.get_position() - body.get_transform().basis * moved);
+        let position_now = body.get_position() - body.get_transform().basis * moved;
+        body.set_position(position_now);
     }
     hidden.clear();
     was.clear();
@@ -95,7 +96,8 @@ fn apply_stock(cut: &mut Obj, mut body: Body) {
     }
     let moved = Vector3::new(0., 0., cut.get("back_offset").to());
     cut.set("_moved", &moved.to_variant());
-    body.set_position(body.get_position() + body.get_transform().basis * moved);
+    let position = body.get_position() + body.get_transform().basis * moved;
+    body.set_position(position);
 }
 
 #[godot_api(secondary)]

@@ -42,7 +42,7 @@ impl INode for GSSimWeatherTicker {
             return;
         };
         if self.snow {
-            let Ok(native) = node.get("_native").try_to::<Gd<GSSimSnowCover>>() else {
+            let Ok(mut native) = node.get("_native").try_to::<Gd<GSSimSnowCover>>() else {
                 return;
             };
             let Ok(shader) = node.get("cover_shader").try_to::<Gd<Shader>>() else {

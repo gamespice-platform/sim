@@ -119,7 +119,8 @@ pub(super) fn unhandled(panel: &mut Panel, event: Gd<InputEvent>) {
     entry.set_text("");
     apply(panel);
     entry.call_deferred("grab_focus", &[]);
-    panel.emit_signal("opened", &[panel.get("_channel")]);
+    let opened = panel.get("_channel");
+    panel.emit_signal("opened", &[opened]);
 }
 
 pub(super) fn input(panel: &mut Panel, event: Gd<InputEvent>) {

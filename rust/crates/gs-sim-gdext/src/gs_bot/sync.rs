@@ -811,7 +811,8 @@ fn hook_mask(k: &Names, brain: &mut Obj, marks: i64) -> i64 {
         (&k.unstick, &k.hooks_unstick),
         (&k.tricks, &k.hooks_tricks),
     ] {
-        brain.set(cache, &brain.get(part));
+        let raised = brain.get(part);
+        brain.set(cache, &raised);
     }
     write(brain, &k.hooks_does, mask);
     mask

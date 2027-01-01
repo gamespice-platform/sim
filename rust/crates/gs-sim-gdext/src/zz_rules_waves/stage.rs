@@ -173,7 +173,8 @@ fn begin(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, clock: &mut Obj, i
         i64::from(brute)
     };
     survival.set("_specials_owed", &(specials.round() as i64).to_variant());
-    survival.set("_next_special", &(num(survival, "_time") + 6.).to_variant());
+    let next_special = (num(survival, "_time") + 6.).to_variant();
+    survival.set("_next_special", &next_special);
     survival.set("_brutes_this_wave", &brutes.to_variant());
     survival.set("_brutes_owed", &brutes.to_variant());
     waves::pace(horde, true, true, true);
@@ -297,7 +298,8 @@ fn stage(survival: &mut Obj, stage: i64, index: i64) {
         waves::pace(&mut horde, false, false, false);
         set_twist(survival, &mut horde, StringName::default());
         if index > 1 || stage == 3 {
-            survival.set("cleared", &(whole(survival, "cleared") + 1).to_variant());
+            let cleared_now = (whole(survival, "cleared") + 1).to_variant();
+            survival.set("cleared", &cleared_now);
         }
     }
     match stage {

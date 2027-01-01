@@ -118,7 +118,8 @@ pub(super) fn stump(skeleton: &mut Gd<Skeleton3D>, bones: &PackedInt32Array, bak
         }
         mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &from.surface_get_arrays(i));
         if let Some(mat) = from.surface_get_material(i) {
-            mesh.surface_set_material(mesh.get_surface_count() - 1, &mat);
+            let material = mesh.get_surface_count() - 1;
+            mesh.surface_set_material(material, &mat);
         }
     }
     if mesh.get_surface_count() == 0 {

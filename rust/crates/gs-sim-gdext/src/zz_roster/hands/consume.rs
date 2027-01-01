@@ -114,7 +114,8 @@ pub(super) fn light(game: &mut Obj, player: &mut Obj, pressed: i64) {
         player.set("flashlight", &on.to_variant());
     }
     if allowed && pressed & FLASHLIGHT != 0 {
-        player.set("flashlight", &(!flag(player, "flashlight")).to_variant());
+        let flashlight = (!flag(player, "flashlight")).to_variant();
+        player.set("flashlight", &flashlight);
     }
 }
 
@@ -281,7 +282,8 @@ pub(super) fn deploy(game: &mut Obj, player: &mut Obj) {
     player.set("use_started", &now(game).to_variant());
     player.set("use_needs", &duration.max(0.01).to_variant());
     player.set("use_fraction", &0f64.to_variant());
-    player.set("use_origin", &feet(player).to_variant());
+    let use_origin = feet(player).to_variant();
+    player.set("use_origin", &use_origin);
 }
 
 pub(super) fn heal(game: &mut Obj, player: &mut Obj) {
@@ -306,9 +308,10 @@ pub(super) fn heal(game: &mut Obj, player: &mut Obj) {
             "refused",
             vslice![player.get("player_id"), "You are not hurt."],
         );
+        let previous_actions = (int(player, "previous_actions") & !HEAL).to_variant();
         player.set(
             "previous_actions",
-            &(int(player, "previous_actions") & !HEAL).to_variant(),
+            &previous_actions,
         );
         return;
     }

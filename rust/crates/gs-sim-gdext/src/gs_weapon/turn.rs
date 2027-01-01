@@ -305,7 +305,7 @@ impl Turn<'_> {
                 .to();
         }
         let modes = self.modes(&hand.def);
-        modes[(index.max(0) as usize).min(modes.len() - 1)]
+        modes.at((index.max(0) as usize).min(modes.len() - 1))
     }
 
     pub(super) fn modes(&self, def: &Gd<Object>) -> Array<i64> {
@@ -344,7 +344,8 @@ impl Turn<'_> {
         let kept = Array::<i64>::from(&modes[..count]);
         def.set("_modes_cache", &kept.to_variant());
         def.set("_modes_from", &named.to_variant());
-        def.set("_modes_from_fire", &def.get("fire_mode"));
+        let modes_from_fire = def.get("fire_mode");
+        def.set("_modes_from_fire", &modes_from_fire);
         kept
     }
 

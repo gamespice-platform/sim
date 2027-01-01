@@ -414,7 +414,8 @@ pub(crate) fn begin_use(game: &mut Obj, player: &mut Obj) {
                 int(&body, "entity_id"),
                 num(&config, "defib_charge_seconds"),
             );
-            player.set("use_origin", &crate::zz_survivor::feet(player).to_variant());
+            let use_origin = crate::zz_survivor::feet(player).to_variant();
+            player.set("use_origin", &use_origin);
         }
         return;
     }

@@ -102,7 +102,8 @@ fn removed(identity: &mut Obj) {
     if !flag(identity, "_registered") {
         return;
     }
-    identity.emit_signal("net_despawned", &[identity.get("net_id")]);
+    let net_despawned = identity.get("net_id");
+    identity.emit_signal("net_despawned", &[net_despawned]);
     let Ok(behaviours) = identity.get("behaviours").try_to::<AnyArray>() else {
         return;
     };

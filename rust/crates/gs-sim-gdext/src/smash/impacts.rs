@@ -252,9 +252,10 @@ pub(super) fn collapse(field: &mut Obj, index: i64, deck: Obj, why: StringName) 
 
 fn collapse_native(field: &mut Obj, index: i64, mut deck: Obj, why: StringName) {
     deck.set("falling_for", &0.0f64.to_variant());
+    let sink_velocity = num(&deck, "sink_velocity").min(-0.4).to_variant();
     deck.set(
         "sink_velocity",
-        &num(&deck, "sink_velocity").min(-0.4).to_variant(),
+        &sink_velocity,
     );
     deck.set("health", &0.0f64.to_variant());
     transition(field, &mut deck, 1);

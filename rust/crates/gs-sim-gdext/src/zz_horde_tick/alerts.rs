@@ -54,7 +54,8 @@ pub(crate) fn scream(horde: &mut Obj, source: &Obj, victim: &StringName, size: i
     if obj(horde, "spawner").is_none() || !npc::is_alive(source) {
         return 0;
     }
-    horde.set("screams", &(int(horde, "screams") + 1).to_variant());
+    let screams = (int(horde, "screams") + 1).to_variant();
+    horde.set("screams", &screams);
     let noise = if HORDE.own(horde) & 4 != 0 {
         horde.call("survivor_position", vslice![*victim]).to()
     } else {

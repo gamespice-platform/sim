@@ -135,7 +135,8 @@ fn burn(
     voice.set_bus("SFX");
     voice.set_unit_size(8.0);
     voice.set_max_distance(60.0);
-    voice.connect("finished", &voice.callable("play"));
+    let finished = voice.callable("play");
+    voice.connect("finished", &finished);
     parent.add_child(&voice);
     voice.set_global_position(at);
     voice.play();

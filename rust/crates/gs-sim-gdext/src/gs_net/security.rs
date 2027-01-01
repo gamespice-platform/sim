@@ -24,7 +24,8 @@ fn ticks() -> i64 {
     Time::singleton().get_ticks_msec() as i64
 }
 fn increment(o: &mut Obj, name: &str) {
-    o.set(name, &(int(o, name) + 1).to_variant())
+    let raised = (int(o, name) + 1).to_variant();
+    o.set(name, &raised)
 }
 fn build(factory: &Option<Gd<Script>>, args: &[Variant]) -> Option<Obj> {
     factory.as_ref()?.clone().call("new", args).try_to().ok()

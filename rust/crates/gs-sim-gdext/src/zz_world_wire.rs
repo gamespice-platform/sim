@@ -187,7 +187,7 @@ impl GSSimZzBallistics {
         if part == WEATHER {
             if let Some(mut weather) = object(&game, "weather") {
                 #[cfg(feature = "weather")]
-                if let Ok(native) = weather
+                if let Ok(mut native) = weather
                     .clone()
                     .try_cast::<crate::match_weather::GSSimMatchWeather>()
                 {

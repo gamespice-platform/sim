@@ -511,7 +511,7 @@ fn pose_sample(
             {
                 crate::fc_server::killcam_log::capture::draw(
                     host.clone(),
-                    drawn,
+                    drawn.clone(),
                     cull.clone(),
                     left.clone(),
                 )

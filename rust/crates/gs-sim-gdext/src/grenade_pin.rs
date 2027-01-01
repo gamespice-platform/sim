@@ -101,7 +101,8 @@ impl GSSimGrenadePin {
                 continue;
             };
             if !node.has_meta("pin_rest") {
-                node.set_meta("pin_rest", &node.get_transform().to_variant());
+                let pin_rest = node.get_transform().to_variant();
+                node.set_meta("pin_rest", &pin_rest);
             }
             self.add(node.clone(), node.get_meta("pin_rest").to());
         }

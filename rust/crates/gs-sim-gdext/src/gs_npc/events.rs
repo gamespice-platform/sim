@@ -127,9 +127,10 @@ fn report_stock(spawner: &mut Obj, id: i64, by: StringName) -> bool {
         return false;
     }
     npc.set("health", &0.0.to_variant());
+    let kill_count = (spawner.get("kill_count").to::<i64>() + 1).to_variant();
     spawner.set(
         "kill_count",
-        &(spawner.get("kill_count").to::<i64>() + 1).to_variant(),
+        &kill_count,
     );
     if let Some(mut brain) = obj(&npc, "brain") {
         ai::died(&mut brain, &by);

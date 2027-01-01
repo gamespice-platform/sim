@@ -1,7 +1,7 @@
 //! Damage and knockback from a zombie's strike or a projectile. The modifier
 //! list stays in motor registration order and refreshes without a second impulse.
 use super::*;
-use crate::game_frame::{num, obj};
+use crate::game_frame::{float, num, obj};
 use crate::zz_survivor;
 use crate::zz_tick::{flag, int};
 

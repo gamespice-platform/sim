@@ -102,11 +102,12 @@ fn team(screen: &mut Obj, event: &Event, hooks: u32) {
         if hooks & 4 != 0 {
             screen.call("move", vslice![direction]);
         } else if count > 0 {
+            let focus_now = (whole(screen, "focus") + direction)
+                    .rem_euclid(count)
+                    .to_variant();
             screen.set(
                 "focus",
-                &(whole(screen, "focus") + direction)
-                    .rem_euclid(count)
-                    .to_variant(),
+                &focus_now,
             );
             screen.call("_rebuild", &[]);
         }

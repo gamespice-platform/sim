@@ -3,8 +3,8 @@
 use super::tick::GSSimDeliveryTick;
 use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
-use godot::builtin::Side;
 use godot::classes::{Control, Label};
+use godot::global::Side;
 use godot::prelude::*;
 type Obj = Gd<Object>;
 static HUD: Stock = Stock::new(

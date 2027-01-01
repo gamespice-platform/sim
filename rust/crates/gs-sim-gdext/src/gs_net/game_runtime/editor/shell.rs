@@ -46,8 +46,9 @@ fn move_fly(host: &Obj, delta: f64) {
         } else {
             8.
         };
+        let global_position = cam.get_global_position() + movement.normalized() * (speed * delta as f32);
         cam.set_global_position(
-            cam.get_global_position() + movement.normalized() * (speed * delta as f32),
+            global_position,
         );
     }
 }
@@ -170,7 +171,8 @@ fn key(host: &mut Obj, key: Gd<InputEventKey>) -> bool {
     let command = key.is_command_or_control_pressed();
     if code == Key::V && !command {
         if key.is_pressed() && !key.is_echo() {
-            host.call("set_flying", vslice![!flag(host, "flying")]);
+            let set_flying = !flag(host, "flying");
+            host.call("set_flying", vslice![set_flying]);
         }
         return true;
     }

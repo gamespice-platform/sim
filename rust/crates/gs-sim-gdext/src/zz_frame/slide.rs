@@ -13,6 +13,7 @@ pub struct GSSimZzSlideView {
     model: Option<Gd<Node3D>>,
     tween: Option<Gd<Tween>>,
     watch: Option<Gd<Tween>>,
+    base: Base<RefCounted>,
 }
 
 fn can_aim(view: &Obj) -> bool {

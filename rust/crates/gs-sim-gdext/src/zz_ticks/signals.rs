@@ -79,7 +79,8 @@ fn budget(bridge: &mut Obj, clock: &str, held: &str, rate: f64) -> bool {
 }
 
 fn spent(bridge: &mut Obj, held: &str) {
-    bridge.set(held, &(num(bridge, held) - 1.0).to_variant());
+    let raised = (num(bridge, held) - 1.0).to_variant();
+    bridge.set(held, &raised);
 }
 
 fn others(bridge: &mut Obj, except: i64, kind: i64, body: &PackedByteArray) {

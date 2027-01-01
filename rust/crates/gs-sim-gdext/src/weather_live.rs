@@ -299,7 +299,7 @@ impl GSSimWeather {
             }
         }
         if stock && hooks & 2 == 0 {
-            if let Ok(native) = fx
+            if let Ok(mut native) = fx
                 .get("_native")
                 .try_to::<Gd<crate::fx_weather::GSSimFxWeather>>()
                 && let Ok(node) = fx.try_cast::<Node3D>()

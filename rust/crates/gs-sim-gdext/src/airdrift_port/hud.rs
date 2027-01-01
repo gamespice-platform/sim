@@ -4,7 +4,7 @@ use crate::game_frame::{num, obj};
 use crate::game_hud::{blind, clock, draw_timer, label};
 use crate::net_glue::{flag, whole};
 use godot::builtin::AnyDictionary;
-use godot::classes::{Control, Time};
+use godot::classes::{Control, IControl, Time};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 

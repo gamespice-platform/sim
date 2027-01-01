@@ -165,12 +165,14 @@ fn batch(game: &Obj, rows: &mut Obj, tick: i64, delta: f64) -> Option<()> {
     walk.set("_busy", &false.to_variant());
     let counts = told.as_slice();
     for (key, index) in [("native_rows", 1), ("script_rows", 11)] {
-        roster.set(key, &(int(&roster, key) + counts[index]).to_variant());
+        let raised = (int(&roster, key) + counts[index]).to_variant();
+        roster.set(key, &raised);
     }
     if let Some(mut view) = shared {
+        let moved_total = (int(&view, "moved_total") + counts[6]).to_variant();
         view.set(
             "moved_total",
-            &(int(&view, "moved_total") + counts[6]).to_variant(),
+            &moved_total,
         );
         let mut totals = view.get("counts").to::<VarDictionary>();
         for (name, index) in [("ring", 7), ("teleport", 9), ("none", 10)] {

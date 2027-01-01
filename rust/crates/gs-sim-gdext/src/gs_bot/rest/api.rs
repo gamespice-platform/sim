@@ -6,6 +6,7 @@ use super::{
 };
 use crate::brain::GSSimBotMind;
 use crate::gs_bot::finish::Think;
+use crate::names::read;
 use godot::prelude::*;
 
 fn think<'a>(me: &'a Obj, seen: Option<&'a Obj>, world: Option<Obj>, now: f64) -> Think<'a> {

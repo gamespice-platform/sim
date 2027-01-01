@@ -93,7 +93,8 @@ fn immunity(game: &Obj, id: i64, def: Option<&Obj>) {
         return;
     }
     let table = immune.get("_by_entity");
-    immune.set("revision", &(whole(&immune, "revision") + 1).to_variant());
+    let revision = (whole(&immune, "revision") + 1).to_variant();
+    immune.set("revision", &revision);
     let mut kinds = Dictionary::<StringName, bool>::new();
     if let Some(def) = def {
         for name in def.get("immune_to").to::<Array<StringName>>().iter_shared() {
@@ -120,9 +121,10 @@ fn movement(player: &mut Obj, def: &Obj) {
 /// Tells the cached movement numbers that a player's speeds changed.
 fn speed_written(player: &Obj) {
     if let Some(mut loops) = obj(player, "FcSideLoops") {
+        let speed_writes = (whole(&loops, "speed_writes") + 1).to_variant();
         loops.set(
             "speed_writes",
-            &(whole(&loops, "speed_writes") + 1).to_variant(),
+            &speed_writes,
         );
     }
 }
@@ -321,9 +323,10 @@ fn alive(roster: &mut Obj, key: &GString) {
     };
     if !flag(&record, "alive") {
         record.set("alive", &true.to_variant());
+        let spawn_count = (whole(&record, "spawn_count") + 1).to_variant();
         record.set(
             "spawn_count",
-            &(whole(&record, "spawn_count") + 1).to_variant(),
+            &spawn_count,
         );
         roster.emit_signal("alive_changed", vslice![*key, true]);
     }

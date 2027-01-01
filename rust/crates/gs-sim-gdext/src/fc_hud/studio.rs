@@ -287,14 +287,16 @@ fn aim(view: &mut Obj) {
     view.set("_zoom_to", &zoom.to_variant());
 }
 fn animate(view: &mut Obj, delta: f64) -> f64 {
-    view.set("_time", &(num(view, "_time") + delta).to_variant());
+    let time_now = (num(view, "_time") + delta).to_variant();
+    view.set("_time", &time_now);
     let seconds = num(view, "ease_seconds").max(0.01);
     let k = 1. - (-delta * 3. / seconds).exp();
     let slow = 1. - (-delta * 1.5 / seconds).exp();
     for (field, time) in [("_open_t", 0.28), ("_slot_t", 0.22)] {
+        let raised_now = (num(view, field) + delta / time).min(1.).to_variant();
         view.set(
             field,
-            &(num(view, field) + delta / time).min(1.).to_variant(),
+            &raised_now,
         );
     }
     let input = Input::singleton();
@@ -304,15 +306,17 @@ fn animate(view: &mut Obj, delta: f64) -> f64 {
     );
     if stick.length() > 0.2 {
         let speed = num(view, "spin_speed") * delta;
+        let yaw_to = (num(view, "_yaw_to") + stick.x as f64 * speed).to_variant();
         view.set(
             "_yaw_to",
-            &(num(view, "_yaw_to") + stick.x as f64 * speed).to_variant(),
+            &yaw_to,
         );
+        let pitch_to = (num(view, "_pitch_to") + stick.y as f64 * speed * 0.5)
+                .clamp(-0.9, 0.9)
+                .to_variant();
         view.set(
             "_pitch_to",
-            &(num(view, "_pitch_to") + stick.y as f64 * speed * 0.5)
-                .clamp(-0.9, 0.9)
-                .to_variant(),
+            &pitch_to,
         );
     }
     for (field, target) in [
@@ -321,9 +325,10 @@ fn animate(view: &mut Obj, delta: f64) -> f64 {
         ("_zoom", "_zoom_to"),
     ] {
         let value = num(view, field);
+        let raised = (value + (num(view, target) - value) * slow).to_variant();
         view.set(
             field,
-            &(value + (num(view, target) - value) * slow).to_variant(),
+            &raised,
         );
     }
     let focus = view

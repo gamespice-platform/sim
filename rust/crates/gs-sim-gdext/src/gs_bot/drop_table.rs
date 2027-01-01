@@ -301,7 +301,8 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
                 packer.set("_flip_at", &flip.to_variant());
                 packer.set("packed", &next.to_variant());
                 packer.set("_rev", &revision.to_variant());
-                packer.set("moves", &(integer(packer, "moves") + 1).to_variant());
+                let moves_now = (integer(packer, "moves") + 1).to_variant();
+                packer.set("moves", &moves_now);
                 return Some(next.to_variant());
             }
         }
@@ -351,9 +352,10 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
     } else {
         Variant::nil()
     };
+    let full_packs = (integer(packer, "full_packs") + 1).to_variant();
     packer.set(
         "full_packs",
-        &(integer(packer, "full_packs") + 1).to_variant(),
+        &full_packs,
     );
     packer.set(
         "packed",

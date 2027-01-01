@@ -76,7 +76,7 @@ fn record(client: &Obj, game: &Obj) {
     let Some(mut buffer) = obj(&killcam, "buffer") else {
         return;
     };
-    let Ok(replay) = killcam
+    let Ok(mut replay) = killcam
         .get("_replay")
         .try_to::<Gd<crate::player_present::replay::GSSimRoundReplay>>()
     else {
@@ -89,7 +89,7 @@ fn record(client: &Obj, game: &Obj) {
     static BUFFER: Stock = Stock::new("gs_killcam_buffer.gd", &["push_frame"]);
     if !BUFFER.extends(&buffer) || BUFFER.own(&buffer) != 0 {
         buffer.call("push_frame", vslice![now, row]);
-    } else if let Ok(ring) = buffer
+    } else if let Ok(mut ring) = buffer
         .get("_ring")
         .try_to::<Gd<crate::killcam_stage::GSSimKillcamRing>>()
     {
@@ -188,7 +188,7 @@ fn hear(audio: &Obj, game: &Obj, at: Vector3, delta: f64) {
         return;
     }
     manager.set("listener_position", &at.to_variant());
-    if let Ok(engines) = audio
+    if let Ok(mut engines) = audio
         .get("_engines")
         .try_to::<Gd<crate::engine_notes::GSSimEngineNotes>>()
     {
@@ -436,9 +436,10 @@ fn draw(client: &mut Obj, frame: &GSSimClientFrame, native: &GSSimBusesDraw, del
     }
     let player = obj(client, "player");
     if CLIENT.own(client) & 256 != 0 {
+        let present_frame_now = client.get("net");
         client.call(
             "present_frame",
-            vslice![client.get("net"), game, player, delta, -1.0, third],
+            vslice![present_frame_now, game, player, delta, -1.0, third],
         );
     } else {
         people(

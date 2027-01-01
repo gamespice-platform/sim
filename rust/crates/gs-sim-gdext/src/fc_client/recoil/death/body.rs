@@ -175,7 +175,8 @@ fn break_stock(
     };
     if !made.is_nil() {
         down(player);
-        player.set("_severed", &(!player.get("figure").is_nil()).to_variant());
+        let severed = (!player.get("figure").is_nil()).to_variant();
+        player.set("_severed", &severed);
         let mut broken = player.get("_broken").to::<AnyArray>();
         for mesh in before.iter_shared() {
             if let Ok(node) = mesh.try_to::<Gd<Node3D>>()

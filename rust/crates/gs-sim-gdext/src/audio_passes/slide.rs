@@ -203,7 +203,7 @@ fn ride(
         } else if SURF.extends(owner) {
             StringName::from("surf")
         } else {
-            this.bind_mut().slide_surface(&body, pos)
+            this.clone().bind_mut().slide_surface(&body, pos)
         };
     }
     let mut handle = int(&st.call("get", vslice!["handle"]));

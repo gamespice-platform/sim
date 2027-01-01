@@ -420,9 +420,10 @@ pub(crate) fn wave_special(survival: &mut Obj, horde: &mut Obj) {
         )
         .is_some()
     {
+        let specials_owed = (int(survival, "_specials_owed") - 1).to_variant();
         survival.set(
             "_specials_owed",
-            &(int(survival, "_specials_owed") - 1).to_variant(),
+            &specials_owed,
         );
     }
 }

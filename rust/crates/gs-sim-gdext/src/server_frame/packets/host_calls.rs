@@ -162,7 +162,8 @@ fn maps(host: &mut Obj) -> AnyArray {
             continue;
         }
         let rows = if method == "bowl_rows" {
-            game.call(method, vslice![game.get("workshop_index")])
+            let workshop_index = game.get("workshop_index");
+            game.call(method, vslice![workshop_index])
         } else {
             game.call(method, &[])
         };

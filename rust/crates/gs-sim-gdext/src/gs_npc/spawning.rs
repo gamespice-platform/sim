@@ -55,9 +55,10 @@ fn refused(s: &mut Obj, owner: &StringName, id: &StringName, error: &str) {
         s.call("_refuse", vslice![*owner, *id, error]);
         return;
     }
+    let refusal_count = (number(s, "refusal_count") + 1).to_variant();
     s.set(
         "refusal_count",
-        &(number(s, "refusal_count") + 1).to_variant(),
+        &refusal_count,
     );
     s.emit_signal("refused", vslice![*owner, *id, error]);
 }
@@ -316,7 +317,8 @@ fn adopt(
         });
     list.push(&instance.to_variant());
     table(s, "_last_spawn").set(owner, &s.get("_now"));
-    s.set("spawn_count", &(number(s, "spawn_count") + 1).to_variant());
+    let spawn_count = (number(s, "spawn_count") + 1).to_variant();
+    s.set("spawn_count", &spawn_count);
     attach(layer, s, &mut npc, def);
     s.emit_signal("spawned", vslice![npc]);
     Some(npc)

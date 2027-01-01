@@ -138,7 +138,8 @@ pub(super) fn hurt(frame: &mut Frame, control: &Gd<Control>) {
         return;
     };
     if OVERLAYS.own(&frame.hud) & 1 != 0 {
-        frame.hud.call("_present_hurt", vslice![frame.live()]);
+        let present_hurt = frame.live();
+        frame.hud.call("_present_hurt", vslice![present_hurt]);
         return;
     }
     let warm = whole(&frame.hud, "_hurt_warm_frames");

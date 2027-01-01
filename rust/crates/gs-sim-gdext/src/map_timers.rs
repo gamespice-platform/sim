@@ -355,7 +355,8 @@ fn round_input(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor:
         }
         "pause" => {
             if !flag(node, "paused") {
-                node.set("_left", &left(io, node).to_variant());
+                let left_value = left(io, node).to_variant();
+                node.set("_left", &left_value);
                 node.set("paused", &true.to_variant());
                 generation(node);
                 announce(io, node);
@@ -427,7 +428,8 @@ pub(crate) fn enabled(io: &mut Obj, node: &mut Obj, on: bool) -> bool {
     } else if ROUND.extends(node) && ROUND.own(node) == 0 {
         if flag(io, "authoritative") && flag(node, "_begun") {
             if !on {
-                node.set("_left", &left(io, node).to_variant());
+                let left_now = left(io, node).to_variant();
+                node.set("_left", &left_now);
                 generation(node);
             } else if whole(node, "phase") == 0 {
                 node.set("paused", &false.to_variant());

@@ -193,7 +193,7 @@ fn record(client: &Obj, frame: &Gd<GSSimRoundFrame>, networked: bool, bodies: &A
     static BUFFER: Stock = Stock::new("gs_killcam_buffer.gd", &["push_frame"]);
     if !BUFFER.extends(&buffer) || BUFFER.own(&buffer) != 0 {
         buffer.call("push_frame", vslice![now, row]);
-    } else if let Ok(ring) = buffer
+    } else if let Ok(mut ring) = buffer
         .get("_ring")
         .try_to::<Gd<crate::killcam_stage::GSSimKillcamRing>>()
     {
@@ -235,7 +235,7 @@ fn lights(client: &mut Obj, game: &Obj, player: &Obj, camera: &Gd<Camera3D>, mod
                 int(client, "_flash_msec"),
             )
         });
-    if let Ok(frame) = client.get("_round_frame").try_to::<Gd<GSSimRoundFrame>>() {
+    if let Ok(mut frame) = client.get("_round_frame").try_to::<Gd<GSSimRoundFrame>>() {
         frame.bind_mut().lights(
             game.get("players").to(),
             Some(player.clone()),
@@ -325,7 +325,7 @@ pub(super) fn frame(client: &mut Obj, delta: f64) {
     let Some(game) = obj(client, "game") else {
         return;
     };
-    if let Ok(frame) = client.get("_round_frame").try_to::<Gd<GSSimRoundFrame>>() {
+    if let Ok(mut frame) = client.get("_round_frame").try_to::<Gd<GSSimRoundFrame>>() {
         let bodies = game
             .get("players")
             .to::<VarDictionary>()

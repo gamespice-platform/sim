@@ -29,7 +29,7 @@ pub(super) fn capture(host: &mut Obj) {
         host.call("frame", &[]);
         return;
     }
-    let Ok(replay) = host.get("_replay").try_to::<Gd<GSSimRoundReplay>>() else {
+    let Ok(mut replay) = host.get("_replay").try_to::<Gd<GSSimRoundReplay>>() else {
         return;
     };
     let Some(mut buffer) = child(host, "buffer") else {
@@ -54,7 +54,7 @@ pub(super) fn capture(host: &mut Obj) {
     let row = replay.bind_mut().record(players, None, false, 2);
     if BUFFER.own(&buffer) != 0 {
         buffer.call("push_frame", vslice![now, row]);
-    } else if let Ok(ring) = buffer.get("_ring").try_to::<Gd<GSSimKillcamRing>>() {
+    } else if let Ok(mut ring) = buffer.get("_ring").try_to::<Gd<GSSimKillcamRing>>() {
         ring.bind_mut().push(now, row);
     }
 }
