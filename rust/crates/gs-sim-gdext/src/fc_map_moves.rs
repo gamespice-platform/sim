@@ -26,7 +26,7 @@ fn carry(fc: &Obj, id: i64, speed: Vector3) {
     let Ok(mut state) = controller.get("state").try_to::<Obj>() else {
         return;
     };
-    let rate = game.get("tick_rate").try_to::<i64>().unwrap_or_default();
+    let rate = game.get("tick_rate").try_to_relaxed::<i64>().unwrap_or_default();
     if rate > 0 {
         crate::map_warp::offset(&mut state, speed / (rate as f32));
     }
@@ -51,7 +51,7 @@ fn damage(fc: &Obj, id: i64, amount: f64) {
         return;
     };
     if who::living(&mut player) {
-        let tick = game.get("_tick").try_to::<i64>().unwrap_or_default();
+        let tick = game.get("_tick").try_to_relaxed::<i64>().unwrap_or_default();
         crate::gs_combat::direct::world(&mut combat, id, amount, tick);
     }
 }

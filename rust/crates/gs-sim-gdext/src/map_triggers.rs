@@ -171,7 +171,7 @@ fn think(io: &mut Obj, node: &mut Obj) {
         };
         let count = hits
             .get(&id)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         if flag(node, "once") && count > 0 {
             continue;

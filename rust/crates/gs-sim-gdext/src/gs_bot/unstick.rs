@@ -117,7 +117,7 @@ pub(crate) fn step(
             mind.to_variant(),
         ];
         let level = NAMES.with(|k| stick.call(&k.step, &args));
-        return level.try_to::<i64>().unwrap_or(0);
+        return level.try_to_relaxed::<i64>().unwrap_or(0);
     }
     stepped(stick, Some(mind), at, pushing, now, world, after)
 }

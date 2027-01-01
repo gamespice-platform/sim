@@ -278,7 +278,7 @@ fn access(remote: &mut Obj, peer: i64, flags: GString) {
 }
 fn sweep(remote: &mut Obj) {
     let now = callback(remote, "now_fn")
-        .map_or(0, |now| now.call(&[]).try_to::<i64>().unwrap_or_default());
+        .map_or(0, |now| now.call(&[]).try_to_relaxed::<i64>().unwrap_or_default());
     if now - number(remote, "_last_sweep") < 1000 {
         return;
     }

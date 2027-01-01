@@ -23,7 +23,7 @@ impl Judge for Scripted<'_> {
         match self.outcome {
             Some(c) => Outcome::from_code(
                 c.call(&[elapsed_sec.to_variant()])
-                    .try_to::<i64>()
+                    .try_to_relaxed::<i64>()
                     .unwrap_or(0),
             ),
             None => Standard.outcome(rules, board, elapsed_sec),
@@ -32,7 +32,7 @@ impl Judge for Scripted<'_> {
 
     fn winner(&mut self, rules: &Rules, board: &Board) -> i64 {
         match self.winner {
-            Some(c) => c.call(&[]).try_to::<i64>().unwrap_or(0),
+            Some(c) => c.call(&[]).try_to_relaxed::<i64>().unwrap_or(0),
             None => Standard.winner(rules, board),
         }
     }

@@ -99,7 +99,7 @@ impl GSSimReplayPlay {
         let next = read::<i64>(player, &k.chunk) + 1;
         let chunks = held::<Object>(player, &k.file).map_or(0, |mut file| {
             file.call(&k.chunk_count, &[])
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or_default()
         });
         if next >= chunks {

@@ -49,7 +49,7 @@ fn judge(cull: &Obj, verdict: &Obj) -> (i64, &'static str) {
     let index = usize::try_from(category).ok().filter(|&i| i < ACTIONS.len());
     let mut action = if own != 0 {
         let answer = rules.call("action_for", &[category.to_variant()]);
-        answer.try_to::<i64>().unwrap_or(0)
+        answer.try_to_relaxed::<i64>().unwrap_or(0)
     } else {
         index.map_or(0, |i| rules.get(ACTIONS[i]).to::<i64>())
     };
@@ -197,7 +197,7 @@ impl GSSimSpawnWatch {
             let decision = cull.call("decide", &[verdict]);
             let acts = decision
                 .try_to::<Obj>()
-                .is_ok_and(|d| d.get("action").try_to::<i64>().unwrap_or(0) != 0);
+                .is_ok_and(|d| d.get("action").try_to_relaxed::<i64>().unwrap_or(0) != 0);
             if acts {
                 out.push(&decision);
             }

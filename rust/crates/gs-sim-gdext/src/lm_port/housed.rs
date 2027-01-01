@@ -171,7 +171,7 @@ impl GSSimLookAtMeHarmGate {
         };
         let peer = plain(read_dict(&bridge, &k._peer_of_key))
             .get(key)
-            .map_or(0, |v| v.try_to::<i64>().unwrap_or_default());
+            .map_or(0, |v| v.try_to_relaxed::<i64>().unwrap_or_default());
         if peer <= 0 {
             return true;
         }
@@ -185,7 +185,7 @@ impl GSSimLookAtMeHarmGate {
         };
         let seat = plain(read_dict(&roster, &k._peer_seat))
             .get(peer)
-            .map_or(-1, |v| v.try_to::<i64>().unwrap_or(-1));
+            .map_or(-1, |v| v.try_to_relaxed::<i64>().unwrap_or(-1));
         seat < 0 || !plain(read_dict(&roster, &k._loading)).contains_key(seat)
     }
 }

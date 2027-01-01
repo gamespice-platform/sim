@@ -349,11 +349,11 @@ pub(crate) fn update_pass(overlay: &Gd<Node>, active: bool, source: Option<Gd<Ca
     let scale = overlay.get("size_scale").try_to::<f64>().unwrap_or(1.0);
     let picture = settings
         .get("size_to_picture")
-        .try_to::<bool>()
+        .try_to_relaxed::<bool>()
         .unwrap_or(true);
     let strip = settings
         .get("strip_post_fx")
-        .try_to::<bool>()
+        .try_to_relaxed::<bool>()
         .unwrap_or(true);
     let idle = settings
         .get("release_idle_sec")
@@ -367,7 +367,7 @@ pub(crate) fn update_pass(overlay: &Gd<Node>, active: bool, source: Option<Gd<Ca
     } else if state == WANTS_ROOM {
         let cap = settings
             .get("max_full_ports")
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(0)
             .max(0) as usize;
         if reserve(driver.instance_id(), cap) {

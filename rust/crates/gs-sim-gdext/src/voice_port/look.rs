@@ -76,7 +76,7 @@ fn tap(node: &mut Obj, now: i64, mute_key: bool) {
     if !target.is_valid() {
         return;
     }
-    let peer = target.call(&[]).try_to::<i64>().unwrap_or_default();
+    let peer = target.call(&[]).try_to_relaxed::<i64>().unwrap_or_default();
     if peer <= 0 {
         node.set("_last_target", &0.to_variant());
         return;

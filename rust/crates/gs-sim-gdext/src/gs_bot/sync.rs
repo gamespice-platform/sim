@@ -214,7 +214,7 @@ fn num(of: &Obj, name: &StringName) -> f64 {
 }
 
 fn yes(of: &mut Obj, method: &StringName, args: &[Variant]) -> bool {
-    of.call(method, args).try_to::<bool>().unwrap_or(false)
+    of.call(method, args).try_to_relaxed::<bool>().unwrap_or(false)
 }
 
 /// Script's `a.x == b.y`, for each pair.
@@ -920,7 +920,7 @@ fn traced(w: &Known) -> bool {
         .ok()
         .and_then(|levels| levels.get(&CHANNEL.to_variant()))
         .unwrap_or_else(|| log.get(&w.names.level))
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or(i64::MAX);
     level <= TRACE
 }

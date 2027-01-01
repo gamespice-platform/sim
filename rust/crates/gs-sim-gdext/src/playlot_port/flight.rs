@@ -36,7 +36,7 @@ fn gd(v: [f32; 3]) -> Vector3 {
 }
 
 fn int(of: &Gd<Object>, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or(0)
+    of.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn real(of: &Gd<Object>, name: &str) -> f64 {

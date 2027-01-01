@@ -343,7 +343,7 @@ fn press(
     if now
         < ready
             .get(&key)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(-1)
     {
         return vdict! {"error":"cooling down"};

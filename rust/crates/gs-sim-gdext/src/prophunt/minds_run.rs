@@ -42,7 +42,7 @@ impl GSSimPropMinds {
             };
             SOLID.iter().fold(0, |mask, layer| {
                 let bit = physics.call(&k.layer_mask, &[StringName::from(*layer).to_variant()]);
-                mask | bit.try_to::<i64>().unwrap_or(0)
+                mask | bit.try_to_relaxed::<i64>().unwrap_or(0)
             })
         });
         let space = game

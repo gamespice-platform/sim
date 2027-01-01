@@ -160,7 +160,7 @@ pub struct GSSimZzAfterMove {
 }
 
 fn int(of: &Gd<Object>, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or(0)
+    of.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn number(of: &Gd<Object>, name: &str) -> f64 {
@@ -240,7 +240,7 @@ impl GSSimZzAfterMove {
     fn bind(&mut self, player: Gd<Object>, with: VarArray) {
         crate::calls::hit("GSSimZzAfterMove.bind");
         let at = |i: usize| with.get(i).unwrap_or_default();
-        let whole = |i: usize| at(i).try_to::<i64>().unwrap_or(0);
+        let whole = |i: usize| at(i).try_to_relaxed::<i64>().unwrap_or(0);
         self.bound = Some(Bound {
             player,
             life_down: whole(0),
@@ -330,7 +330,7 @@ impl GSSimZzAfterMove {
             let mut index = |id: &StringName| {
                 motor
                     .call("modifier_index", &[id.to_variant()])
-                    .try_to::<i64>()
+                    .try_to_relaxed::<i64>()
                     .unwrap_or(-1)
             };
             self.wading = index(&b.wading);

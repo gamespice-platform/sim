@@ -67,7 +67,7 @@ pub(super) fn tick(announcer: &mut Obj, game: &mut Obj) {
                 .is_empty()
         } else {
             stage.has_method("screen_count")
-                && stage.call("screen_count", &[]).try_to::<i64>().unwrap_or(0) > 0
+                && stage.call("screen_count", &[]).try_to_relaxed::<i64>().unwrap_or(0) > 0
         };
         if screens {
             announcer.set("_screen_msec", &now.to_variant());

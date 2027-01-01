@@ -193,7 +193,7 @@ impl GSSimAirdriftCourse {
                 };
                 course.call(&k.ride, vslice![mechanics, rider, motor, state, delta])
             };
-            if event.try_to::<i64>().unwrap_or_default() == HURT {
+            if event.try_to_relaxed::<i64>().unwrap_or_default() == HURT {
                 EVENT_PIT
             } else {
                 i64::from(EVENT_NONE)

@@ -82,7 +82,7 @@ impl GSSimShotPlayer {
         crate::calls::hit("GSSimShotPlayer.add_shot");
         let counts: [usize; LAYERS] = std::array::from_fn(|i| {
             let n = layers.get(&StringName::from(NAMES[i]));
-            n.and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0).max(0) as usize
+            n.and_then(|v| v.try_to_relaxed::<i64>().ok()).unwrap_or(0).max(0) as usize
         });
         let ids = std::array::from_fn(|i| {
             (0..counts[i])

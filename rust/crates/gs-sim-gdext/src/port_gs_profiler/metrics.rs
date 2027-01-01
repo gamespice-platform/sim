@@ -13,7 +13,7 @@ const ENET_SENT: i64 = 0;
 const ENET_RECEIVED: i64 = 2;
 
 fn whole(of: &Gd<Object>, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or_default()
+    of.get(name).try_to_relaxed::<i64>().unwrap_or_default()
 }
 
 /// What `of.name()` counts, 0 without such a method.
@@ -21,7 +21,7 @@ fn asked(of: Option<Gd<Object>>, name: &str) -> i64 {
     let Some(mut of) = of.filter(|of| of.has_method(name)) else {
         return 0;
     };
-    of.call(name, &[]).try_to::<i64>().unwrap_or_default()
+    of.call(name, &[]).try_to_relaxed::<i64>().unwrap_or_default()
 }
 
 fn put_memory(out: &mut VarDictionary) {

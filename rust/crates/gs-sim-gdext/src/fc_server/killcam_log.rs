@@ -137,7 +137,7 @@ impl GSSimFcKillcamLog {
         self.serial += 1;
         self.shots.push_back(Shot {
             t: now,
-            id: player.get("player_id").try_to::<i64>().unwrap_or(0),
+            id: player.get("player_id").try_to_relaxed::<i64>().unwrap_or(0),
             origin,
             dir: dir.normalized(),
             serial: self.serial,

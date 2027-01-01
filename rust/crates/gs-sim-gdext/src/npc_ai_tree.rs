@@ -138,7 +138,7 @@ impl Plan {
                 .set(status_of(&bound.node.get(&self.names.last_status)));
             if bound.children.is_some() {
                 let child = bound.node.get(&self.names.running_child);
-                step.child.set(child.try_to::<i64>().unwrap_or(-1));
+                step.child.set(child.try_to_relaxed::<i64>().unwrap_or(-1));
             }
         }
         self.dirty.set(false);

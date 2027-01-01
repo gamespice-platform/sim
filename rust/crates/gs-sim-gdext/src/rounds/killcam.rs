@@ -241,5 +241,5 @@ fn number(row: &VarArray, at: usize) -> f64 {
 
 fn truth(row: &VarArray, at: usize) -> bool {
     row.get(at)
-        .is_some_and(|value| value.try_to::<bool>().unwrap_or(false))
+        .is_some_and(|value| value.try_to_relaxed::<bool>().unwrap_or(false))
 }

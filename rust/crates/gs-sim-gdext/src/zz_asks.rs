@@ -712,7 +712,7 @@ impl GSSimZzHarmGate {
         };
         let seat = dict(&roster, "_peer_seat")
             .get(&peer.to_variant())
-            .map_or(-1, |v| v.try_to::<i64>().unwrap_or(-1));
+            .map_or(-1, |v| v.try_to_relaxed::<i64>().unwrap_or(-1));
         seat < 0 || !dict(&roster, "_loading").contains_key(&seat.to_variant())
     }
 }

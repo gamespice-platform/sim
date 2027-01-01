@@ -176,7 +176,7 @@ impl GSSimBodyQueries {
             motor.call("set_mode", &[state.to_variant(), id.to_variant()]);
             return;
         }
-        let now = state.get("mode").try_to::<i64>().unwrap_or_default();
+        let now = state.get("mode").try_to_relaxed::<i64>().unwrap_or_default();
         if now == id {
             return;
         }

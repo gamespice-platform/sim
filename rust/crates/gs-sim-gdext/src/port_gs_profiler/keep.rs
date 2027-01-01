@@ -129,7 +129,7 @@ pub(crate) fn worst(
     let Ok(mut worst) = session.get("_worst").try_to::<Kept>() else {
         return;
     };
-    let keep = session.get("worst_keep").try_to::<i64>().unwrap_or(0);
+    let keep = session.get("worst_keep").try_to_relaxed::<i64>().unwrap_or(0);
     let keep = usize::try_from(keep).unwrap_or(0);
     let mut monitors = VarDictionary::new();
     if session.get("monitors").booleanize() {

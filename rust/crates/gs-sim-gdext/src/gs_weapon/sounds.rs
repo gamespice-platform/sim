@@ -133,7 +133,7 @@ pub(crate) fn stream(sound: &mut Gd<Script>, name: &StringName) -> Option<Stream
     let hash = name
         .to_variant()
         .call("hash", &[])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default();
     let made = bake(&crate::any_dict::element(&row), hash);
     sound.get("_baked").to::<VarDictionary>().set(name, &made);

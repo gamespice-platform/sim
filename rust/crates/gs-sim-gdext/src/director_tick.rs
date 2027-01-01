@@ -417,7 +417,7 @@ impl Run<'_> {
         let out = |kind: &Variant| {
             by_kind
                 .get(kind)
-                .and_then(|n| n.try_to::<i64>().ok())
+                .and_then(|n| n.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0)
         };
         let most = read::<i64>(&self.rules, &k.special_max_alive);

@@ -39,7 +39,7 @@ pub(crate) fn hands(player: &mut Gd<Object>, pressed: bool, delta: f64) {
     let alive = (edge || batched)
         && player
             .call(&k.is_alive, &[])
-            .try_to::<bool>()
+            .try_to_relaxed::<bool>()
             .unwrap_or(false);
     if batched {
         put(player, &k.rust_lamp_due, true);

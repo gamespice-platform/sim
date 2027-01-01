@@ -9,7 +9,7 @@ fn behaviours(identity: &Gd<Object>) -> i64 {
     identity
         .get("behaviours")
         .call("size", &[])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or(0)
 }
 
@@ -139,7 +139,7 @@ impl GSSimPredictor {
             if !identity.get("predicted").booleanize() {
                 continue;
             }
-            let id = identity.get("net_id").try_to::<i64>().unwrap_or(0);
+            let id = identity.get("net_id").try_to_relaxed::<i64>().unwrap_or(0);
             let count = behaviours(&identity);
             let run = || {
                 self.predict(
@@ -170,7 +170,7 @@ impl GSSimPredictor {
     ) {
         crate::calls::hit("GSSimPredictor.remember_now");
         self.tune_from(&config);
-        let id = identity.get("net_id").try_to::<i64>().unwrap_or(0);
+        let id = identity.get("net_id").try_to_relaxed::<i64>().unwrap_or(0);
         let count = behaviours(&identity);
         if !self.remember(id, identity.clone(), version, count, tick)
             && bound_by(&mut owner, &identity)
@@ -196,7 +196,7 @@ impl GSSimPredictor {
     ) -> i64 {
         crate::calls::hit("GSSimPredictor.reconcile_now");
         self.tune_from(&config);
-        let id = identity.get("net_id").try_to::<i64>().unwrap_or(0);
+        let id = identity.get("net_id").try_to_relaxed::<i64>().unwrap_or(0);
         let count = behaviours(&identity);
         let run = || {
             self.reconcile(

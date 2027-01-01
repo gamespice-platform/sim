@@ -176,7 +176,7 @@ fn tally(k: &Keys, surf: &Obj, ride: &Obj) {
         let mut add = |key: &str, by: i64| {
             let was = totals
                 .get(key)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0);
             totals.set(key, was + by);
         };

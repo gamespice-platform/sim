@@ -18,7 +18,7 @@ fn flag(of: &Obj, name: &str) -> bool {
     of.get(name).booleanize()
 }
 fn int(of: &Obj, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or_default()
+    of.get(name).try_to_relaxed::<i64>().unwrap_or_default()
 }
 fn table(of: &Obj, name: &str) -> VarDictionary {
     of.get(name).try_to::<VarDictionary>().unwrap_or_default()

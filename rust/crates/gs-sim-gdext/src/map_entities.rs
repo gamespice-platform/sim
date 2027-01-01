@@ -174,7 +174,7 @@ pub(crate) fn solid(node: Gd<Node>, on: bool) {
             if on {
                 layers
                     .get(index)
-                    .and_then(|v| v.try_to::<u32>().ok())
+                    .and_then(|v| v.try_to_relaxed::<u32>().ok())
                     .unwrap_or(0)
             } else {
                 0

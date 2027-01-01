@@ -68,7 +68,7 @@ impl GSSimServerFrameNode {
         if transport.has_method("advertised_enet_port") {
             let port = transport
                 .call("advertised_enet_port", &[])
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or_default();
             if port > 0 || !transport.is_class("GSSimTransportNode") {
                 return port;

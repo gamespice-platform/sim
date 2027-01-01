@@ -124,7 +124,7 @@ impl GSSimHungryPieceSeat {
             if let Some(mut monster) = monster(k, &behaviour, &piece) {
                 let flags = behaviour.get(&k.net_flags);
                 if MONSTER.own(&monster) == 0 {
-                    let flags = flags.try_to::<i64>().unwrap_or(0) & self.effects;
+                    let flags = flags.try_to_relaxed::<i64>().unwrap_or(0) & self.effects;
                     write(&mut monster, &k.flags, flags);
                 } else {
                     monster.call(&k.adopt_flags, &[flags]);

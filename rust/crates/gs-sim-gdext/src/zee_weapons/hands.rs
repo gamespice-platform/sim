@@ -196,7 +196,7 @@ impl GSSimZeeHands {
             let mut aim = aim_node.get_transform();
             let modelled = art
                 .call(&k.has_model, &[])
-                .try_to::<bool>()
+                .try_to_relaxed::<bool>()
                 .unwrap_or(false);
             let pose = if modelled {
                 read::<StringName>(&art, &k.pose)

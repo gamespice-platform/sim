@@ -488,7 +488,7 @@ pub(crate) fn frame(mut hud: Obj, delta: f64) {
                 .ok()?
                 .get(&p.get("player_id"))
         })
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or_default();
     let up = player.as_ref().is_some_and(alive);
     let live = up && side != 0 && player.as_ref().is_some_and(|p| !flag(p, "watching"));

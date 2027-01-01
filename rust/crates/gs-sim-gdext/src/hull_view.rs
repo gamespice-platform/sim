@@ -417,7 +417,7 @@ fn bump(counts: &mut VarDictionary, key: &StringName, by: i64) -> i64 {
     let key = key.to_string();
     let was = counts
         .get(key.as_str())
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(0);
     counts.set(key.as_str(), was + by);
     was

@@ -693,7 +693,7 @@ impl GSSimToyBox {
                 let mut of = of.clone();
                 n += of
                     .call("push_from", &args)
-                    .try_to::<i64>()
+                    .try_to_relaxed::<i64>()
                     .unwrap_or_default();
                 continue;
             }
@@ -1029,7 +1029,7 @@ pub(crate) fn stand_all(toy_box: &mut Gd<Object>, feet: &PackedVector3Array, mas
             let args = [at.to_variant(), mass.to_variant()];
             n += toy_box
                 .call("stand_on", &args)
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or_default();
         }
         return n;

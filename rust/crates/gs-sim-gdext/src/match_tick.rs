@@ -177,7 +177,7 @@ fn respawn_due(k: &Keys, matched: &Gd<Object>, at: i64) -> bool {
     alive::<Object>(matched, &k.respawns).is_some_and(|queue| {
         read_dict(&queue, &k.waiting)
             .iter_shared()
-            .any(|(_, due)| at >= due.try_to::<i64>().unwrap_or(i64::MAX))
+            .any(|(_, due)| at >= due.try_to_relaxed::<i64>().unwrap_or(i64::MAX))
     })
 }
 
@@ -311,7 +311,7 @@ fn limit_reached(k: &Keys, look: &mut Look, teams: &Variant, limit: i64) -> bool
         if team_mode(k, &mut teams, &playing) {
             return playing.iter().any(|side| {
                 let score = look.board.call(&k.team_score, &[side.to_variant()]);
-                score.try_to::<i64>().unwrap_or(0) >= limit
+                score.try_to_relaxed::<i64>().unwrap_or(0) >= limit
             });
         }
     }

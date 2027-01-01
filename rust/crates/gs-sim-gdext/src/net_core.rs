@@ -186,7 +186,7 @@ fn is(v: &Variant, t: VariantType) -> bool {
 fn num_f(v: &Variant) -> f64 {
     match v.get_type() {
         VariantType::FLOAT => v.try_to::<f64>().unwrap_or(0.0),
-        VariantType::INT => v.try_to::<i64>().unwrap_or(0) as f64,
+        VariantType::INT => v.try_to_relaxed::<i64>().unwrap_or(0) as f64,
         VariantType::BOOL => f64::from(u8::from(v.booleanize())),
         _ => 0.0,
     }
@@ -195,7 +195,7 @@ fn num_f(v: &Variant) -> f64 {
 /// `int64_t(v)`.
 fn num_i(v: &Variant) -> i64 {
     match v.get_type() {
-        VariantType::INT => v.try_to::<i64>().unwrap_or(0),
+        VariantType::INT => v.try_to_relaxed::<i64>().unwrap_or(0),
         VariantType::FLOAT => to_int(v.try_to::<f64>().unwrap_or(0.0)),
         VariantType::BOOL => i64::from(v.booleanize()),
         _ => 0,
@@ -262,7 +262,7 @@ fn make_val(v: &Variant) -> Val {
     match v.get_type() {
         VariantType::NIL => Val::Nil,
         VariantType::BOOL => Val::Bool(v.booleanize()),
-        VariantType::INT => Val::Int(v.try_to::<i64>().unwrap_or(0)),
+        VariantType::INT => Val::Int(v.try_to_relaxed::<i64>().unwrap_or(0)),
         VariantType::FLOAT => Val::Float(v.try_to::<f64>().unwrap_or(0.0)),
         VariantType::VECTOR2 => {
             let x = v.try_to::<Vector2>().unwrap_or_default();
@@ -300,7 +300,7 @@ fn native_enc(d: &NetDecl, v: &Variant) -> Option<Enc> {
     match d.ty {
         ty::BOOL => match vt {
             VariantType::BOOL => Some(Enc::Int(i64::from(v.booleanize()))),
-            VariantType::INT => Some(Enc::Int(i64::from(v.try_to::<i64>().unwrap_or(0) != 0))),
+            VariantType::INT => Some(Enc::Int(i64::from(v.try_to_relaxed::<i64>().unwrap_or(0) != 0))),
             VariantType::FLOAT => {
                 Some(Enc::Int(i64::from(v.try_to::<f64>().unwrap_or(0.0) != 0.0)))
             }

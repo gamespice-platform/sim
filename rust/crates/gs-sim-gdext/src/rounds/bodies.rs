@@ -73,7 +73,7 @@ impl GSSimRoundFrame {
     fn side_of(&self, body: &Obj, sides: &VarDictionary) -> i64 {
         sides
             .get(&body.get(&self.n.player_id))
-            .and_then(|side| side.try_to::<i64>().ok())
+            .and_then(|side| side.try_to_relaxed::<i64>().ok())
             .unwrap_or(0)
     }
 

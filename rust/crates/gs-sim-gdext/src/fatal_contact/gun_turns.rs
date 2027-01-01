@@ -202,7 +202,7 @@ impl GSSimFcGunTurns {
                 let number = wire
                     .get(index as usize - 1)
                     .and_then(|weapon| numbers.get(&weapon))
-                    .and_then(|n| n.try_to::<i64>().ok())
+                    .and_then(|n| n.try_to_relaxed::<i64>().ok())
                     .unwrap_or(-1);
                 if number >= 0 {
                     #[cfg(feature = "world")]

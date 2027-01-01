@@ -204,7 +204,7 @@ fn posture_row(player: &Gd<Object>, tick: i64, k: &Keys) -> [f64; ROW] {
         return posture(None, false, tick);
     };
     let columns = state.get(&k._f).try_to::<PackedFloat64Array>().ok();
-    let sprinting = state.get(&k.sprinting).try_to::<bool>().unwrap_or(false);
+    let sprinting = state.get(&k.sprinting).try_to_relaxed::<bool>().unwrap_or(false);
     posture(columns.as_ref().map(|c| c.as_slice()), sprinting, tick)
 }
 

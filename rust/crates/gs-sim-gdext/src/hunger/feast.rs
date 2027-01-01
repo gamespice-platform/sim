@@ -161,7 +161,7 @@ impl Side {
 fn has(k: &Keys, monster: &Obj, flag: i64, tick: i64) -> bool {
     read_dict(monster, &k.effects)
         .get(&flag.to_variant())
-        .and_then(|until| until.try_to::<i64>().ok())
+        .and_then(|until| until.try_to_relaxed::<i64>().ok())
         .unwrap_or(0)
         > tick
 }

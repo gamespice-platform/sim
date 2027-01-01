@@ -420,7 +420,7 @@ fn lookup(packed: &Gd<Object>, name: &StringName) -> AnyDictionary {
 /// The number `of` has under `key`, given now when it is new: `fresh`, or the next one.
 fn number(of: &mut VarDictionary, key: &Variant, fresh: Option<usize>) -> i32 {
     if let Some(known) = of.get(key) {
-        return known.try_to::<i64>().unwrap_or_default() as i32;
+        return known.try_to_relaxed::<i64>().unwrap_or_default() as i32;
     }
     let next = fresh.unwrap_or_else(|| of.len()) as i64;
     of.set(key, next);

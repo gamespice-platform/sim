@@ -116,7 +116,7 @@ pub(super) fn bump(toy: &mut Obj) {
         toy.call("_bump_count", &[]);
         return;
     }
-    let count = (toy.get("count").try_to::<i64>().unwrap_or_default() + 1) % 256;
+    let count = (toy.get("count").try_to_relaxed::<i64>().unwrap_or_default() + 1) % 256;
     toy.set("count", &count.to_variant());
 }
 
@@ -572,7 +572,7 @@ fn measure(toy: &mut Obj, turned: Basis, delta: f64) {
         return;
     }
     let now = i64::try_from(Time::singleton().get_ticks_usec()).unwrap_or(i64::MAX);
-    let last = toy.get("_shown_usec").try_to::<i64>().unwrap_or(-1);
+    let last = toy.get("_shown_usec").try_to_relaxed::<i64>().unwrap_or(-1);
     if last < 0 {
         toy.set("_shown_usec", &now.to_variant());
         toy.set("_shown_basis", &turned.to_variant());

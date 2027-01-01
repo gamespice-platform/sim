@@ -302,7 +302,7 @@ impl GSSimCopter {
         let ground = field::<i64>(&state, &k.ground_id).unwrap_or(0);
         let index = by_body
             .get(ground)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(-1);
         put(&mut me, &k.standing_on, index.max(-1));
         let Ok(deck) = usize::try_from(index) else {

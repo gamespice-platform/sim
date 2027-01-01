@@ -287,7 +287,7 @@ pub(crate) fn dispatch_events(c: &mut Object3, events: &Object3, cursor: usize) 
     if CONTROLLER.own(c) & 1 != 0 {
         return c
             .call("dispatch_events", vslice![*events, cursor as i64])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(cursor as i64) as usize;
     }
     stock_dispatch(c, events, cursor)
@@ -905,7 +905,7 @@ impl Pass<'_> {
             return from;
         }
         let to = span.call(&[(from as i64).to_variant(), (limit as i64).to_variant()]);
-        let to = usize::try_from(to.try_to::<i64>().unwrap_or(0))
+        let to = usize::try_from(to.try_to_relaxed::<i64>().unwrap_or(0))
             .unwrap_or(0)
             .min(limit);
         let mut i = from;
@@ -1121,7 +1121,7 @@ impl GSSimControllerBatch {
         rows.resize(n, ABSENT);
         plain.resize(n, 0);
         let slots = slots(&mut events);
-        let ends = slots && batch.get("_loop_flags").try_to::<i64>().unwrap_or(-1) >= 0;
+        let ends = slots && batch.get("_loop_flags").try_to_relaxed::<i64>().unwrap_or(-1) >= 0;
         let profile = self
             .motor
             .as_ref()

@@ -427,7 +427,7 @@ impl GSSimFcNetApply {
             }
         }
         let args = [arsenal.to_variant(), mask, self.memo.to_variant(), high];
-        self.apply_carry.call(&args).try_to::<i64>().unwrap_or(0) > 0
+        self.apply_carry.call(&args).try_to_relaxed::<i64>().unwrap_or(0) > 0
     }
 
     /// Adopts the server's slot, mode and fitting on a remote copy, unless they are what the last push left. Whether the

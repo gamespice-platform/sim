@@ -89,7 +89,7 @@ fn encode_loadout(message: &Obj, w: &mut Writer) {
         );
         let kind = row
             .get("kind")
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or_default();
         w.write_bits(kind.clamp(0, 2), 2);
         w.write_bits(
@@ -279,7 +279,7 @@ pub(crate) fn validate(message: &Obj, result: &mut Obj) -> Option<Variant> {
             let max = message.get_script().map_or(0, |script| {
                 script
                     .get("max_entries")
-                    .try_to::<i64>()
+                    .try_to_relaxed::<i64>()
                     .unwrap_or_default()
             });
             if actor <= 0 || message.get("wearables").to::<PackedStringArray>().len() > 7 {

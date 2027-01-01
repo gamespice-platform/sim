@@ -35,7 +35,7 @@ fn tagged(def: &Gd<Object>, tag: &str) -> bool {
 #[cfg(not(feature = "weapon"))]
 fn allowed(def: &mut Gd<Object>) -> Vec<String> {
     let names = def.call("allowed_fire_modes", &[]);
-    let count = names.call("size", &[]).try_to::<i64>().unwrap_or(0);
+    let count = names.call("size", &[]).try_to_relaxed::<i64>().unwrap_or(0);
     (0..count)
         .map(|at| names.call("get", &[at.to_variant()]).to_string())
         .collect()

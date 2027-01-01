@@ -685,7 +685,7 @@ fn floor_beside(k: &Names, brain: &mut Obj, t: &Think, yaw: f64, side: f64) -> b
     if BRAIN.own(brain) & OWN_FLOOR != 0 {
         let args = [t.me.to_variant(), t.world()];
         let said = brain.call(&k.side_floor, &args);
-        return said.try_to::<bool>().unwrap_or(false);
+        return said.try_to_relaxed::<bool>().unwrap_or(false);
     }
     side_floor(k, t, yaw, side)
 }

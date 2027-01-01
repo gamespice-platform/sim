@@ -186,13 +186,13 @@ impl Sky {
     fn of(row: &AnyDictionary) -> Self {
         let flag = |name: &str| {
             row.get(&name.to_variant())
-                .and_then(|v| v.try_to::<bool>().ok())
+                .and_then(|v| v.try_to_relaxed::<bool>().ok())
                 .unwrap_or(false)
         };
         Self {
             kind: row
                 .get(&"sky".to_variant())
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0),
             wind: flag("wind"),
             storm: flag("storm"),

@@ -68,7 +68,7 @@ fn flag(of: &Obj, name: &str) -> bool {
 fn num(of: &Obj, name: &str) -> f64 {
     let v = of.get(name);
     v.try_to::<f64>()
-        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+        .unwrap_or_else(|_| v.try_to_relaxed::<i64>().unwrap_or_default() as f64)
 }
 fn int(of: &Obj, name: &str) -> i64 {
     of.get(name).try_to().unwrap_or_default()
@@ -81,7 +81,7 @@ fn asks(of: &mut Obj, method: &str) -> bool {
 }
 fn real(v: Variant) -> f64 {
     v.try_to::<f64>()
-        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+        .unwrap_or_else(|_| v.try_to_relaxed::<i64>().unwrap_or_default() as f64)
 }
 fn move_toward(from: f64, to: f64, by: f64) -> f64 {
     if (to - from).abs() <= by {
@@ -136,7 +136,7 @@ impl GSSimZzFrame {
         crate::calls::hit("GSSimZzFrame.setup");
         let v = |k: &str| d.get(k).unwrap_or_default();
         let o = |k: &str| v(k).try_to::<Option<Obj>>().ok().flatten();
-        let i = |k: &str| v(k).try_to::<i64>().unwrap_or_default();
+        let i = |k: &str| v(k).try_to_relaxed::<i64>().unwrap_or_default();
         self.s = Setup {
             survivors_side: v("survivors_side"),
             eye_down: real(v("eye_down")),

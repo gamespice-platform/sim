@@ -172,7 +172,7 @@ pub(crate) fn wheel(host: &mut Obj, step: i64, copter: bool) -> bool {
         pending
     } else {
         crate::held_slot::current_slot(&arsenal)
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default()
     };
     let index = slots.iter().position(|i| *i == current).map_or(0, |i| {

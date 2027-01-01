@@ -116,7 +116,7 @@ impl GSSimNetPlayerWork {
             let value = match row.op {
                 Op::Copy => input.get(&row.source),
                 Op::Quarter => {
-                    let quarters = input.get(&row.source).try_to::<i64>().unwrap_or(-1);
+                    let quarters = input.get(&row.source).try_to_relaxed::<i64>().unwrap_or(-1);
                     let ticks = if quarters >= 0 {
                         quarters as f64 * 0.25
                     } else {
@@ -127,7 +127,7 @@ impl GSSimNetPlayerWork {
                 Op::Pressed(bits) => {
                     let buttons = movement
                         .get(&self.names.buttons)
-                        .try_to::<i64>()
+                        .try_to_relaxed::<i64>()
                         .unwrap_or(0);
                     (buttons & bits != 0).to_variant()
                 }

@@ -411,7 +411,7 @@ impl GSSimZzPresent {
             let with = [arsenal.to_variant(), id.to_variant()];
             player
                 .call("_fitted_code", &with)
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or(0)
         };
         if says_again(player, &["_fitted_code"]) {

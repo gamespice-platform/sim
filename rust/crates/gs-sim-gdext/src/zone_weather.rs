@@ -83,7 +83,7 @@ impl Field {
         Sky {
             sky: weather
                 .get(&self.sky)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0),
             wind: flag(&self.wind),
             storm: flag(&self.storm),

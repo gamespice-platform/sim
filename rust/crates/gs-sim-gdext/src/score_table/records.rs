@@ -47,7 +47,7 @@ impl GSSimPlayerScore {
         ] {
             let value = row
                 .get(field)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0);
             if value == old {
                 continue;
@@ -61,7 +61,7 @@ impl GSSimPlayerScore {
         }
         let objectives = row
             .get("objectives")
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         if self.objectives() != objectives {
             let mut extra = VarDictionary::new();

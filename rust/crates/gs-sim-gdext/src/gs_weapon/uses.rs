@@ -797,7 +797,7 @@ impl GSSimWeaponUse {
             let left = (fuse - cooked).max(0);
             let scales = w
                 .tune(&k.speed_scales_with_cook)
-                .and_then(|v| v.try_to::<bool>().ok())
+                .and_then(|v| v.try_to_relaxed::<bool>().ok())
                 .unwrap_or(false);
             let speed = match &w.b {
                 Some(b) if !scales => num(b, &k.speed),

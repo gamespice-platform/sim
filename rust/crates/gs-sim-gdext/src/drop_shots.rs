@@ -64,7 +64,7 @@ impl GSSimDropShots {
         #[cfg(feature = "weapon")]
         let count = crate::weapon_ticks::drops::count(&mut drops);
         #[cfg(not(feature = "weapon"))]
-        let count = drops.call("count", &[]).try_to::<i64>().unwrap_or(0);
+        let count = drops.call("count", &[]).try_to_relaxed::<i64>().unwrap_or(0);
         (count > 0).then_some(drops)
     }
 }

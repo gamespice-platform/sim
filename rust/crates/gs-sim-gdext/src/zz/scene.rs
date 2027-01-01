@@ -140,7 +140,7 @@ fn mouth(mut view: Gd<Node>) -> Option<Vector3> {
         .get("_bones")
         .to::<VarDictionary>()
         .get(&StringName::from("Head"))
-        .and_then(|head| head.try_to::<i32>().ok())
+        .and_then(|head| head.try_to_relaxed::<i32>().ok())
         .unwrap_or(-1);
     if head >= 0
         && let Ok(skeleton) = view

@@ -192,7 +192,7 @@ fn action(defs: &mut Obj, row: &mut VarDictionary, def: &Obj, params: &VarDictio
                 row.set(
                     "cook_speed",
                     value("speed_scales_with_cook")
-                        .is_some_and(|v| v.try_to::<bool>().unwrap_or(false)),
+                        .is_some_and(|v| v.try_to_relaxed::<bool>().unwrap_or(false)),
                 );
             }
         }

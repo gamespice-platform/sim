@@ -192,7 +192,7 @@ fn one(k: &Names, sides: &AnyDictionary, object: Obj) -> Option<Who> {
         .unwrap_or(HEIGHT);
     let side = sides
         .get(&name.to_variant())
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(0);
     Some(Who {
         id: name.to_string(),

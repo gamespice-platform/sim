@@ -190,7 +190,7 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
         let baseline = object.get("_baseline").try_to::<VarDictionary>().ok()?;
         let read_now = object.get("_read_now").try_to::<VarDictionary>().ok()?;
         let hooked =
-            row.at(4).try_to::<bool>().unwrap_or(false) || crate::body_mirror::listens(&object);
+            row.at(4).try_to_relaxed::<bool>().unwrap_or(false) || crate::body_mirror::listens(&object);
         held.push(Part {
             object,
             decls,
@@ -202,7 +202,7 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
             baseline,
             read_now,
             hooked,
-            always: row.len() >= 6 && row.at(5).try_to::<bool>().unwrap_or(false),
+            always: row.len() >= 6 && row.at(5).try_to_relaxed::<bool>().unwrap_or(false),
             groups,
             mirror: RefCell::new(None),
             rules,

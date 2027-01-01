@@ -257,7 +257,7 @@ fn step_of(wheel: &Obj, event: &Gd<InputEvent>) -> i64 {
     }
     let button = pad.get_button_index().ord() as i64;
     let bound = |field: &str| {
-        let bound = wheel.get(field).try_to::<i64>().unwrap_or(-1);
+        let bound = wheel.get(field).try_to_relaxed::<i64>().unwrap_or(-1);
         bound >= 0 && bound == button
     };
     if bound("next_joy_button") {

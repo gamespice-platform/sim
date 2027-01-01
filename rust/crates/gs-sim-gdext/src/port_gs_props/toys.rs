@@ -103,7 +103,7 @@ fn launchers(toys: &mut Obj) -> AnyArray {
     let all = list(toys);
     let count = i64::try_from(all.len()).unwrap_or(i64::MAX);
     let known = toys.get("_launchers");
-    if toys.get("_launchers_of").try_to::<i64>().unwrap_or(-1) != count {
+    if toys.get("_launchers_of").try_to_relaxed::<i64>().unwrap_or(-1) != count {
         known.call("clear", &[]);
         for value in all.iter_shared() {
             if value
@@ -205,7 +205,7 @@ fn ray(toys: &Obj, origin: Vector3, to: Vector3, mask: u32) -> Option<(Obj, Vect
 /// A collision mask as a script keeps it.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn mask(toys: &Obj, name: &str) -> u32 {
-    toys.get(name).try_to::<i64>().unwrap_or_default() as u32
+    toys.get(name).try_to_relaxed::<i64>().unwrap_or_default() as u32
 }
 
 fn stock_hit(toys: &mut Obj, on: &Obj, point: Vector3, direction: Vector3, impulse: f64) -> i64 {

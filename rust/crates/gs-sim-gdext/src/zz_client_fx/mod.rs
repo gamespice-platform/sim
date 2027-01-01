@@ -68,7 +68,7 @@ fn on_side(game: &Gd<Object>, side: i64) -> Vec<Gd<Object>> {
         .filter(|(id, _)| {
             sides
                 .get(id)
-                .and_then(|of| of.try_to::<i64>().ok())
+                .and_then(|of| of.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0)
                 == side
         })

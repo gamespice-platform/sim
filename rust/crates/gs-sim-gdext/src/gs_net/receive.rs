@@ -28,7 +28,7 @@ fn object(value: &Variant) -> Option<Gd<Object>> {
 }
 
 fn int(object: &Gd<Object>, name: &str) -> i64 {
-    object.get(name).try_to::<i64>().unwrap_or(0)
+    object.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn flag(object: &Gd<Object>, name: &str) -> bool {
@@ -575,7 +575,7 @@ fn ack(manager: &mut Gd<Object>, peer_id: i64, tick: i64) -> Result<Variant, Ref
     let Some(newest) = acks.get(peer_id) else {
         return Err(("state", "No such peer.", format!("peer {peer_id}")));
     };
-    let newest = newest.try_to::<i64>().unwrap_or(0);
+    let newest = newest.try_to_relaxed::<i64>().unwrap_or(0);
     let last = int(manager, "_last_snapshot_tick");
     // An ack for a tick never sent would confirm baselines the peer cannot hold.
     if tick < 0 || tick > last {

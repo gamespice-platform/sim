@@ -661,7 +661,7 @@ fn clock(game: &mut Gd<Object>) -> PackedByteArray {
     for team in [1i64, 2] {
         writer.write_varint(
             won.get(team)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or_default()
                 .max(0),
         );

@@ -37,7 +37,7 @@ const SWEEP_SEC: f64 = 1.0;
 /// `gs_stdin_console.gd`: seconds between two reads of the helper's file.
 const TAP_POLL_SEC: f64 = 0.1;
 fn whole(of: &Obj, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or_default()
+    of.get(name).try_to_relaxed::<i64>().unwrap_or_default()
 }
 fn put(of: &mut Obj, name: &str, value: f64) {
     of.set(name, &value.to_variant());
@@ -125,7 +125,7 @@ impl GSSimServerFrame {
             if first.as_deref() == Some("wait") {
                 let frames = tokens.get(1).map_or(1, |t| {
                     let frames = t.to_variant().call("to_int", &[]);
-                    frames.try_to::<i64>().unwrap_or(1)
+                    frames.try_to_relaxed::<i64>().unwrap_or(1)
                 });
                 console.set("_wait_frames", &frames.max(1).to_variant());
                 return;

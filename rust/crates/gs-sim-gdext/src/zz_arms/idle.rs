@@ -59,7 +59,7 @@ pub(super) fn would_idle(
             .try_to::<VarArray>()
             .ok()
             .and_then(|kept| kept.get(0))
-            .and_then(|at| at.try_to::<i64>().ok())
+            .and_then(|at| at.try_to_relaxed::<i64>().ok())
             .unwrap_or_default();
         let mut row: PackedInt64Array = read(&arsenal, &k.lane_row);
         if row.get(SLOT_REV) != Some(revision) {

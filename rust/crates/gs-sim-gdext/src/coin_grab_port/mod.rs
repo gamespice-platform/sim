@@ -144,11 +144,11 @@ impl GSSimCoinGrab {
             .get("config")
             .try_to::<Gd<Object>>()
             .map_or(0, |config| {
-                config.get("coin_value").try_to::<i64>().unwrap_or(0)
+                config.get("coin_value").try_to_relaxed::<i64>().unwrap_or(0)
             });
-        let score = who.get(&self.names.score).try_to::<i64>().unwrap_or(0) + value;
+        let score = who.get(&self.names.score).try_to_relaxed::<i64>().unwrap_or(0) + value;
         who.set(&self.names.score, &score.to_variant());
-        let collected = game.get("collected").try_to::<i64>().unwrap_or(0);
+        let collected = game.get("collected").try_to_relaxed::<i64>().unwrap_or(0);
         game.set("collected", &(collected + 1).to_variant());
         #[cfg(all(feature = "net_core", feature = "net_bits", feature = "snapshot"))]
         let spot = if crate::gs_net::template::game::stock(game) {

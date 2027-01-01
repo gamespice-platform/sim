@@ -297,7 +297,7 @@ impl GSSimNetPullRoster {
         let ask = &self.is_plain;
         *self.plain.entry(script.instance_id()).or_insert_with(|| {
             ask.call(&[net.to_variant()])
-                .try_to::<bool>()
+                .try_to_relaxed::<bool>()
                 .unwrap_or(false)
         })
     }

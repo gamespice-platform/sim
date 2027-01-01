@@ -80,7 +80,7 @@ pub(crate) fn prewarm_step(manager: &Gd<Node>) -> i64 {
         let want = kinds.call("get", std::slice::from_ref(&kind));
         budget -= sink
             .call("prewarm_players", &[kind, want, budget.to_variant()])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(0);
         if budget <= 0 {
             return per_frame;

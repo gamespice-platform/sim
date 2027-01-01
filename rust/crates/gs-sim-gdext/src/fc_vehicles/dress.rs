@@ -91,7 +91,7 @@ impl Car {
             boom: record.get("boom").unwrap_or_default(),
             horn: record
                 .get("horn")
-                .and_then(|h| h.try_to::<i64>().ok())
+                .and_then(|h| h.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0),
             top_speed: num(&audio.get("top_speed")).unwrap_or(0.0),
             passes: dict(&audio.clone().upcast(), "_paths").contains_key("flyby"),
@@ -254,7 +254,7 @@ impl Car {
             .and_then(|c| c.try_to::<Gd<Object>>().ok());
         let shape = hit
             .get("shape")
-            .and_then(|s| s.try_to::<i64>().ok())
+            .and_then(|s| s.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         let Some(collider) = collider else {
             return StringName::from("road");
@@ -366,7 +366,7 @@ pub(super) fn dress(
         }
         let horn = meta
             .get("horn")
-            .and_then(|h| h.try_to::<i64>().ok())
+            .and_then(|h| h.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         if horn != car.horn {
             car.horn = horn;

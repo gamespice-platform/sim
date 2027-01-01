@@ -162,8 +162,8 @@ impl GSSimBotLists {
                 .get("position")
                 .try_to::<Vector3>()
                 .unwrap_or(Vector3::ZERO);
-            ids.push(body.get("id").try_to::<i64>().unwrap_or(0));
-            teams.push(body.get("team").try_to::<i64>().unwrap_or(0) as i32);
+            ids.push(body.get("id").try_to_relaxed::<i64>().unwrap_or(0));
+            teams.push(body.get("team").try_to_relaxed::<i64>().unwrap_or(0) as i32);
             alive.push(u8::from(body.get("alive").booleanize()));
             points.push(position + up(&aim_height));
             eyes.push(position + up(&body.get("eye_height")));

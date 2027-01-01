@@ -310,7 +310,7 @@ impl INode for GSSimFcOwnerNode {
         };
         let target = count
             .call("get_int", &[])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default()
             + 1;
         count.call("force_set", &[target.to_string().to_variant()]);

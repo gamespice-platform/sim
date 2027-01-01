@@ -155,7 +155,7 @@ fn step(k: &Keys, health: &mut Gd<Object>, tick: i64, delta: f64, stock: bool) {
     let delay = if own & DELAY != 0 {
         health
             .call(&k.regen_delay_ticks, &[])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(0)
     } else {
         delay_ticks(read(health, &k.regen_delay_sec), read(health, &k.tick_rate))

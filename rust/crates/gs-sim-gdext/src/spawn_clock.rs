@@ -49,7 +49,7 @@ fn expire(k: &Keys, ledger: &mut Gd<Object>, tick: i64) {
     let mut done = Vec::new();
     let mut next = NEVER;
     for (key, end) in until.iter_shared() {
-        let end = end.try_to::<i64>().unwrap_or(0);
+        let end = end.try_to_relaxed::<i64>().unwrap_or(0);
         if tick >= end {
             done.push(key.stringify());
         } else {

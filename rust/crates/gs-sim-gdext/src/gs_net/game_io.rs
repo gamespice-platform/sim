@@ -232,7 +232,7 @@ pub(crate) fn snapshot(bridge: &Obj, payload: PackedByteArray) -> Variant {
             &stats,
             sample
                 .try_to::<f64>()
-                .unwrap_or_else(|_| sample.try_to::<i64>().unwrap_or_default() as f64),
+                .unwrap_or_else(|_| sample.try_to_relaxed::<i64>().unwrap_or_default() as f64),
         );
     }
     crate::net_packets::snapshot(net, payload, result)
@@ -611,7 +611,7 @@ pub(crate) fn action(
     }
     let peer = message
         .get("sender_peer_id")
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default();
     Some((
         bridge,

@@ -196,7 +196,7 @@ impl Pass<'_> {
         let before = self
             .before
             .get(&session)
-            .and_then(|b| b.try_to::<i64>().ok())
+            .and_then(|b| b.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         if before != down {
             self.before.set(&session, down);

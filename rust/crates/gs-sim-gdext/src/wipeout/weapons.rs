@@ -22,7 +22,7 @@ pub(super) fn toys_live(toys: &Obj) -> bool {
         return toys
             .clone()
             .call("count", &[])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default()
             > 0;
     }
@@ -100,7 +100,7 @@ fn stock_floor(layer: &mut Obj, game: &Obj) {
         return;
     }
     let exists = if DROPS.own(&drops) != 0 {
-        drops.call("count", &[]).try_to::<i64>().unwrap_or_default() > 0
+        drops.call("count", &[]).try_to_relaxed::<i64>().unwrap_or_default() > 0
     } else {
         !drops.get("_entries").to::<VarDictionary>().is_empty()
     };
@@ -166,7 +166,7 @@ fn stock_floor(layer: &mut Obj, game: &Obj) {
         #[cfg(not(feature = "weapon"))]
         let count = drops
             .call("take_for", vslice![arsenal, at, entity])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default();
         if count != 0 {
             for weapon in held(layer, &player, &arsenal) {

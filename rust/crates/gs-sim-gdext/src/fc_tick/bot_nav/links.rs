@@ -132,7 +132,7 @@ fn ledges(world: &mut Obj, nav: &mut Obj) {
     let count = rides.len();
     for index in 0..count {
         let ride = rides.at(index);
-        let id = ride.get_or_nil("id").try_to::<i64>().unwrap_or_default();
+        let id = ride.get_or_nil("id").try_to_relaxed::<i64>().unwrap_or_default();
         let from = ride
             .get_or_nil("from")
             .try_to::<Vector3>()
@@ -188,7 +188,7 @@ fn ladders(world: &mut Obj, nav: &mut Obj, start: i64) -> bool {
     let joined = crate::any_dict::element(&links.get("joined"));
     if joined
         .get_or_nil("ladders")
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default()
         > 0
     {

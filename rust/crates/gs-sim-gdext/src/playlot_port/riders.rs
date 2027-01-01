@@ -100,7 +100,7 @@ fn drive_with(drive: &mut Gd<Object>, asked: &Gd<Object>, forward: f64) {
         .get("move")
         .try_to::<Vector2>()
         .unwrap_or(Vector2::ZERO);
-    let buttons = asked.get("buttons").try_to::<i64>().unwrap_or(0);
+    let buttons = asked.get("buttons").try_to_relaxed::<i64>().unwrap_or(0);
     let mut throttle = finite(f64::from(moved.y)).clamp(-1.0, 1.0);
     let mut brake = if buttons & CROUCH == 0 { 0.0 } else { 1.0 };
     if throttle < 0.0 && forward > STOPPED_BELOW {

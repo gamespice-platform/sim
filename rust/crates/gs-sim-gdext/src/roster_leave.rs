@@ -339,7 +339,7 @@ impl GSSimRosterLeave {
             let entity = field::<i64>(p, &k.player_id).unwrap_or(0);
             crate::gs_combat::set_origin(&mut combat, entity, muzzle);
         }
-        let id_now = id.try_to::<i64>().unwrap_or(0);
+        let id_now = id.try_to_relaxed::<i64>().unwrap_or(0);
         let held = |name| field::<i64>(&r.command, name).unwrap_or(0) as f64;
         let seen = |name| field::<f64>(&r.command, name).unwrap_or(0.0);
         self.orders.extend([

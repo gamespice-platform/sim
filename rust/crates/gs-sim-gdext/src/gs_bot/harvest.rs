@@ -114,7 +114,7 @@ fn entries(ep: &Obj, schema: &Obj, reference: f64, hold: usize) -> PackedFloat32
             {
                 offsets[index] = Some(cursor);
             }
-            cursor += row.at(1).try_to::<i64>().unwrap_or_default().max(0) as usize;
+            cursor += row.at(1).try_to_relaxed::<i64>().unwrap_or_default().max(0) as usize;
         }
     }
     let [Some(p), Some(v), Some(y), Some(m), Some(j)] = offsets else {
@@ -295,7 +295,7 @@ fn command(sim: &Obj, yaw: f64, stick: Vector2, jump: bool) -> Option<Obj> {
 fn run_tick(host: &Obj, sim: &Obj, ep: &Obj, state: &Obj, input: &Obj) -> i64 {
     let event =
         crate::surf_sim::single(&sim.to_variant(), &state.to_variant(), &input.to_variant())
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default();
     let landed = landing(host, state, ep, event);
     if landed != 0 {
@@ -327,7 +327,7 @@ fn open_loop(harvest: &Obj, ep: &Obj, state: &Obj, hold: i64, count: i64) -> i64
         .unwrap_or_default()
         .iter_shared()
         .filter_map(|row| row.try_to::<VarArray>().ok())
-        .map(|row| row.at(1).try_to::<i64>().unwrap_or_default().max(0) as usize)
+        .map(|row| row.at(1).try_to_relaxed::<i64>().unwrap_or_default().max(0) as usize)
         .sum::<usize>();
     let ticks = ep
         .get("ticks")

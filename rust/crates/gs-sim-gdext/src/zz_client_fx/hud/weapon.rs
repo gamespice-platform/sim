@@ -126,7 +126,7 @@ pub(super) fn loadout(hud: &Obj, a: &Obj) -> VarArray {
         .as_ref()
         .map(|items| crate::zz_asks::dict(items, "moved"));
     let current = held_slot::current_slot(a)
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default();
     for (key, (slot, count)) in guns {
         let Some(def) = obj(&slot, "def") else {

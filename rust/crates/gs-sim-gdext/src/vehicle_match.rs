@@ -56,7 +56,7 @@ pub(crate) fn text(of: &Gd<Object>, name: &str) -> String {
 }
 
 pub(crate) fn whole(of: &Gd<Object>, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or(0)
+    of.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 pub(crate) fn vector(of: &Gd<Object>, name: &str) -> Vector3 {
@@ -637,7 +637,7 @@ impl GSSimVehicleMatch {
         };
         let last = held
             .get("turn")
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         let turn = if last == 0 { 1 } else { 0 };
         held.set("turn", turn);

@@ -26,7 +26,7 @@ fn node3(of: &Gd<Object>, name: &str) -> Option<Gd<Node3D>> {
 }
 
 fn flag(of: &Gd<Object>, name: &str) -> bool {
-    of.get(name).try_to::<bool>().unwrap_or(false)
+    of.get(name).try_to_relaxed::<bool>().unwrap_or(false)
 }
 
 fn has(of: &Gd<Object>, name: &str) -> bool {
@@ -54,7 +54,7 @@ fn stride(model: &mut Gd<Object>) -> (f64, f64) {
 }
 
 fn yes(of: &mut Gd<Object>, name: &str) -> bool {
-    of.call(name, &[]).try_to::<bool>().unwrap_or(false)
+    of.call(name, &[]).try_to_relaxed::<bool>().unwrap_or(false)
 }
 
 fn lerp(from: f64, to: f64, t: f64) -> f64 {
@@ -351,7 +351,7 @@ impl GSSimViewFollow {
     /// One number for everything the arms' look is picked by: side, player, avatar, the sides' bodies, the server's
     /// `fp_arms` rule and the arms' own look. Never 0, so a host starts undressed.
     fn look_number(&self, host: &Gd<Object>, body: &Gd<Object>, arms: &Gd<Object>) -> i64 {
-        let whole = |of: &Gd<Object>, name: &str| of.get(name).try_to::<i64>().unwrap_or(0);
+        let whole = |of: &Gd<Object>, name: &str| of.get(name).try_to_relaxed::<i64>().unwrap_or(0);
         let id =
             |of: &Gd<Object>, name: &str| object(of, name).map_or(0, |o| o.instance_id().to_i64());
         let rule = reached::rule(host);

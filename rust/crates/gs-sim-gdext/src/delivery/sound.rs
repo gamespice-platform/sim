@@ -206,7 +206,7 @@ pub(super) fn shape_loop(
 fn handle_of(state: &VarDictionary) -> i64 {
     state
         .get("handle")
-        .and_then(|value| value.try_to::<i64>().ok())
+        .and_then(|value| value.try_to_relaxed::<i64>().ok())
         .unwrap_or(0)
 }
 
@@ -269,7 +269,7 @@ impl GSSimDeliverySound {
         }
         let heard = |on: bool, db: f64| if on { db } else { OFF_DB };
         let throttle = real(&audio, "throttle").clamp(0.0, 1.0);
-        let gear = audio.get("gear").try_to::<i64>().unwrap_or(0);
+        let gear = audio.get("gear").try_to_relaxed::<i64>().unwrap_or(0);
         let pitch = gear_pitch(speed, gear, real(&audio, "rev"));
         let k = 1.0 - (-delta * 8.0).exp();
         let mut loops = table(&audio, "_loops");

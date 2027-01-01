@@ -389,5 +389,5 @@ impl GSSimFcLateFires {
 }
 
 fn int_of(v: &Variant, or: i64) -> i64 {
-    v.try_to::<i64>().unwrap_or(or)
+    v.try_to_relaxed::<i64>().unwrap_or(or)
 }

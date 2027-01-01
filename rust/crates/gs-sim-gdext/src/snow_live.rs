@@ -271,7 +271,7 @@ impl GSSimSnowCover {
         let mut bounds: Aabb = read(node, &k._box);
         let me = node.instance_id();
         let clock = Time::singleton();
-        let size = |v: &mut Variant| v.call(&k.size, &[]).try_to::<i64>().unwrap_or(0);
+        let size = |v: &mut Variant| v.call(&k.size, &[]).try_to_relaxed::<i64>().unwrap_or(0);
         while size(&mut stack) > 0 {
             let next = stack.call(&k.pop_back, &[]).try_to::<Gd<Node>>().ok();
             if let Some(next) = next.filter(|n| n.instance_id() != me && !self.passed_over(n)) {
@@ -348,7 +348,7 @@ impl GSSimSnowCover {
             .get_meta_ex(&self.k.vis_cast)
             .default(&shape.get_cast_shadows_setting().to_variant())
             .done()
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(0);
         let skinned = shape
             .clone()
@@ -400,7 +400,7 @@ impl GSSimSnowCover {
             return;
         };
         let nodes = node.get(&k._nodes);
-        let count = nodes.call(&k.size, &[]).try_to::<i64>().unwrap_or(0);
+        let count = nodes.call(&k.size, &[]).try_to_relaxed::<i64>().unwrap_or(0);
         let mut at: i64 = read(node, &k._node_at);
         let mut surface: i64 = read(node, &k._surface_at);
         while at < count {

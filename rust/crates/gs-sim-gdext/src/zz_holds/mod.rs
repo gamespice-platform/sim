@@ -20,7 +20,7 @@ fn object(of: &Gd<Object>, property: &str) -> Option<Gd<Object>> {
 }
 
 fn whole(of: &Gd<Object>, property: &str) -> i64 {
-    of.get(property).try_to::<i64>().unwrap_or(0)
+    of.get(property).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn found(of: &VarDictionary, key: &Variant) -> Option<Gd<Object>> {

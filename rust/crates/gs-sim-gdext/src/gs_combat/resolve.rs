@@ -1395,7 +1395,7 @@ impl Desk {
         let victim = self
             .owners
             .get(entity.instance_id().to_i64())
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         if victim == 0 {
             return false;
@@ -2546,7 +2546,7 @@ pub(super) fn clear_line(trace: &Obj, from: Vector3, to: Vector3) -> bool {
         if let Some(glass) = space.glass.take()
             && let Some((_, query)) = space.direct.as_mut()
         {
-            let layer = glass.get("glass_mask").try_to::<u32>().unwrap_or_default();
+            let layer = glass.get("glass_mask").try_to_relaxed::<u32>().unwrap_or_default();
             query.set_collision_mask(space.mask & !layer);
         }
         space.ray(v3(from), v3(offset / len), len as f64).is_none()

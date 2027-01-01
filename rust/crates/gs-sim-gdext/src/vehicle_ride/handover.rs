@@ -172,7 +172,7 @@ fn flag_of(record: &VarDictionary, key: &str) -> bool {
 fn number_of(record: &VarDictionary, key: &str) -> u32 {
     record
         .get(key)
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(1) as u32
 }
 

@@ -91,7 +91,7 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
             let mut of = |name: &str| {
                 physics
                     .call("layer_mask", &[StringName::from(name).to_variant()])
-                    .try_to::<i64>()
+                    .try_to_relaxed::<i64>()
                     .unwrap_or(0)
             };
             (of("world") | of("prop")).to_variant()

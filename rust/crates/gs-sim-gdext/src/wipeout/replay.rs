@@ -107,7 +107,7 @@ fn apply(host: &mut Obj, sample: VarDictionary) {
             host.get("camera_mode_fn")
                 .to::<Callable>()
                 .call(&[])
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or_default()
         },
         |client| num(&client, "_killcam_camera"),

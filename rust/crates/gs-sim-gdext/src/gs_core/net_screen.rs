@@ -118,7 +118,7 @@ fn write_from(to: &mut Gd<StreamPeerTcp>, held: &mut Vec<u8>) {
     if put.at(0).try_to::<Error>().ok() != Some(Error::OK) {
         return;
     }
-    let sent = put.at(1).try_to::<i64>().unwrap_or(0).max(0) as usize;
+    let sent = put.at(1).try_to_relaxed::<i64>().unwrap_or(0).max(0) as usize;
     held.drain(..sent.min(held.len()));
 }
 

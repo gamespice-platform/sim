@@ -221,7 +221,7 @@ pub(super) fn impact(game: &mut Obj, player: &Obj, prop: &Obj, by: StringName) {
         || !super::map::alive(player)
         || hits
             .get(&id)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(-1000)
             > tick - 20
     {

@@ -473,7 +473,7 @@ impl GSSimRosterBots {
         let mut left = Vec::new();
         for (i, row) in pending.iter_shared().enumerate() {
             if words.get(i).unwrap_or(0) == 0 {
-                left.push(row.try_to::<i64>().unwrap_or(0) as i32);
+                left.push(row.try_to_relaxed::<i64>().unwrap_or(0) as i32);
             } else if let Some(mut mind) = mind_at(&minds, &row) {
                 mind.set(&self.k.t_intent, &intents.get(i).unwrap_or_default());
             }

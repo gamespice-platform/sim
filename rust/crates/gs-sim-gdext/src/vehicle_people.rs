@@ -379,7 +379,7 @@ impl GSSimVehicleRunOver {
             let weight = (f64::from(body.get_mass()) * 0.001).max(light).min(heavy);
             let speed = f64::from(Vec3::new(velocity.x, 0.0, velocity.z).length());
             let damage = (speed - min_speed * 0.5) * per_speed * weight;
-            let instance = vehicle.get("instance_id").try_to::<i64>().unwrap_or(0);
+            let instance = vehicle.get("instance_id").try_to_relaxed::<i64>().unwrap_or(0);
             for &i in hit
                 .try_to::<PackedInt32Array>()
                 .unwrap_or_default()

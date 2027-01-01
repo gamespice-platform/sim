@@ -304,7 +304,7 @@ impl GSSimFpsSettle {
         crate::calls::hit("GSSimFpsSettle.categorise");
         /// `GSFpsState.Mode.NOCLIP`.
         const NOCLIP: i64 = 2;
-        let int = |name: &str| state.get(name).try_to::<i64>().unwrap_or_default();
+        let int = |name: &str| state.get(name).try_to_relaxed::<i64>().unwrap_or_default();
         let mode = int("mode");
         if mode == NOCLIP {
             return;

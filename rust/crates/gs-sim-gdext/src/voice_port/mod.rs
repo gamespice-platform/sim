@@ -573,7 +573,7 @@ impl GSSimVoiceRouter {
             max_samples,
             frame.unwrap_or(-1),
         );
-        let at = |i: usize| out.get(i).and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0);
+        let at = |i: usize| out.get(i).and_then(|v| v.try_to_relaxed::<i64>().ok()).unwrap_or(0);
         match at(0) {
             1 => {
                 refuse(&mut router, "refused_format", "format");
@@ -732,7 +732,7 @@ impl GSSimVoiceRouter {
             .unwrap_or_default();
         let sequence = sequences
             .get(from_peer)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         sequences.set(from_peer, (sequence + 1) & 0xFFFF);
 
@@ -792,7 +792,7 @@ impl GSSimVoiceRouter {
                 }
                 if let Ok(list) = named.try_to::<AnyArray>() {
                     for peer in list.iter_shared() {
-                        out.push(peer.try_to::<i64>().unwrap_or(0));
+                        out.push(peer.try_to_relaxed::<i64>().unwrap_or(0));
                     }
                 }
             }
@@ -819,7 +819,7 @@ impl GSSimVoiceRouter {
                 let value = |name: &str| router.get(name).try_to::<f64>().unwrap_or(0.0);
                 let range = value("proximity_range");
                 let min_distance = value("proximity_min_distance");
-                let falloff = router.get("proximity_falloff").try_to::<i64>().unwrap_or(0);
+                let falloff = router.get("proximity_falloff").try_to_relaxed::<i64>().unwrap_or(0);
                 let occlusion_gain = value("occlusion_gain");
                 let can_hear = hook("can_hear_fn");
                 let occlusion =
@@ -1009,7 +1009,7 @@ fn gain_of(flags: u8) -> f64 {
 
 /// The server's channel policy over the one a packet asked for.
 fn stamped_channel(router: &Gd<Object>, asked: i64) -> i64 {
-    let number = |name: &str| router.get(name).try_to::<i64>().unwrap_or(0);
+    let number = |name: &str| router.get(name).try_to_relaxed::<i64>().unwrap_or(0);
     let flag = |name: &str| router.get(name).booleanize();
     let forced = number("forced_channel");
     if forced >= 0 {
@@ -1033,7 +1033,7 @@ fn stamped_channel(router: &Gd<Object>, asked: i64) -> i64 {
 fn within_rate(router: &Gd<Object>, peer: i64, size: i64) -> bool {
     let per_second = router
         .get("max_bytes_per_second")
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or(0);
     if per_second <= 0 {
         return true;
@@ -1112,8 +1112,8 @@ impl GSSimVoiceCapture {
                 continue;
             };
             let payload = manager::encode(encoder, samples);
-            let sequence = manager.get("_sequence").try_to::<i64>().unwrap_or(0);
-            let channel = manager.get("channel").try_to::<i64>().unwrap_or(0);
+            let sequence = manager.get("_sequence").try_to_relaxed::<i64>().unwrap_or(0);
+            let channel = manager.get("channel").try_to_relaxed::<i64>().unwrap_or(0);
             let spurt = gate.get("_spurt_start").booleanize();
             let bytes = packet(&codec_id, sequence, frame_samples, channel, spurt, &payload);
             manager.set("_sequence", &((sequence + 1) & 0xFFFF).to_variant());
@@ -1225,7 +1225,7 @@ fn evaluate(gate: &mut Gd<Object>, samples: &PackedFloat32Array, delta_ms: f64) 
 }
 
 fn bump(object: &mut Gd<Object>, name: &str, by: i64) {
-    let now = object.get(name).try_to::<i64>().unwrap_or(0);
+    let now = object.get(name).try_to_relaxed::<i64>().unwrap_or(0);
     object.set(name, &(now + by).to_variant());
 }
 

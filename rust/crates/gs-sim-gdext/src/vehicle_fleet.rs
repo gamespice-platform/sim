@@ -497,7 +497,7 @@ impl GSSimVehiclePads {
                 stray.set(&k.away, away);
                 if empty && away >= num(&stray, &k.limit) {
                     strays.remove(&id);
-                    out.push(id.try_to::<i64>().unwrap_or_default());
+                    out.push(id.try_to_relaxed::<i64>().unwrap_or_default());
                 }
             }
         });

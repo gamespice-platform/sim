@@ -549,7 +549,7 @@ fn effects(
                 delta,
                 eye,
                 &space,
-                mask.try_to::<i64>().unwrap_or_default(),
+                mask.try_to_relaxed::<i64>().unwrap_or_default(),
             );
         }
         if let Some(hud) = obj(client, "hud") {

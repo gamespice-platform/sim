@@ -420,7 +420,7 @@ fn ticks() -> i64 {
 }
 
 fn read_int(of: &Gd<Object>, property: &str) -> i64 {
-    of.get(property).try_to::<i64>().unwrap_or(0)
+    of.get(property).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 /// Reads the `GSSpawnWatch`'s rules, moves its clock and returns when the call began.

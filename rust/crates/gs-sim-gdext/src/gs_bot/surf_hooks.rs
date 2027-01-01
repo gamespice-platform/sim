@@ -241,7 +241,7 @@ impl Rider for Hooked<'_> {
         let anywhere = self
             .pilot
             .call(&k.nearest, std::slice::from_ref(self.state))
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(-1);
         let ends: PackedInt32Array = read(self.pilot, &k.ride_end);
         let end = |i: i64| usize::try_from(i).ok().and_then(|i| ends.get(i)).map(i64::from);

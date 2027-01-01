@@ -248,7 +248,7 @@ fn message(row: &VarDictionary) -> String {
         .map_or_else(String::new, |v| v.stringify().to_string());
     let expiry = row
         .get("expires_at")
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(0);
     let prefix = if expiry <= 0 {
         "You are banned from this server".to_string()
@@ -274,7 +274,7 @@ fn check(bans: &mut Obj, key: &str) -> Option<Obj> {
     };
     let expiry = row
         .get("expires_at")
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(0);
     if expiry > 0 && session_api::unix() >= expiry {
         rows.remove(key);

@@ -335,7 +335,7 @@ impl GSSimPlayerRows {
 /// A dictionary's whole number for [param key]; 0 when it has none.
 fn whole(of: &AnyDictionary, key: &Variant) -> i64 {
     of.get(key)
-        .and_then(|n| n.try_to::<i64>().ok())
+        .and_then(|n| n.try_to_relaxed::<i64>().ok())
         .unwrap_or(0)
 }
 

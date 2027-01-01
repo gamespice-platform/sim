@@ -29,7 +29,7 @@ fn lives(npc: &Gd<Object>) -> bool {
 fn keeps(memory: &VarDictionary, tick: i64) -> bool {
     let until = memory
         .get("threat_until")
-        .and_then(|until| until.try_to::<i64>().ok())
+        .and_then(|until| until.try_to_relaxed::<i64>().ok())
         .unwrap_or(0);
     if tick >= until {
         return false;

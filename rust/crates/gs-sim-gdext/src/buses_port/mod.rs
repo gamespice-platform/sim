@@ -411,7 +411,7 @@ impl GSSimBusPilot {
             let Some(body) = held::<RigidBody3D>(&bus, &self.keys.node) else {
                 continue;
             };
-            let id = id.try_to::<i64>().unwrap_or(0);
+            let id = id.try_to_relaxed::<i64>().unwrap_or(0);
             let throttle = held::<Object>(&bus, &self.keys.command)
                 .map_or(0.0, |command| read::<f64>(&command, &self.keys.throttle));
             let stands = body.get_global_transform();

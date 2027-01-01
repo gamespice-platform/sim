@@ -65,7 +65,7 @@ pub(super) fn drone(audio: &Gd<Object>, key: &Variant, at: Vector3) {
         let mut drones: VarDictionary = read(audio, &k.drones);
         let handle = drones
             .get(key)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         if handle != 0 && playing(&mut manager, handle, k) {
             manager.call(&k.shift, &[handle.to_variant(), at.to_variant()]);

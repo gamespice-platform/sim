@@ -47,7 +47,7 @@ fn obj(of: &Obj, name: &str) -> Option<Obj> {
 }
 fn real(v: &Variant) -> f64 {
     v.try_to::<f64>()
-        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+        .unwrap_or_else(|_| v.try_to_relaxed::<i64>().unwrap_or_default() as f64)
 }
 fn num(of: &Obj, name: &str) -> f64 {
     real(&of.get(name))

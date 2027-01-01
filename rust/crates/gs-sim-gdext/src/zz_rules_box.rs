@@ -196,7 +196,7 @@ fn as_obj(v: &Variant) -> Option<Obj> {
 }
 fn real(v: &Variant) -> f64 {
     v.try_to::<f64>()
-        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+        .unwrap_or_else(|_| v.try_to_relaxed::<i64>().unwrap_or_default() as f64)
 }
 fn int(v: &Variant) -> i64 {
     v.try_to::<i64>()

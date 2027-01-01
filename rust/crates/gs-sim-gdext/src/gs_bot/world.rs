@@ -521,7 +521,7 @@ pub(crate) fn emit(world: &mut Obj, at: Vector3, loudness: f64, source: i64, now
 }
 
 fn sound(world: &mut Obj, at: Vector3, loudness: f64, source: i64, now: f64) {
-    let seq = world.get("_seq").try_to::<i64>().unwrap_or_default() + 1;
+    let seq = world.get("_seq").try_to_relaxed::<i64>().unwrap_or_default() + 1;
     let rows = GSSimBotLists::sound(
         world.get("sounds").try_to().unwrap_or_default(),
         world.get("_sound_rows").try_to().unwrap_or_default(),

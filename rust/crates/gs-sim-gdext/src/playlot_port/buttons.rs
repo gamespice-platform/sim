@@ -37,7 +37,7 @@ pub(super) fn rig(client: &Obj) -> Option<Obj> {
 }
 
 fn press(client: &mut Obj, field: &str, bit: i64, down: bool) {
-    let held = client.get(field).try_to::<i64>().unwrap_or(0);
+    let held = client.get(field).try_to_relaxed::<i64>().unwrap_or(0);
     let now = if down { held | bit } else { held & !bit };
     client.set(field, &now.to_variant());
 }
@@ -277,7 +277,7 @@ impl GSSimPlaylotClientNode {
             return;
         };
         // Offline nobody counts the shots: this client does, so its third-person device fires too.
-        let fired = player.get("multi_fire").try_to::<i64>().unwrap_or(0);
+        let fired = player.get("multi_fire").try_to_relaxed::<i64>().unwrap_or(0);
         player.set("multi_fire", &((fired + 1) & 15).to_variant());
         if rig_of(&player).is_some() {
             press(&mut client, "_zee_buttons", FIRE, true);

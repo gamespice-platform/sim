@@ -27,11 +27,11 @@ fn object_in(from: &Variant, key: i64) -> Option<Gd<Object>> {
 
 /// `GSNetInput.Buffer.take_lead_sample`: the least lead since the last call and its input tick.
 fn take_lead(buffer: &mut Gd<Object>, no_lead: i64) -> (i64, i64) {
-    let lead = buffer.get("_lead_min").try_to::<i64>().unwrap_or(no_lead);
+    let lead = buffer.get("_lead_min").try_to_relaxed::<i64>().unwrap_or(no_lead);
     if lead == no_lead {
         return (no_lead, -1);
     }
-    let at = buffer.get("_lead_input_tick").try_to::<i64>().unwrap_or(-1);
+    let at = buffer.get("_lead_input_tick").try_to_relaxed::<i64>().unwrap_or(-1);
     buffer.set("_lead_min", &no_lead.to_variant());
     buffer.set("_lead_input_tick", &(-1_i64).to_variant());
     (lead, at)

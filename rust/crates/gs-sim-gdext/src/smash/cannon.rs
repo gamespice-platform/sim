@@ -178,7 +178,7 @@ fn choose(cannon: &Obj, tier: i64) -> Option<StringName> {
         let data = def.get("meta").to::<VarDictionary>();
         let kind = data
             .get(&StringName::from("tier"))
-            .and_then(|t| t.try_to::<i64>().ok())
+            .and_then(|t| t.try_to_relaxed::<i64>().ok())
             .unwrap_or_default();
         if kind <= 0 || kind > tier || kind < best {
             continue;

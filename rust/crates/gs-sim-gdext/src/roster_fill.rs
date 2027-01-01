@@ -198,7 +198,7 @@ impl GSSimRosterFill {
             } else {
                 let told = input
                     .call(&[(i as i64).to_variant()])
-                    .try_to::<i64>()
+                    .try_to_relaxed::<i64>()
                     .unwrap_or(0);
                 idle_ok = told & IDLE_OK != 0;
                 if told & TICKS == 0 {

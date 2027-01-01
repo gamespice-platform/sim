@@ -83,7 +83,7 @@ fn num(of: &Obj, name: &str) -> f64 {
     real(&of.get(name))
 }
 fn int(of: &Obj, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or_default()
+    of.get(name).try_to_relaxed::<i64>().unwrap_or_default()
 }
 fn put(of: &mut Obj, name: &str, value: f64) {
     of.set(name, &value.to_variant());
@@ -112,7 +112,7 @@ const CAN_OPEN: u32 = 16;
 
 fn real(v: &Variant) -> f64 {
     v.try_to::<f64>()
-        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+        .unwrap_or_else(|_| v.try_to_relaxed::<i64>().unwrap_or_default() as f64)
 }
 fn whole(v: &Variant) -> i64 {
     v.try_to::<i64>()

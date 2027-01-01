@@ -76,7 +76,7 @@ impl GSSimNetUnsent {
             }
             tracks
                 .call(&k[NEWEST_TICK], &[net_id.to_variant()])
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or(-1)
         };
         let turned = replay != self.replayed;

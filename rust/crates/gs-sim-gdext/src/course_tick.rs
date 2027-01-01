@@ -556,7 +556,7 @@ impl GSSimCourseTick {
                             delta.to_variant(),
                         ],
                     )
-                    .try_to::<i64>()
+                    .try_to_relaxed::<i64>()
                     .unwrap_or(EVENT_NONE)
             } else {
                 self.ride_volumes(

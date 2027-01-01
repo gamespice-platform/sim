@@ -74,7 +74,7 @@ fn person(game: &Obj, id: &Variant) -> Option<Obj> {
 fn team(game: &Obj, id: &Variant) -> i64 {
     sides(game)
         .get(id)
-        .and_then(|side| side.try_to::<i64>().ok())
+        .and_then(|side| side.try_to_relaxed::<i64>().ok())
         .unwrap_or(0)
 }
 

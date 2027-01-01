@@ -66,7 +66,7 @@ impl GSSimFxSweep {
             let entry = element(&entry);
             let until = entry
                 .get(&self.k[1])
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0);
             if now >= until || self.node(&entry).is_none() {
                 done.push(i as i32);

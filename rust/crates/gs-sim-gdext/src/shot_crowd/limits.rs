@@ -24,7 +24,7 @@ fn real(of: &Gd<Object>, name: &str) -> f64 {
 }
 
 fn whole(of: &Gd<Object>, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or_default()
+    of.get(name).try_to_relaxed::<i64>().unwrap_or_default()
 }
 
 impl Limits {

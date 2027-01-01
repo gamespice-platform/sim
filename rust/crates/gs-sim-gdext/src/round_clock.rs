@@ -82,7 +82,7 @@ fn number(from: &VarDictionary, key: &str) -> f64 {
 /// How many of `side` are up: a client's told count when it has one, else `counter` asked `method`.
 fn up(game: &Obj, counter: &mut Obj, method: &str, side: i64, told: &str) -> i64 {
     if !told.is_empty() && !read::<bool>(game, "authoritative") {
-        let count = game.get(told).try_to::<i64>().unwrap_or(-1);
+        let count = game.get(told).try_to_relaxed::<i64>().unwrap_or(-1);
         if count >= 0 {
             return count;
         }
@@ -91,7 +91,7 @@ fn up(game: &Obj, counter: &mut Obj, method: &str, side: i64, told: &str) -> i64
     let sides = game.get("sides");
     counter
         .call(method, &[players, sides, side.to_variant()])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default()
 }
 
@@ -254,7 +254,7 @@ impl GSSimRoundClock {
         let players = game.get("players").try_to::<AnyDictionary>().ok();
         let over: Vec<Variant> = table
             .iter_shared()
-            .filter(|(_, until)| tick >= until.try_to::<i64>().unwrap_or(0))
+            .filter(|(_, until)| tick >= until.try_to_relaxed::<i64>().unwrap_or(0))
             .map(|(id, _)| id)
             .collect();
         for id in over {
@@ -435,7 +435,7 @@ impl GSSimRoundClock {
                     return watch.bind().all_across(bodies.upcast_any_array());
                 }
                 w.call("all_across", &[bodies.to_variant()])
-                    .try_to::<bool>()
+                    .try_to_relaxed::<bool>()
                     .unwrap_or_default()
             })
     }
@@ -550,8 +550,8 @@ fn finale(game: &mut Obj, mut watch: Obj, out_of_time: bool) {
     let mut best_count = 0_i64;
     let mut tied = false;
     for (side, count) in standing.iter_shared() {
-        let side = side.try_to::<i64>().unwrap_or_default();
-        let count = count.try_to::<i64>().unwrap_or_default();
+        let side = side.try_to_relaxed::<i64>().unwrap_or_default();
+        let count = count.try_to_relaxed::<i64>().unwrap_or_default();
         if count > best_count {
             best = side;
             best_count = count;

@@ -125,7 +125,7 @@ fn draw(book: &Obj, key: &GString, mut rng: Obj, recordings: bool) -> VarDiction
         } else if STREAM.own(&rng) != 0 || !STREAM.extends(&rng) {
             let weights = PackedFloat32Array::from(weights.as_slice());
             rng.call("next_weighted", &[weights.to_variant()])
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or(0)
                 .max(0) as usize
         } else {
@@ -164,7 +164,7 @@ pub(crate) fn pick(rides: &mut Obj, edge: i64) -> VarDictionary {
     if BOOK.own(&book) != 0 || !BOOK.extends(&book) {
         if book
             .call("recorded_count", &[key.to_variant()])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default()
             == 0
         {

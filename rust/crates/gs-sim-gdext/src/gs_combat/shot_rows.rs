@@ -339,7 +339,7 @@ impl GSSimShotRows {
             told.marks = marks;
             told.dead.extend(gone.as_slice());
         }
-        let stop = stop.try_to::<i64>().unwrap_or(-1);
+        let stop = stop.try_to_relaxed::<i64>().unwrap_or(-1);
         if stop >= 0 {
             add(native, &o.handed_back, 1);
         }
@@ -359,7 +359,7 @@ impl GSSimShotRows {
                 false.to_variant(),
             ],
         );
-        if !taken.try_to::<bool>().unwrap_or(false) {
+        if !taken.try_to_relaxed::<bool>().unwrap_or(false) {
             return false;
         }
         self.sent.borrow_mut().insert(kind.weapon, kind);

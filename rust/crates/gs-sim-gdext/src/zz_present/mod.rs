@@ -151,7 +151,7 @@ pub struct GSSimZzPresent {
 }
 
 fn int(of: &Gd<Object>, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or(0)
+    of.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn number(of: &Gd<Object>, name: &str) -> f64 {
@@ -185,7 +185,7 @@ impl GSSimZzPresent {
     fn bind(&mut self, with: VarArray) {
         crate::calls::hit("GSSimZzPresent.bind");
         let at = |i: usize| with.get(i).unwrap_or_default();
-        let whole = |i: usize| at(i).try_to::<i64>().unwrap_or(0);
+        let whole = |i: usize| at(i).try_to_relaxed::<i64>().unwrap_or(0);
         let real = |i: usize| at(i).try_to::<f64>().unwrap_or(0.0);
         self.bound = Bound {
             life_dead: whole(0),

@@ -1515,7 +1515,7 @@ impl INode3D for GSSimAwViewNode {
         if let Some(art) = obj(&view.clone().upcast(), "_late_art") {
             let pending = ProjectSettings::singleton()
                 .get_setting("gs_cloud/late_groups/pending")
-                .try_to::<bool>()
+                .try_to_relaxed::<bool>()
                 .unwrap_or(false);
             if !pending {
                 view.set("_late_art", &Variant::nil());

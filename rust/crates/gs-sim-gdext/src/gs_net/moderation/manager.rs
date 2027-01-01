@@ -165,7 +165,7 @@ pub(crate) fn subject_key(owner: &Obj, peer: i64) -> Option<GString> {
     if matches!(at, 2 | 3) {
         let id = obj(owner, "bridge")
             .and_then(|bridge| table(&bridge, "_player_of_peer").get(peer))
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or_default();
         if id != 0 {
             return Some(GString::from(&format!("uid:local:{id}")));

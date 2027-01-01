@@ -199,7 +199,7 @@ impl GSSimPlaylotTick {
             }
             let at = body.get_global_position();
             let asleep = body.is_sleeping();
-            let id = prop.get("instance_id").try_to::<i64>().unwrap_or(0);
+            let id = prop.get("instance_id").try_to_relaxed::<i64>().unwrap_or(0);
             if asleep && dry.get(&id) == Some(&at) {
                 continue;
             }
@@ -647,7 +647,7 @@ impl GSSimPlaylotTick {
                 if !prop.call("is_alive", &[]).booleanize() {
                     continue;
                 }
-                let id = prop.get("instance_id").try_to::<i64>().unwrap_or(0);
+                let id = prop.get("instance_id").try_to_relaxed::<i64>().unwrap_or(0);
                 if let Some(seconds) = melting.get(&id) {
                     let seconds = seconds + step;
                     if seconds >= melt_seconds {

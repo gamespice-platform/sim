@@ -197,7 +197,7 @@ fn pull_arsenal(arsenal: &Gd<Object>, target: &mut Gd<Object>, k: &Keys) {
     let reserve = def
         .zip(alive::<Object>(arsenal, &k._ammo))
         .and_then(|(def, ammo)| read::<VarDictionary>(&ammo, &k._pools).get(&def.get(&k.ammo_type)))
-        .and_then(|held| held.try_to::<i64>().ok())
+        .and_then(|held| held.try_to_relaxed::<i64>().ok())
         .unwrap_or(0);
     write(target, &k.net_reserve, reserve.clamp(0, RESERVE_MAX));
 }

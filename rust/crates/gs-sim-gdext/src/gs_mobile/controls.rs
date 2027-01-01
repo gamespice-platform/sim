@@ -207,7 +207,7 @@ fn frame(controls: &mut Gd<Control>, delta: f64) {
     };
     let live_fn = node.get("live_fn").to::<Callable>();
     // `live` is absent on an addon older than the field.
-    let on = node.get("live").try_to::<bool>().unwrap_or(true);
+    let on = node.get("live").try_to_relaxed::<bool>().unwrap_or(true);
     let live =
         on && !flag(node, "paused") && (!live_fn.is_valid() || live_fn.call(&[]).booleanize());
     let touch = flag(node, "touch");

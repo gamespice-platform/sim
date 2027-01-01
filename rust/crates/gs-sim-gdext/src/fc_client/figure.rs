@@ -113,7 +113,7 @@ pub(crate) fn step(
 
 pub(crate) fn replay(figure: &mut Gd<Object>, motion: &VarDictionary, speed: f64) {
     let k = Names::new();
-    let kind = figure.get("hold").try_to::<i64>().unwrap_or_default();
+    let kind = figure.get("hold").try_to_relaxed::<i64>().unwrap_or_default();
     stock::motion(figure, motion, kind, &k);
     static FRAME: crate::stock::Stock =
         crate::stock::Stock::new("gs_humanoid_figure.gd", &["frame_delta"]);
@@ -164,7 +164,7 @@ pub(crate) fn play_move(
     if let Some(mut drawn) = field::<VarDictionary>(body, &k.move_poses_drawn) {
         let count = drawn
             .get(&named.to_variant())
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         drawn.set(&named.to_variant(), count + 1);
     }

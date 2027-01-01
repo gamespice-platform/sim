@@ -80,7 +80,7 @@ impl SpaceWalls {
     fn made_of(&mut self, hit: &VarDictionary) -> Surface {
         let id = hit
             .get("collider_id")
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         if let Some(known) = self.known.get(&id) {
             return *known;

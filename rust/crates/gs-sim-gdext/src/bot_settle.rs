@@ -57,7 +57,7 @@ fn set(on: &mut Gd<Object>, name: &StringName, value: &Variant) {
 /// Adds to one of the script's counters.
 fn count(on: &mut Gd<Object>, name: &StringName, by: i64) {
     if by != 0 {
-        let now = on.get(name).try_to::<i64>().unwrap_or(0);
+        let now = on.get(name).try_to_relaxed::<i64>().unwrap_or(0);
         on.set(name, &(now + by).to_variant());
     }
 }

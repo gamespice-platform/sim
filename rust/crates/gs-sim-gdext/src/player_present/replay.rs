@@ -79,7 +79,7 @@ fn hash_of(id: &str) -> f64 {
     let hash = (GString::from(id)
         .to_variant()
         .call("hash", &[])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or(0)
         & 0xFF_FFFF) as f64;
     hash

@@ -370,7 +370,7 @@ impl GSSimVehicleCrowd {
             if seated.contains_key(&id) {
                 continue;
             }
-            ids.push(id.try_to::<i64>().unwrap_or(0));
+            ids.push(id.try_to_relaxed::<i64>().unwrap_or(0));
             feet.push(
                 player
                     .get("position")
@@ -397,7 +397,7 @@ impl GSSimVehicleCrowd {
         let team = |player: &Gd<Object>| {
             team_of
                 .call(&[player.get("player_id")])
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or(0)
         };
         let mine = team(&me);
@@ -549,7 +549,7 @@ fn seat(net: &mut Gd<Object>, vehicle: &Gd<Object>, vehicles: &Gd<Object>, prese
     };
     let id = vehicle
         .get("instance_id")
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default();
     if !GSSimVehicleWire::stale(
         id,
@@ -587,7 +587,7 @@ fn seat(net: &mut Gd<Object>, vehicle: &Gd<Object>, vehicles: &Gd<Object>, prese
         let rider = if present {
             values
                 .get(&name)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or_default()
         } else {
             0
@@ -824,7 +824,7 @@ impl GSSimVehicleWire {
             && let Ok(mut meta) = vehicle.get("meta").try_to::<VarDictionary>()
         {
             let health = field("net_health")
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or_default();
             meta.set("wrecked", health == 0);
         }
@@ -891,7 +891,7 @@ impl GSSimVehicleWire {
             let rider = if present {
                 values
                     .get(&name)
-                    .and_then(|v| v.try_to::<i64>().ok())
+                    .and_then(|v| v.try_to_relaxed::<i64>().ok())
                     .unwrap_or(0)
             } else {
                 0

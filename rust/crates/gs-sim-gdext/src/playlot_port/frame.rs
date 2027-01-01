@@ -256,7 +256,7 @@ fn roof(
     let layers: Array<StringName> = array![&k.world];
     let mask = layout
         .call(&k.mask_of, &[layers.to_variant()])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or(0);
     let space = Some(space);
     if let Some(mut over) = held::<Object>(presentation, &k.shot_roof) {

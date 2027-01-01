@@ -718,7 +718,7 @@ impl GSSimNpcAiSquad {
         let n = self
             .stats
             .get(what)
-            .and_then(|n| n.try_to::<i64>().ok())
+            .and_then(|n| n.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         self.stats.set(&what.to_variant(), &(n + 1).to_variant());
     }

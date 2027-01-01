@@ -232,13 +232,13 @@ fn gun_game(k: &Keys, look: &mut Look) -> i64 {
 
 /// The clock ran out level on a map one side began holding whole: that side kept it, and the round's one point says so.
 fn kept_by_holder(k: &Keys, look: &mut Look) {
-    let holder = look.rules.get("holder").try_to::<i64>().unwrap_or(0);
+    let holder = look.rules.get("holder").try_to_relaxed::<i64>().unwrap_or(0);
     if holder <= 0 || !out_of_time(k, look) {
         return;
     }
     let mut score = |side: i64| {
         let said = look.board.call(&k.team_score, &[side.to_variant()]);
-        said.try_to::<i64>().unwrap_or(0)
+        said.try_to_relaxed::<i64>().unwrap_or(0)
     };
     if score(1) == score(2) {
         let point = [holder.to_variant(), 1.to_variant()];

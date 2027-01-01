@@ -325,7 +325,7 @@ pub(crate) fn route(nav: &Nav, from: Vector3, to: Vector3, side: Option<i64>) ->
             let mark = if types.get(i) == Some(1) {
                 rids.get(i)
                     .and_then(|rid| links.get(&rid.to_variant()))
-                    .and_then(|v| v.try_to::<i32>().ok())
+                    .and_then(|v| v.try_to_relaxed::<i32>().ok())
                     .unwrap_or(-1)
             } else {
                 -1

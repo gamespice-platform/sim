@@ -55,7 +55,7 @@ impl GSSimMapPulses {
                     .unwrap_or_default();
                 let team: f64 = volume
                     .get("team")
-                    .and_then(|v| v.try_to::<i64>().ok())
+                    .and_then(|v| v.try_to_relaxed::<i64>().ok())
                     .unwrap_or(0) as f64;
                 rows.extend([area.position.x, area.position.y, area.position.z]);
                 rows.extend([area.size.x, area.size.y, area.size.z, team as f32]);

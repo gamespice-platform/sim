@@ -272,7 +272,7 @@ fn locked(screen: &mut Obj) -> bool {
         .get_or_nil("random")
         .try_to::<VarDictionary>()
         .unwrap_or_default();
-    let rule = random.get_or_nil("spawn").try_to::<i64>().unwrap_or(0);
+    let rule = random.get_or_nil("spawn").try_to_relaxed::<i64>().unwrap_or(0);
     rule > 0
         && random.get_or_nil("enabled").booleanize()
         && may_choose(screen)
@@ -286,7 +286,7 @@ fn over(screen: &mut Obj, id: &GString, item: &VarDictionary) -> i64 {
         .get("offer")
         .to::<VarDictionary>()
         .get_or_nil("budget")
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or(0);
     if budget <= 0 {
         return 0;
@@ -312,7 +312,7 @@ fn over(screen: &mut Obj, id: &GString, item: &VarDictionary) -> i64 {
             .filter_map(|v| v.try_to::<VarDictionary>().ok())
             .find(|c| c.get_or_nil("id").stringify() == held)
         {
-            total += row.get_or_nil("cost").try_to::<i64>().unwrap_or(0);
+            total += row.get_or_nil("cost").try_to_relaxed::<i64>().unwrap_or(0);
         }
     }
     (total - budget).max(0)

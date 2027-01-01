@@ -121,7 +121,7 @@ fn of_side(players: &AnyDictionary, sides: &AnyDictionary, side: i64) -> Vec<(Va
         .filter(|(id, _)| {
             sides
                 .get(id)
-                .and_then(|s| s.try_to::<i64>().ok())
+                .and_then(|s| s.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0)
                 == side
         })

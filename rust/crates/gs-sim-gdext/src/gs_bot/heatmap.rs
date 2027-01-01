@@ -27,8 +27,8 @@ fn weight(heat: &Obj, grids: &[VarDictionary], cell: Vector2i) -> f64 {
             continue;
         };
         weight += float(&row.at(0));
-        samples += row.at(1).try_to::<i64>().unwrap_or_default();
-        episodes += row.at(3).try_to::<i64>().unwrap_or_default();
+        samples += row.at(1).try_to_relaxed::<i64>().unwrap_or_default();
+        episodes += row.at(3).try_to_relaxed::<i64>().unwrap_or_default();
     }
     if samples < whole(heat, "min_count") || episodes < whole(heat, "min_episodes") {
         0.

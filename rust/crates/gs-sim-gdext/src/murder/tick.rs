@@ -123,7 +123,7 @@ impl Names {
 fn side(sides: &AnyDictionary, id: &Variant) -> i64 {
     sides
         .get(id)
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(0)
 }
 

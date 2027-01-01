@@ -92,7 +92,7 @@ impl Seen {
         }
         let dealt = player.get("dealt");
         let slot = player.get("mirror_slot");
-        let asked = Some((slot.try_to::<i64>().unwrap_or(0), dealt.hash_u32()));
+        let asked = Some((slot.try_to_relaxed::<i64>().unwrap_or(0), dealt.hash_u32()));
         if self.asked != asked {
             self.asked = asked;
             self.by_slot = by_slot(player, &dealt, &slot);

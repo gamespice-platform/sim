@@ -376,7 +376,7 @@ impl GSSimWipeoutRunners {
                     piece,
                     sub: found
                         .get(1)
-                        .and_then(|sub| sub.try_to::<i64>().ok())
+                        .and_then(|sub| sub.try_to_relaxed::<i64>().ok())
                         .unwrap_or(0),
                     cols,
                     turntable: kind == "turntable",
@@ -450,7 +450,7 @@ impl GSSimWipeoutRunners {
             .map(|p| {
                 sides
                     .get(&p.id.to_variant())
-                    .and_then(|side| side.try_to::<i64>().ok())
+                    .and_then(|side| side.try_to_relaxed::<i64>().ok())
                     .unwrap_or(0)
             })
             .collect();

@@ -170,7 +170,7 @@ impl Volume {
             });
         Self {
             rules: Rules::read(&node),
-            boxed: node.get("_culls").try_to::<i64>().unwrap_or(0) == 1,
+            boxed: node.get("_culls").try_to_relaxed::<i64>().unwrap_or(0) == 1,
             holds: holds(&node, "inside"),
             // The first step of each finds what it hangs from.
             hung: true,
@@ -695,7 +695,7 @@ fn stock_world(world: &mut Gd<Object>, bodies: &Variant) {
     let Ok(mut io) = world.get("io").try_to::<Gd<Object>>() else {
         return;
     };
-    let whole = |name: &str| world.get(name).try_to::<i64>().unwrap_or(0);
+    let whole = |name: &str| world.get(name).try_to_relaxed::<i64>().unwrap_or(0);
     let (steps, interval) = (whole("_steps") + 1, whole("touch_interval_steps"));
     world.set("_steps", &steps.to_variant());
     if flag(world, "touch_doors")

@@ -446,7 +446,7 @@ impl GSSimPlaylotProjectiles {
 }
 
 fn int(of: &Obj, name: &str) -> i64 {
-    of.get(name).try_to::<i64>().unwrap_or(0)
+    of.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn real(of: &Obj, name: &str) -> f64 {

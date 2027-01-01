@@ -308,7 +308,7 @@ impl GSSimShotCrowd {
         }
         let next = any_dict::edit(read_dict(&pool, &"_turn".into()), |turns| {
             let last = turns.get(&size.to_variant());
-            let last = last.map_or(-1, |t| t.try_to::<i64>().unwrap_or(-1));
+            let last = last.map_or(-1, |t| t.try_to_relaxed::<i64>().unwrap_or(-1));
             let next = (last + 1).rem_euclid(ring.len() as i64);
             turns.set(&size.to_variant(), &next.to_variant());
             next

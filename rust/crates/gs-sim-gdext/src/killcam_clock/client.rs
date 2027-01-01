@@ -28,7 +28,7 @@ fn ring(buffer: &Obj) -> Option<Gd<GSSimKillcamRing>> {
 
 fn number(row: &VarDictionary, key: &str) -> i64 {
     row.get(key)
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or_default()
 }
 
@@ -451,7 +451,7 @@ fn pose_sample(
     };
     let behind = callable("camera_mode_fn")
         .call(&[])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default()
         == 1;
     let drawn = if callable("apply_pose_fn").is_valid()

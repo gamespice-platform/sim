@@ -115,7 +115,7 @@ pub(super) fn path(of: &Gd<Object>, names: &[&str]) -> Option<Gd<Object>> {
 }
 
 pub(super) fn int(value: &Variant) -> i64 {
-    value.try_to::<i64>().unwrap_or(0)
+    value.try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 pub(super) fn float(value: &Variant) -> f64 {

@@ -10,7 +10,7 @@ use godot::classes::Time;
 use godot::prelude::*;
 fn int(data: &VarDictionary, key: &str, fallback: i64) -> i64 {
     data.get(key)
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(fallback)
 }
 fn reset(link: &mut Obj) {

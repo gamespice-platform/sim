@@ -13,7 +13,7 @@ const DUPLICATE: i64 = 1;
 const TAKEN: i64 = 2;
 
 pub(crate) fn int(object: &Gd<Object>, name: &str) -> i64 {
-    object.get(name).try_to::<i64>().unwrap_or(0)
+    object.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn add(object: &mut Gd<Object>, name: &str) {
@@ -245,7 +245,7 @@ impl GSSimNetServerTick {
             add(&mut buffer, "starved_count");
             let starved = starving
                 .call("get", &[peer.clone(), 0_i64.to_variant()])
-                .try_to::<i64>()
+                .try_to_relaxed::<i64>()
                 .unwrap_or(0)
                 + 1;
             starving.call("set", &[peer.clone(), starved.to_variant()]);
@@ -413,7 +413,7 @@ pub(super) fn reconcile_one(
         );
         int(&predictor, "_last_replay_ticks")
     };
-    GSSimNetServerTick {}.acknowledge(inputs, tick.try_to::<i64>().unwrap_or_default());
+    GSSimNetServerTick {}.acknowledge(inputs, tick.try_to_relaxed::<i64>().unwrap_or_default());
     let spent = i64::try_from(started.elapsed().as_micros()).unwrap_or(0);
     let usec = int(manager, "_perf_reconcile_usec") + spent;
     manager.set("_perf_reconcile_usec", &usec.to_variant());
@@ -436,7 +436,7 @@ pub(super) fn queue_one(
     if let Ok(held) = row.try_to::<AnyArray>()
         && held.len() > 1
     {
-        if held.at(1).try_to::<i64>().unwrap_or(0) > tick {
+        if held.at(1).try_to_relaxed::<i64>().unwrap_or(0) > tick {
             return;
         }
         add(manager, "_reconciles_coalesced");

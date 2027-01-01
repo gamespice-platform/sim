@@ -378,7 +378,7 @@ impl Watched {
 /// `float(String(id).hash() & 0xFFFFFF)`, the engine's own hash.
 pub(crate) fn weapon_hash(id: &StringName) -> f32 {
     let hash = id.to_string().to_variant().call("hash", &[]);
-    (hash.try_to::<i64>().unwrap_or(0) & 0xFF_FFFF) as f32
+    (hash.try_to_relaxed::<i64>().unwrap_or(0) & 0xFF_FFFF) as f32
 }
 
 /// A ring's stored time, which a script may have given as an int.

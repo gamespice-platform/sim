@@ -176,7 +176,7 @@ fn batch(game: &Obj, rows: &mut Obj, tick: i64, delta: f64) -> Option<()> {
         for (name, index) in [("ring", 7), ("teleport", 9), ("none", 10)] {
             let last = totals
                 .get(name)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or_default();
             totals.set(name, last + counts[index]);
         }

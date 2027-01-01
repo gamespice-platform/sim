@@ -114,7 +114,7 @@ impl GSSimFcKillScreen {
         if aux.len() < AUX {
             aux.resize(AUX);
         }
-        let behind = of(&n.behind).try_to::<bool>().unwrap_or(false);
+        let behind = of(&n.behind).try_to_relaxed::<bool>().unwrap_or(false);
         // The replay's own crosshair gives way to the killer's.
         if let Ok(mut own) = of(&n.crosshair).try_to::<Gd<CanvasItem>>()
             && own.is_visible()

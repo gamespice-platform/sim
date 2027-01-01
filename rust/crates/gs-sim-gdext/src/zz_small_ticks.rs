@@ -394,7 +394,7 @@ impl GSSimZzSmallTicks {
             return;
         };
         if let Some(map) = obj(&game, "map")
-            && (map.instance_id().to_i64() != field.get("_map_id").try_to::<i64>().unwrap_or(0)
+            && (map.instance_id().to_i64() != field.get("_map_id").try_to_relaxed::<i64>().unwrap_or(0)
                 || flag(&field, "_reading")
                 || flag(&field, "_picking"))
         {

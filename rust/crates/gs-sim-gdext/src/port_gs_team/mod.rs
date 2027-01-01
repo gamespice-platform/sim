@@ -84,7 +84,7 @@ fn wish(overrides: &AnyDictionary, holder: &GString) -> [i64; 2] {
     };
     let at = |i: usize| {
         held.get(i)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(-1)
     };
     [at(0), at(1)]

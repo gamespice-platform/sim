@@ -309,7 +309,7 @@ impl GSSimBullets {
         } else {
             trace.get(&k.collision_mask)
         };
-        let mask = mask.try_to::<i64>().unwrap_or(0) as u32;
+        let mask = mask.try_to_relaxed::<i64>().unwrap_or(0) as u32;
         let mut watched = VarArray::new();
         let observed = trace
             .get(&k.ray_observer)

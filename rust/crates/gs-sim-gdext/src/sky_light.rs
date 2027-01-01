@@ -589,7 +589,7 @@ impl GSSimSkyLight {
         }
         // The lightning flash owns the environment's energies while it lasts.
         let flashing = self.weather.as_ref().is_some_and(|w| {
-            w.is_instance_valid() && w.get("_flashing").try_to::<bool>().unwrap_or(false)
+            w.is_instance_valid() && w.get("_flashing").try_to_relaxed::<bool>().unwrap_or(false)
         });
         if flashing {
             return;

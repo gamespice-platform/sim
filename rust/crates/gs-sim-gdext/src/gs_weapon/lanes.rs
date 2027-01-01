@@ -88,7 +88,7 @@ fn wait_until(arsenal: &Obj) -> i64 {
     if !arsenal.get("clock_waits").booleanize() {
         return -1;
     }
-    let at = |name: &str| arsenal.get(name).try_to::<i64>().unwrap_or(-1);
+    let at = |name: &str| arsenal.get(name).try_to_relaxed::<i64>().unwrap_or(-1);
     let due = if arsenal.get("_reloading").booleanize() {
         at("_reload_done_tick")
     } else {
@@ -211,7 +211,7 @@ pub(crate) fn gate(arsenal: &Obj) -> bool {
     arsenal
         .get("_lane_gate")
         .try_to::<Obj>()
-        .is_ok_and(|s| s.get("idle_gate").try_to::<i64>().unwrap_or(1) != 0)
+        .is_ok_and(|s| s.get("idle_gate").try_to_relaxed::<i64>().unwrap_or(1) != 0)
 }
 
 #[cfg(feature = "weapon")]

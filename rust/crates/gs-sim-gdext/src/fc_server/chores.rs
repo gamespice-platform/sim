@@ -209,7 +209,7 @@ impl GSSimFcChores {
                 continue;
             }
             let alive = object(&player, "health").is_some_and(|h| h.get("alive").booleanize());
-            let slot = motor.get("batch_slot").try_to::<i64>().unwrap_or(-1);
+            let slot = motor.get("batch_slot").try_to_relaxed::<i64>().unwrap_or(-1);
             if !alive || slot < 0 || object(&motor, "batch_slot_state").as_ref() != Some(&state) {
                 continue;
             }

@@ -49,7 +49,7 @@ fn count(game: &Obj, key: &str) {
     let mut stats = game.get("io_log").to::<VarDictionary>();
     let n = stats
         .get(key)
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or_default();
     stats.set(key, n + 1);
 }

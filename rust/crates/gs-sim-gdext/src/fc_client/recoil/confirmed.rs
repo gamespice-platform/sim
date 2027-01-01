@@ -60,7 +60,7 @@ impl GSSimFcRecoil {
         };
         let victim = info
             .get("victim_id")
-            .and_then(|value| value.try_to::<i64>().ok())
+            .and_then(|value| value.try_to_relaxed::<i64>().ok())
             .unwrap_or_default();
         let mut point = info
             .get("point")

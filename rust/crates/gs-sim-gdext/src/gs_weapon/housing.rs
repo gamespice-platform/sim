@@ -256,7 +256,7 @@ pub(super) fn build(style: &VarDictionary) -> Option<Model> {
     let (at, radius) = ocular(style)?;
     let rows = if let Ok(rows) = wanted.try_to::<AnyArray>() {
         crate::any_dict::array(rows)
-    } else if wanted.try_to::<bool>().unwrap_or_default() {
+    } else if wanted.try_to_relaxed::<bool>().unwrap_or_default() {
         hand_model::constant(HOUSING, "PROFILE").to()
     } else {
         return None;

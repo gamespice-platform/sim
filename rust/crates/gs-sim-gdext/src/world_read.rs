@@ -63,7 +63,7 @@ impl<'a> Read<'a> {
     pub(crate) fn int_or(&mut self, key: &'static str, or: i64) -> i64 {
         match self.at(key) {
             None => or,
-            Some(v) if v.get_type() == VariantType::INT => v.try_to::<i64>().unwrap_or(or),
+            Some(v) if v.get_type() == VariantType::INT => v.try_to_relaxed::<i64>().unwrap_or(or),
             Some(v) => number(&v).map(|n| n as i64).unwrap_or_else(|| {
                 self.wrong.push(format!("{key} is not a whole number"));
                 or

@@ -136,7 +136,7 @@ pub(super) fn playable(game: &mut Obj) -> bool {
     let sides = game.get("sides").to::<AnyDictionary>();
     let mut values = sides
         .iter_shared()
-        .map(|(_, side)| side.try_to::<i64>().unwrap_or_default());
+        .map(|(_, side)| side.try_to_relaxed::<i64>().unwrap_or_default());
     let Some(first) = values.next() else {
         return false;
     };

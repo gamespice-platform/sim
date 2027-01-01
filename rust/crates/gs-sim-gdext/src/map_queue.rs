@@ -24,7 +24,7 @@ static IO: Stock = Stock::new(
 );
 
 fn number(v: &Variant) -> i64 {
-    v.try_to::<i64>().unwrap_or_default()
+    v.try_to_relaxed::<i64>().unwrap_or_default()
 }
 
 fn whole(io: &Obj, key: &str) -> i64 {

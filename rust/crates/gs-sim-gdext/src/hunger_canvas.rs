@@ -537,7 +537,7 @@ impl GSSimHungerCanvas {
                 let tier = row
                     .as_ref()
                     .and_then(|r| r.get("tier"))
-                    .and_then(|v| v.try_to::<i64>().ok())
+                    .and_then(|v| v.try_to_relaxed::<i64>().ok())
                     .unwrap_or(1);
                 let tier = (tier.max(0) as usize).min(radii.len() - 3);
                 canvas.draw_circle(at, radii[2 + tier] as f32, colours[0]);

@@ -386,7 +386,7 @@ impl Scene<'_> {
                                 &self.k.ticks_for,
                                 &[gun.def.to_variant(), gun.def.get(&self.k.charge_ticks)],
                             )
-                            .try_to::<i64>()
+                            .try_to_relaxed::<i64>()
                             .unwrap_or(0);
                         if self.clock.tick - m.charging_since >= full {
                             down = false;
@@ -493,7 +493,7 @@ impl GSSimCopterMinds {
         };
         let key = made
             .get(2)
-            .and_then(|v| v.try_to::<i64>().ok())
+            .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         let even = GString::from(id).hash_u32() % 2 == 0;
         self.minds.insert(
@@ -625,7 +625,7 @@ impl GSSimCopterMinds {
                 at: person.at,
                 side: sides
                     .get(&id)
-                    .and_then(|side| side.try_to::<i32>().ok())
+                    .and_then(|side| side.try_to_relaxed::<i32>().ok())
                     .unwrap_or(0),
             });
             let k = &self.k;

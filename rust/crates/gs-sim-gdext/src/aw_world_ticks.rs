@@ -205,7 +205,7 @@ fn core(ticks: &Ticker) -> Option<Awake> {
 fn pending() -> bool {
     ProjectSettings::singleton()
         .get_setting("gs_cloud/late_groups/pending")
-        .try_to::<bool>()
+        .try_to_relaxed::<bool>()
         .unwrap_or(false)
 }
 

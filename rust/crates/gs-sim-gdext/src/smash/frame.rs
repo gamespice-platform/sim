@@ -74,7 +74,7 @@ fn replayed(host: &Obj) -> Option<(AnyArray, i64)> {
         .get("camera_mode_fn")
         .try_to::<Callable>()
         .ok()
-        .and_then(|mode| mode.call(&[]).try_to::<i64>().ok())
+        .and_then(|mode| mode.call(&[]).try_to_relaxed::<i64>().ok())
         .unwrap_or_default();
     Some((players.call(&[]).try_to::<AnyArray>().ok()?, mode))
 }

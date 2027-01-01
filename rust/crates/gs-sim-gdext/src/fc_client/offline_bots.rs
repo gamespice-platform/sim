@@ -172,7 +172,7 @@ fn spread(game: &Obj, script: &Obj, driven: &AnyArray, moves: &AnyArray, k: &Key
             rule.get(&k.weight),
         ],
     );
-    if worked.try_to::<i64>().unwrap_or(-1) < 0 {
+    if worked.try_to_relaxed::<i64>().unwrap_or(-1) < 0 {
         return false;
     }
     let passes: i64 = read(script, &k.native_passes);

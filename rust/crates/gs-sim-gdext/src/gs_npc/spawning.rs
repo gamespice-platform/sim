@@ -287,7 +287,7 @@ fn adopt(
     let subject = if source.is_valid() {
         source
             .call(vslice![npc])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default()
     } else {
         0

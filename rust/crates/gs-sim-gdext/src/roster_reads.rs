@@ -358,7 +358,7 @@ impl GSSimRosterReads {
                     .and_then(|d| d.get(&self.k.position))
                     .and_then(|v| v.try_to::<Vector3>().ok()),
             };
-            self.ids.push(id.try_to::<i64>().unwrap_or(0) as i32);
+            self.ids.push(id.try_to_relaxed::<i64>().unwrap_or(0) as i32);
             self.at.push(at.unwrap_or(Vector3::ZERO));
         }
         PackedInt32Array::from(&self.ids[..])
@@ -378,7 +378,7 @@ impl GSSimRosterReads {
         self.ids.clear();
         self.at.clear();
         for (key, who) in players.iter_shared() {
-            let id = key.try_to::<i64>().unwrap_or(-1);
+            let id = key.try_to_relaxed::<i64>().unwrap_or(-1);
             if id == skip {
                 continue;
             }
@@ -606,7 +606,7 @@ impl GSSimRosterReads {
                 return crate::roster_hooks::reads(player);
             }
             ask.call(&[player.to_variant()])
-                .try_to::<bool>()
+                .try_to_relaxed::<bool>()
                 .unwrap_or(false)
         })
     }

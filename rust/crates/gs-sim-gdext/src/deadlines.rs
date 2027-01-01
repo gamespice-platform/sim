@@ -34,7 +34,7 @@ impl GSSimDeadlines {
         let ms = |name: &str| {
             entry
                 .get(name)
-                .and_then(|v| v.try_to::<i64>().ok())
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0)
         };
         let mut at = ms("until");
@@ -86,7 +86,7 @@ impl GSSimDeadlines {
             let ms = |name: &str| {
                 entry
                     .get(name)
-                    .and_then(|v| v.try_to::<i64>().ok())
+                    .and_then(|v| v.try_to_relaxed::<i64>().ok())
                     .unwrap_or(0)
             };
             if now >= ms("until") {

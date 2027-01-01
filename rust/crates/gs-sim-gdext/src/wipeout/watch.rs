@@ -285,11 +285,11 @@ impl GSSimWipeoutWatch {
             }
             let side = sides
                 .get(&player.get(&self.k.player_id))
-                .and_then(|side| side.try_to::<i64>().ok())
+                .and_then(|side| side.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0);
             let before = standing
                 .get(side)
-                .and_then(|count| count.try_to::<i64>().ok())
+                .and_then(|count| count.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0);
             standing.set(side, before + 1);
         }

@@ -188,7 +188,7 @@ fn contact(
         .get_or_nil(point_key)
         .try_to::<Vector3>()
         .unwrap_or(Vector3::ZERO);
-    let collider_id = d.get_or_nil(id_key).try_to::<i64>().unwrap_or(0);
+    let collider_id = d.get_or_nil(id_key).try_to_relaxed::<i64>().unwrap_or(0);
     Some(Contact {
         normal: mv(normal),
         point: mv(point),

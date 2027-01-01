@@ -168,7 +168,7 @@ pub(crate) fn draw(stream: &mut Obj, count: usize) -> usize {
     if STREAM.own(stream) != 0 {
         return stream
             .call("next_range_i", vslice![0i64, count as i64 - 1])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or_default() as usize;
     }
     (crate::random::next_unit(stream) * count as f64) as usize

@@ -23,7 +23,7 @@ thread_local! {
 }
 
 fn int(object: &Gd<Object>, name: &str) -> i64 {
-    object.get(name).try_to::<i64>().unwrap_or(0)
+    object.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn flag(object: &Gd<Object>, name: &str) -> bool {
@@ -360,7 +360,7 @@ pub(crate) fn traced() -> bool {
             .ok()
             .and_then(|levels| levels.get(&CLOCK_CHANNEL.to_variant()))
             .unwrap_or_else(|| log.get("_level"));
-        level.try_to::<i64>().unwrap_or(i64::MAX) <= TRACE
+        level.try_to_relaxed::<i64>().unwrap_or(i64::MAX) <= TRACE
     })
 }
 

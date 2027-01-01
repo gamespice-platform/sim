@@ -205,7 +205,7 @@ impl Gate {
         };
         Self {
             // `GSNpcDirector.Phase`, in its order.
-            phase: match director.get("_phase").try_to::<i64>().unwrap_or(0) {
+            phase: match director.get("_phase").try_to_relaxed::<i64>().unwrap_or(0) {
                 0 => "build_up",
                 1 => "sustain",
                 2 => "fade",

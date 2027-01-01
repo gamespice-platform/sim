@@ -511,7 +511,7 @@ impl Hit {
         #[cfg(not(feature = "present"))]
         let toy = {
             let with = vslice![collider, self.point, self.direction, self.damage];
-            toys.call("shot", with).try_to::<i64>().unwrap_or(-1)
+            toys.call("shot", with).try_to_relaxed::<i64>().unwrap_or(-1)
         };
         toy >= 0
     }

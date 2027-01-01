@@ -232,7 +232,7 @@ fn sync_class(k: &Names, h: &mut Obj, def: Option<&Obj>, b: Option<&Obj>) {
     write(h, &k._class_key_set, true);
     write(h, &k._class_gen, generation);
     if let Ok(mut epoch) = godot::tools::try_load::<GDScript>(EPOCH) {
-        let next = epoch.get(&k.value).try_to::<i64>().unwrap_or(0) + 1;
+        let next = epoch.get(&k.value).try_to_relaxed::<i64>().unwrap_or(0) + 1;
         epoch.set(&k.value, &next.to_variant());
     }
     write(h, &k._class_key, explicit.clone());
@@ -645,7 +645,7 @@ pub(super) fn take_rest(b: &mut Obj) {
     let mut state = super::loan::state(b).to::<VarDictionary>();
     let since = state
         .get("since_use")
-        .and_then(|v| v.try_to::<i64>().ok())
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
         .unwrap_or(0x7fff_ffff);
     state.set("since_use", (since + 1).min(0x7fff_ffff));
     b.set("_shown_stale", &true.to_variant());

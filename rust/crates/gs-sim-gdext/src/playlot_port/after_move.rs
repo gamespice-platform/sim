@@ -88,7 +88,7 @@ fn swim(player: &Gd<Object>, state: &Gd<Object>, feet: &Feet) {
         return;
     };
     if SWIM.own(&mode) == 0 {
-        let id = mode.get("mode_id").try_to::<i64>().unwrap_or(-1);
+        let id = mode.get("mode_id").try_to_relaxed::<i64>().unwrap_or(-1);
         if id < 0 || feet.mode == id || feet.mode == MODE_NOCLIP {
             return;
         }
@@ -166,7 +166,7 @@ fn toy_launch(toy: &Gd<Object>, feet: Vector3, velocity: Vector3) -> Option<Vect
 /// `GSPropBodyBox.launch_for`: the throw and which toy's.
 fn launch(toys: &Gd<Object>, feet: Vector3, velocity: Vector3) -> Option<(Vector3, i64)> {
     let all = toys.get("toys").try_to::<AnyArray>().ok()?;
-    let listed = toys.get("_launchers_of").try_to::<i64>().unwrap_or(-1);
+    let listed = toys.get("_launchers_of").try_to_relaxed::<i64>().unwrap_or(-1);
     // The box makes its list of launchers in its own script when the toys changed: once a map.
     if BOX.own(toys) & BOX_LAUNCH != 0 || usize::try_from(listed).ok() != Some(all.len()) {
         let out = toys
@@ -354,7 +354,7 @@ fn ride(player: &mut Gd<Object>, state: &mut Gd<Object>, feet: &Feet) {
         return;
     };
     let rate = child(player, "controller")
-        .and_then(|c| c.get("tick_rate").try_to::<i64>().ok())
+        .and_then(|c| c.get("tick_rate").try_to_relaxed::<i64>().ok())
         .unwrap_or(1)
         .max(1);
     let step = 1.0 / rate as f64;

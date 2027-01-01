@@ -487,7 +487,7 @@ pub(crate) fn simulate(owner: &Obj, mut rig: Obj, command: Obj, tick: i64) -> Op
         .get("_behaviour")
         .try_to::<Obj>()
         .ok()
-        .is_none_or(|script| script.get("idle_gate").try_to::<i64>().unwrap_or(1) != 0);
+        .is_none_or(|script| script.get("idle_gate").try_to_relaxed::<i64>().unwrap_or(1) != 0);
     turn.bind()
         .tick(rig, command, tick, None, gate, true, false)
 }
@@ -552,7 +552,7 @@ fn push(k: &Names, toys: Option<&Obj>, shot: &Obj, mask: i64) {
     let Some(mut toys) = toys.filter(|t| t.is_instance_valid()).cloned() else {
         return;
     };
-    if toys.call(&k.count, &[]).try_to::<i64>().unwrap_or(0) == 0 {
+    if toys.call(&k.count, &[]).try_to_relaxed::<i64>().unwrap_or(0) == 0 {
         return;
     }
     let origin = shot.get(&k.origin);
@@ -620,7 +620,7 @@ fn press(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj, mask: i64) {
                 &k.shoot,
                 vslice![space, origin, to, shot.get(&k.damage), by, mask, limit],
             )
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(-1);
         if index >= 0 {
             pressed += 1;
@@ -631,7 +631,7 @@ fn press(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj, mask: i64) {
         let key = "shots".to_variant();
         let so_far = log
             .get(&key)
-            .and_then(|n| n.try_to::<i64>().ok())
+            .and_then(|n| n.try_to_relaxed::<i64>().ok())
             .unwrap_or(0);
         put(&log, &key, &(so_far + pressed).to_variant());
     }
@@ -714,7 +714,7 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Ob
         #[cfg(not(all(feature = "seek", feature = "brain")))]
         let index = map
             .call(&k.prop_containing, &[point.to_variant()])
-            .try_to::<i64>()
+            .try_to_relaxed::<i64>()
             .unwrap_or(-1);
         if index >= 0 {
             stopped_on.push(index);

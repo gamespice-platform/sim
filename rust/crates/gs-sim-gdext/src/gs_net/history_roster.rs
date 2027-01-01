@@ -21,7 +21,7 @@ fn extra_behaviours(identity: &mut Gd<Object>) -> AnyArray {
     let listed = identity.get("history_behaviours");
     let behaviours = identity.get("behaviours").to::<AnyArray>();
     let count = behaviours.len() as i64;
-    if identity.get("history_seen").try_to::<i64>().unwrap_or(-1) != count {
+    if identity.get("history_seen").try_to_relaxed::<i64>().unwrap_or(-1) != count {
         identity.set("history_seen", &count.to_variant());
         listed.call("clear", &[]);
         for value in behaviours.iter_shared() {
@@ -87,7 +87,7 @@ impl GSSimNetHistory {
             };
             // Not bound here: a behaviour's hook may ask this history.
             let extra = extra_of(&extra_behaviours(&mut identity));
-            let id = identity.get("net_id").try_to::<i64>().unwrap_or(0);
+            let id = identity.get("net_id").try_to_relaxed::<i64>().unwrap_or(0);
             let sample = Sample {
                 tick,
                 position: vec3(position),
@@ -251,7 +251,7 @@ pub(crate) fn restore_shot(net: &Obj) -> i64 {
     }
     history
         .call("restore", &[])
-        .try_to::<i64>()
+        .try_to_relaxed::<i64>()
         .unwrap_or_default()
 }
 

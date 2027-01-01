@@ -74,7 +74,7 @@ impl GSSimHungerLevel {
         let out: Vec<u8> = ids
             .iter_shared()
             .map(|id| {
-                let id = id.try_to::<i64>().unwrap_or(0);
+                let id = id.try_to_relaxed::<i64>().unwrap_or(0);
                 let kind = id / FOOD_IDS.start - 1;
                 let index = id % FOOD_IDS.start;
                 let Some(Some(slots)) = usize::try_from(kind).ok().and_then(|k| kinds.get(k))
@@ -215,7 +215,7 @@ impl GSSimHungerLevel {
             let Ok(mut scatter) = field.get(name).try_to::<Gd<Object>>() else {
                 continue;
             };
-            let int = |s: &Gd<Object>, n: &str| s.get(n).try_to::<i64>().unwrap_or_default();
+            let int = |s: &Gd<Object>, n: &str| s.get(n).try_to_relaxed::<i64>().unwrap_or_default();
             let Ok(mut alive) = scatter.get("_alive").try_to::<VarDictionary>() else {
                 continue;
             };

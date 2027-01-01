@@ -10,7 +10,7 @@ const FROM_INSIDE: u32 = 1 << 1;
 
 /// The mask of a ray from [param from]; a glass rule with a `shot_mask` of its own is asked.
 pub(crate) fn mask_of(glass: &Gd<Object>, from: Vector3, mask: u32) -> u32 {
-    let layer = glass.get("glass_mask").try_to::<u32>().unwrap_or_default();
+    let layer = glass.get("glass_mask").try_to_relaxed::<u32>().unwrap_or_default();
     if layer == 0 {
         return mask;
     }
@@ -28,7 +28,7 @@ fn stock(glass: &Gd<Object>, from: Vector3, mask: u32, layer: u32) -> u32 {
     if glass.get("block_shots").booleanize() && inside(glass, from) {
         return mask | layer;
     }
-    let walls = glass.get("world_mask").try_to::<u32>().unwrap_or_default();
+    let walls = glass.get("world_mask").try_to_relaxed::<u32>().unwrap_or_default();
     mask & !(layer & !walls)
 }
 
@@ -50,7 +50,7 @@ impl GSSimMapGlass {
     #[func]
     fn shot_mask(glass: Gd<Object>, from: Vector3, mask: i64) -> i64 {
         crate::calls::hit("GSSimMapGlass.shot_mask");
-        let layer = glass.get("glass_mask").try_to::<u32>().unwrap_or_default();
+        let layer = glass.get("glass_mask").try_to_relaxed::<u32>().unwrap_or_default();
         i64::from(stock(&glass, from, mask as u32, layer))
     }
 }

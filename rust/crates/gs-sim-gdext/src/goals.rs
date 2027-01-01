@@ -91,7 +91,7 @@ impl GSSimGoals {
             let k = &goals.k;
             let id = read_dict(&host, &k.ids)
                 .get(&key)
-                .and_then(|id| id.try_to::<i64>().ok())
+                .and_then(|id| id.try_to_relaxed::<i64>().ok())
                 .unwrap_or(0);
             if id == 0 || id >= BOT_SESSION_BASE {
                 return;

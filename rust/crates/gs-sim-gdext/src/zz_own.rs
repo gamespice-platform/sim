@@ -104,7 +104,7 @@ pub fn eye_position(player: &Gd<Object>, state: &Gd<Object>) -> Vector3 {
             .unwrap_or_default();
     }
     let feet: Vector3 = state.get("position").try_to().unwrap_or_default();
-    let up = if player.get("life").try_to::<i64>().unwrap_or(0) == DOWN {
+    let up = if player.get("life").try_to_relaxed::<i64>().unwrap_or(0) == DOWN {
         EYE_DOWN
     } else {
         let crouch: f64 = state.get("crouch_fraction").try_to_relaxed().unwrap_or(0.0);

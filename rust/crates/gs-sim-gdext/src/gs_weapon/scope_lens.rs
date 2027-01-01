@@ -16,7 +16,7 @@ const FOLLOWED: [&str; 5] = ["fraction", "lens_scale", "mode", "clear", "lens_zo
 fn f(of: &Gd<Control>, name: &str) -> f64 {
     let v = of.get(name);
     v.try_to::<f64>()
-        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or(0) as f64)
+        .unwrap_or_else(|_| v.try_to_relaxed::<i64>().unwrap_or(0) as f64)
 }
 
 #[derive(GodotClass)]

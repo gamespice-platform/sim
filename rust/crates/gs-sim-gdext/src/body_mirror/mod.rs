@@ -614,7 +614,7 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
 
 /// Notes a new state, then draws it.
 fn arrived(e: Entry, behaviour: &mut Gd<Object>, tick: &Variant) {
-    let at = tick.try_to::<i64>().unwrap_or(-1);
+    let at = tick.try_to_relaxed::<i64>().unwrap_or(-1);
     match e.shape {
         Shape::Toy => toy::arrived(behaviour),
         Shape::PlaylotProp | Shape::PlaylotNpc => playlot_prop::arrived(behaviour, at),
