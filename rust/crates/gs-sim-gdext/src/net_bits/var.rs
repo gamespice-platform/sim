@@ -236,7 +236,7 @@ pub(crate) fn write_decl(var: &Obj, writer: &mut Gd<GSSimNetWriter>, d: &Decl, v
     if d.kind == Kind::Custom {
         let hook = var.get("write_fn").to::<Callable>();
         if let Some((extent, bits)) = planar(&hook, false) {
-            let v = value.to::<Vector2>();
+            let v = value.try_to::<Vector2>().unwrap_or_default();
             let mut writer = writer.bind_mut();
             for n in [v.x, v.y] {
                 writer
