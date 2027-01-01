@@ -212,7 +212,6 @@ fn cost(link: &Obj, kind: StringName, direction: i64, payload: &PackedByteArray)
         link.clone().call(
             "_cost",
             &[
-                "send_chat".to_variant(),
                 args[0].clone(),
                 args[1].clone(),
                 payload.to_variant(),
@@ -338,6 +337,13 @@ fn send_stock(link: &mut Obj, route: Route, peer: i64, payload: PackedByteArray)
     }
 }
 
+/// Fatal Contact's and Airdrift's bridges take a voice packet alone; every other bridge takes
+/// the sender first, looped back or not.
+fn names_listener_only(link: &Obj) -> bool {
+    static AIRDRIFT: Stock = Stock::new("airdrift_net_link.gd", &[]);
+    flag(link, "_fc_transport") || AIRDRIFT.extends(link)
+}
+
 fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, looped: bool) {
     let bridge = obj(&link, "bridge");
     if looped && bridge.is_none() {
@@ -378,7 +384,7 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
         return;
     }
     if route.client_to_server()
-        || (matches!(route, Route::Voice) && !looped && !flag(&link, "_fc_transport"))
+        || (matches!(route, Route::Voice) && !names_listener_only(&link))
     {
         bridge.call(method, &[peer.to_variant(), payload.to_variant()]);
     } else {
