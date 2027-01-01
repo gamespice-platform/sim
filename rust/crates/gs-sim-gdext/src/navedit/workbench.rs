@@ -11,8 +11,8 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 type Event = Gd<InputEvent>;
 
-fn point(p: Vector3) -> VarArray {
-    varray![p.x, p.y, p.z]
+fn point(p: Vector3) -> GString {
+    GString::from(&format!("{:.3},{:.3},{:.3}", p.x, p.y, p.z))
 }
 
 fn pick(editor: &mut Obj, from: Vector3, dir: Vector3) -> Vector3 {
