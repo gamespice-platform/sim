@@ -377,10 +377,7 @@ pub(super) fn present(p: &Obj, delta: f64, at: Vector2) {
     }
     if let Some(mut fx) = obj(p, "fx") {
         fx.set("viewer_position", &at);
-        #[cfg(feature = "fx")]
         crate::gs_fx::manager_frame(&fx, delta);
-        #[cfg(not(feature = "fx"))]
-        fx.call("advance", vslice![delta]);
     }
 }
 #[godot_api]
