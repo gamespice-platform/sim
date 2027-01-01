@@ -10,6 +10,7 @@ static WORLD: Stock = Stock::new(
     "zz_world_view.gd",
     &["present", "_refresh_fade", "_alpha_of"],
 );
+static VIEW: Stock = Stock::new("zz_zombie_view_fade.gd", &["set_fade"]);
 use godot::classes::{
     BaseMaterial3D, Material, MeshInstance3D, Node, Shader, ShaderMaterial,
     base_material_3d::Transparency,
