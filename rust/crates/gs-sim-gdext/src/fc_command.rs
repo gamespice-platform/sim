@@ -140,18 +140,26 @@ fn arena_command(input: &Obj, mask: u32) -> bool {
         .iter()
         .any(|stock| stock.extends(input) && stock.own(input) & mask == 0)
 }
-pub(crate) fn bounded_wire(input: &Obj, name: &GString, value: i64) -> i64 {
-    if !arena_command(input, 1) {
+/// A value of a stock command as its `_write` put it in [param bits]: lags, slots and spans clamped, action and button
+/// masks cut. A negative lag or bracket stays -1, its flag's "none". A command that overrides `_write` keeps its value.
+pub(crate) fn bounded_wire(input: &Obj, name: &GString, value: i64, bits: i64) -> i64 {
+    let stock = [
+        &LM, &MM, &HS, &PH, &HUNGRY, &ZOMBIE, &PLAYLOT, &AIRDRIFT, &DR, &SC, &WO, &BFH,
+    ]
+    .iter()
+    .any(|stock| stock.extends(input) && stock.own(input) & 1 == 0);
+    if !stock || !(1..63).contains(&bits) {
         return value;
     }
+    let top = (1i64 << bits) - 1;
     match name.to_string().as_str() {
-        "slot" => value.clamp(0, 7),
-        "view_lag_q" => value.clamp(-1, 4095),
-        "view_back" => value.clamp(-1, 1023),
-        "view_span" => value.clamp(0, 63),
+        "view_lag_q" | "view_back" | "hull_lag_q" | "hull_back" => value.clamp(-1, top),
+        "slot" | "view_span" | "hull_span" => value.clamp(0, top),
+        "actions" | "move:buttons" | "command:buttons" => value & top,
         _ => value,
     }
 }
+
 fn close(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() < 1e-5 * a.abs().max(1.)
 }

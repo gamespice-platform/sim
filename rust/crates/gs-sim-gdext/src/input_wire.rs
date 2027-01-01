@@ -106,6 +106,7 @@ impl Wire {
                     input,
                     &command.names[row],
                     n,
+                    command.rows[row].bits,
                 )))
             } else {
                 Some(field)
