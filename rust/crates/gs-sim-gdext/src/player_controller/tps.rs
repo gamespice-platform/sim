@@ -524,7 +524,7 @@ impl GSSimTps {
             );
             write(&mut rig, &k.aim, aim);
             let length = lerp(num(&k.camera_distance), num(&k.aim_distance), aim);
-            // The boom's setter is a script's: only while the length is moving.
+            // Only while the length is moving.
             if (read::<f64>(&arm, &k.spring_length) - length).abs() > 1e-6 {
                 write(&mut arm, &k.spring_length, length);
             }

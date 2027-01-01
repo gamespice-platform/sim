@@ -184,7 +184,22 @@ impl IControl for GSSimWeaponScopeNode {
 #[derive(GodotClass)]
 #[class(base = Node3D, init)]
 pub struct GSSimCameraBoomNode {
+    /// How far behind the pivot the camera wants to be.
+    #[export]
+    #[var(set = set_spring_length)]
+    #[init(val = 3.0)]
+    spring_length: f64,
+
     base: Base<Node3D>,
+}
+
+#[godot_api]
+impl GSSimCameraBoomNode {
+    #[func]
+    fn set_spring_length(&mut self, value: f64) {
+        crate::calls::hit("GSSimCameraBoomNode.set_spring_length");
+        self.spring_length = value.max(0.0);
+    }
 }
 
 #[godot_api]

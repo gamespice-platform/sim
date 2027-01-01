@@ -64,4 +64,5 @@ mod unstick;
 #[cfg(feature = "brain")]
 mod walked;
 
+pub(crate) mod goal;
 pub(crate) mod quota;

@@ -3,10 +3,11 @@
 //! checks and the copies are here; a game's hooks are called by name.
 //!
 //! Nothing here holds a bind of the seats, a seat or a mind while script runs: script's setters
-//! touch the seat, and `row_sit` calls `GSSimBotSeats.row_seat`.
+//! and the goal's touch the seat, and `row_sit` calls `GSSimBotSeats.row_seat`.
 
 use crate::bot_seats::{GSSimBotSeats, WORD_TOLD};
 use crate::brain::GSSimBotMind;
+use crate::gs_bot::goal::GSSimBotGoalState;
 use crate::gs_bot::{plain, sync};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
@@ -70,7 +71,6 @@ names!(Names {
     rev,
     revision,
     role,
-    row_seat,
     settings,
     sight,
     sight_far,
@@ -523,13 +523,6 @@ fn dead(w: &Known, brain: &mut Obj, now: f64, clock_on: bool, script: &mut Obj) 
     Some(intent)
 }
 
-/// Writes a goal's property only where it differs: its setter is a script's.
-fn moved<T: FromGodot + ToGodot + PartialEq + Default>(goal: &mut Obj, name: &StringName, value: T) {
-    if read::<T>(goal, name) != value {
-        write(goal, name, value);
-    }
-}
-
 /// Takes the plan `r` (`GSSimBotMind`'s job record) into the bot's `GSBotGoal`. The mind has all of
 /// it already, so the seat does not hear of it.
 fn jobbed(w: &Known, brain: &mut Obj, r: &[f64], objective: Option<&mut Obj>) {
@@ -538,8 +531,6 @@ fn jobbed(w: &Known, brain: &mut Obj, r: &[f64], objective: Option<&mut Obj>) {
         return;
     };
     let v = |at: usize| Vector3::new(r[at] as f32, r[at + 1] as f32, r[at + 2] as f32);
-    let seat = g.get(&k.row_seat);
-    g.set(&k.row_seat, &Variant::nil());
     if let Some(objective) = objective
         && read::<bool>(objective, &k.active)
     {
@@ -549,18 +540,22 @@ fn jobbed(w: &Known, brain: &mut Obj, r: &[f64], objective: Option<&mut Obj>) {
     if let Some(kind) = w.kinds.get(r[1] as usize) {
         write(&mut g, &k.kind, kind.clone());
     }
-    moved(&mut g, &k.urgent, r[2] != 0.0);
-    moved(&mut g, &k.dest, v(3));
-    moved(&mut g, &k.anchor, v(6));
-    moved(&mut g, &k.leash, r[9]);
-    moved(&mut g, &k.face, v(10));
     write(&mut g, &k.free_until, r[13]);
     write(&mut g, &k.hold_until, r[14]);
-    moved(&mut g, &k.next, r[15]);
-    g.set(&k.row_seat, &seat);
-    brain.set(&k.row_dest, &g.get(&k.dest));
-    brain.set(&k.row_face, &g.get(&k.face));
-    brain.set(&k.row_urgent, &g.get(&k.urgent));
+    let (dest, face, urgent) = (v(3), v(10), r[2] != 0.0);
+    if let Ok(mut state) = g.try_cast::<GSSimBotGoalState>() {
+        // The fields themselves, past their setters: those tell the seat.
+        let mut state = state.bind_mut();
+        state.urgent = urgent;
+        state.dest = dest;
+        state.anchor = v(6);
+        state.leash = r[9];
+        state.face = face;
+        state.next = r[15];
+    }
+    write(brain, &k.row_dest, dest);
+    write(brain, &k.row_face, face);
+    write(brain, &k.row_urgent, urgent);
     let native = read::<i64>(brain, &k.goals_native);
     write(brain, &k.goals_native, native + 1);
 }
