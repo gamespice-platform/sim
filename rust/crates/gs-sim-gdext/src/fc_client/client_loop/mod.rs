@@ -56,7 +56,7 @@ names!(Names {
     crowd_draw, open, _port_present, crowd_present, crowd_close, present_all, present_remote_paused, _names, _tell, step,
     viewer_id, viewer_team, _figures, close,
     figure_budget_usec, figure_max_wait, follow_events, follow_dirty, _follow_seen, follow, version,
-    follow_team_bodies, config, team_bodies, team_body_dirs, ffa_bodies, teams, colour, is_spectator,
+    follow_team_bodies, config, team_bodies, team_body_dirs, ffa_bodies, colour, is_spectator,
     _registered_for, team_avatars, team_tint, team_body_a, team_body_b, fp_body, mode, shown_mode,
     // The tick.
     new, tick, commands, shot, apply,

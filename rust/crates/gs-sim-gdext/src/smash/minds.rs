@@ -47,7 +47,7 @@ macro_rules! names {
 names! {
     entity_id, controller, state, health, alive, riding, is_bot, team, standing_on,
     weapons, arsenal, _slots, _current, def, tuning, fire_mode, charge_ticks, max_range,
-    position, velocity, yaw, pitch, buttons, apply_command, profile,
+    position, velocity, yaw, pitch, buttons, profile,
     revision, gs_bot_settings,
 }
 
@@ -749,7 +749,6 @@ impl Scene<'_> {
         put(&mut command, &k.yaw, yaw);
         put(&mut command, &k.pitch, m.view.pitch);
         put(&mut command, &k.buttons, buttons);
-        let mut controller = me.controller.clone();
-        controller.call(&k.apply_command, &[command.to_variant()]);
+        crate::controller_turn::give(&me.controller.clone().upcast(), &command.to_variant());
     }
 }

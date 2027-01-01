@@ -53,6 +53,20 @@ pub(super) struct TickState {
 }
 
 /// `HsGame.team_of`: a game that answers it itself is asked for everybody's side.
+/// `HsBots.settings`: what the game was given (`GSBotSettings.of`). Only a game nobody tuned yet has
+/// the script make one.
+fn tuning(game: &Obj, bots: &mut Obj, settings: &StringName) -> Option<Obj> {
+    static BOTS: Stock = Stock::new("hs_bots.gd", &["settings"]);
+    if BOTS.extends(bots)
+        && BOTS.own(bots) == 0
+        && game.has_meta("gs_bot_settings")
+        && let Ok(held) = game.get_meta("gs_bot_settings").try_to::<Obj>()
+    {
+        return Some(held);
+    }
+    bots.call(settings, &[]).try_to::<Obj>().ok()
+}
+
 static SIDES: Stock = Stock::new("hs_game_state.gd", &["team_of"]);
 
 impl TickState {
@@ -108,7 +122,7 @@ impl GSSimHideBrain {
         };
         let (players, sides) = this.bind().people_of(&mut game);
         let settings = this.bind().on_tick.keys.settings.clone();
-        let settings = bots.call(&settings, &[]).try_to::<Obj>().ok();
+        let settings = tuning(&game, &mut bots, &settings);
         let left = crate::hide_seek_port::client_effects::seconds_left(&mut game);
         let (profile, nav) = {
             let k = &this.bind().on_tick.keys;

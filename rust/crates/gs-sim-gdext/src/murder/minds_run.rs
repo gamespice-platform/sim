@@ -121,7 +121,13 @@ impl GSSimMurderMinds {
         let doors = field::<Obj>(&game, &k.map).and_then(|map| field::<Obj>(&map, &k.doors));
         let state = doors
             .clone()
-            .and_then(|mut doors| doors.call(&k.bound_state, &[]).try_to().ok());
+            .and_then(|mut doors| {
+                static DOORS: Stock = Stock::new("mm_doors.gd", &["bound_state"]);
+                if DOORS.extends(&doors) && DOORS.own(&doors) == 0 {
+                    return field(&doors, &"_state".into());
+                }
+                doors.call(&k.bound_state, &[]).try_to().ok()
+            });
         let reach = doors
             .filter(|_| state.is_some())
             .and_then(|doors| field(&doors, &k._reach));

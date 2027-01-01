@@ -330,7 +330,7 @@ impl Inner {
             out.push(mode.instance_id().to_i64().to_variant());
             out.push(who::team_mode(&mode).to_variant());
         }
-        let teams: Option<AnyArray> = ask(game, &k.teams, &[]);
+        let teams = who::sides(&mut game.clone()).try_to::<AnyArray>().ok();
         for team in teams.iter().flat_map(AnyArray::iter_shared) {
             if let Ok(team) = team.try_to::<Script>() {
                 out.push(team.get(&k.id));
