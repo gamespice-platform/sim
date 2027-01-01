@@ -151,12 +151,9 @@ pub(super) fn killcam(host: &Obj) {
     {
         killcam.set("hide_while_playing", &hidden.to_variant());
     }
-    if let Some(mut physics) = obj(host, "game").and_then(|game| obj(&game, "physics")) {
-        let mut names = Array::<StringName>::new();
-        names.push(&StringName::from("world"));
-        names.push(&StringName::from("prop"));
-        let mask = physics.call("mask_of", &[names.to_variant()]);
-        killcam.set("world_mask", &mask);
+    if let Some(physics) = obj(host, "game").and_then(|game| obj(&game, "physics")) {
+        let mask = crate::stock::layer_mask(&physics, &["world", "prop"]);
+        killcam.set("world_mask", &mask.to_variant());
     }
     #[cfg(feature = "killview")]
     crate::killcam_clock::client::host::frame(&mut killcam);

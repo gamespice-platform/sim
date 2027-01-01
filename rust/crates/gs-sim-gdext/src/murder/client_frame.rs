@@ -331,24 +331,19 @@ impl INode for GSSimMmClient {
             blood.call("advance", &[delta.to_variant()]);
         }
         present(&mut host, delta);
-        if let (Some(mut ambient), Some(camera), Some(mut physics)) = (
+        if let (Some(ambient), Some(camera), Some(physics)) = (
             obj(&host, "audio").and_then(|audio| obj(&audio, "ambient")),
             obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
             obj(&host, "game").and_then(|game| obj(&game, "physics")),
         ) && camera.is_inside_tree()
             && let Some(mut world) = camera.get_world_3d()
         {
-            let mut names = Array::<StringName>::new();
-            names.push(&StringName::from("world"));
-            let mask = physics.call("mask_of", &[names.to_variant()]);
-            ambient.call(
-                "follow_roof",
-                &[
-                    delta.to_variant(),
-                    camera.get_global_position().to_variant(),
-                    world.get_direct_space_state().to_variant(),
-                    mask,
-                ],
+            crate::audio_ear::follow_roof(
+                &ambient,
+                delta,
+                camera.get_global_position(),
+                &world.get_direct_space_state(),
+                crate::stock::layer_mask(&physics, &["world"]),
             );
         }
         let own = CLIENT.own(&host);

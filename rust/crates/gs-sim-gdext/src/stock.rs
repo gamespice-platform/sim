@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
+use godot::builtin::AnyDictionary;
 use godot::classes::Script;
 use godot::prelude::*;
 
@@ -114,4 +115,35 @@ impl Stock {
         }
         counts
     }
+}
+
+static LAYOUT: Stock = Stock::new("gs_physics_layout.gd", &["mask_of"]);
+
+/// The collision bits of the physics layers called `names` in a `GSPhysicsLayout`. A layout that is not built yet, misses
+/// one of them or answers `mask_of` itself is asked.
+#[allow(dead_code)]
+pub(crate) fn layer_mask(layout: &Gd<Object>, names: &[&str]) -> i64 {
+    let built = LAYOUT.extends(layout)
+        && LAYOUT.own(layout) == 0
+        && layout.get("_built").booleanize();
+    if built
+        && let Ok(by_id) = layout.get("_by_id").try_to::<AnyDictionary>()
+        && let Some(mask) = names.iter().try_fold(0, |mask, name| {
+            let layer = by_id.get(&StringName::from(*name))?;
+            let bit: i64 = layer.try_to::<Gd<Object>>().ok()?.get("bit").try_to().ok()?;
+            Some(if (0..63).contains(&bit) {
+                mask | 1i64 << bit
+            } else {
+                mask
+            })
+        })
+    {
+        return mask;
+    }
+    let ids: Array<StringName> = names.iter().map(|name| StringName::from(*name)).collect();
+    layout
+        .clone()
+        .call("mask_of", vslice![ids])
+        .try_to()
+        .unwrap_or_default()
 }

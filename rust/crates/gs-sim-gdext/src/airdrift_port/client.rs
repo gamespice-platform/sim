@@ -534,7 +534,7 @@ fn effects(
         crate::gs_fx::manager_frame(&fx, delta);
     }
     if let Some(game) = game {
-        if let Some(mut layout) = obj(game, "player_stack")
+        if let Some(layout) = obj(game, "player_stack")
             .and_then(|s| obj(&s, "physics"))
             .and_then(|f| obj(&f, "layout"))
             && let Some(body) = player.and_then(|p| p.clone().try_cast::<Node3D>().ok())
@@ -542,14 +542,13 @@ fn effects(
             let space = body
                 .get_world_3d()
                 .and_then(|mut world| world.get_direct_space_state());
-            let world: Array<StringName> = array![StringName::from("world")];
-            let mask = layout.call("mask_of", &[world.to_variant()]);
+            let mask = crate::stock::layer_mask(&layout, &["world"]);
             super::tails::roof(
                 &p,
                 delta,
                 eye,
                 &space,
-                mask.try_to_relaxed::<i64>().unwrap_or_default(),
+                mask,
             );
         }
         if let Some(hud) = obj(client, "hud") {

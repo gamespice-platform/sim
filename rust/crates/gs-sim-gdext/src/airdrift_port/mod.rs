@@ -20,6 +20,7 @@ pub(crate) mod course;
 mod crew;
 mod drops;
 mod keys;
+mod pass_through;
 pub(crate) mod kits;
 #[cfg(all(
     feature = "killview",

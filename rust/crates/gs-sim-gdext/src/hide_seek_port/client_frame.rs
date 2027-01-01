@@ -146,22 +146,19 @@ impl INode for GSSimHsClient {
         }
         present(&mut host, delta);
         super::client_effects::countdown(&mut host);
-        if let (Some(ambient), Some(camera), Some(mut physics)) = (
+        if let (Some(ambient), Some(camera), Some(physics)) = (
             obj(&host, "audio").and_then(|audio| obj(&audio, "ambient")),
             obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
             obj(&host, "game").and_then(|game| obj(&game, "physics")),
         ) && camera.is_inside_tree()
             && let Some(mut world) = camera.get_world_3d()
         {
-            let mut names = Array::<StringName>::new();
-            names.push(&StringName::from("world"));
-            let mask = physics.call("mask_of", &[names.to_variant()]);
             crate::audio_ear::follow_roof(
                 &ambient,
                 delta,
                 camera.get_global_position(),
                 &world.get_direct_space_state(),
-                mask.to(),
+                crate::stock::layer_mask(&physics, &["world"]),
             );
         }
         if obj(&host, "camera").is_none() || obj(&host, "player").is_none() {
