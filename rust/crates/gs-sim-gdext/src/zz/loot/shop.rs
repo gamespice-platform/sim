@@ -52,7 +52,7 @@ fn block(shop: &mut Obj, game: &Obj) -> VarDictionary {
     })
 }
 
-fn enabled(shop: &mut Obj, game: &Obj) -> bool {
+pub(crate) fn enabled(shop: &mut Obj, game: &Obj) -> bool {
     if SHOP.own(shop) & 8 != 0 {
         return shop.call("menu_enabled", &[]).booleanize();
     }

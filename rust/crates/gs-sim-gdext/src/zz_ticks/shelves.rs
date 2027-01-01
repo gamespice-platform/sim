@@ -280,6 +280,14 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
     if kind == "defib" && !data.contains_key("price") {
         cost = int(&config, "defib_price").max(0);
     }
+    // The menu sells weapons; the shelf shows one only where it is the sole shop.
+    if matches!(kind, "weapon" | "throwable")
+        && obj(&game, "shop")
+            .is_some_and(|mut menu| crate::zz::loot::shop::enabled(&mut menu, &game))
+        && sold(spawners, &config, &item, &shop)
+    {
+        return;
+    }
     let lid = lay(&game, &mut loot, kind, item, at, cost);
     dict(spawners, "_price_of").set(lid, cost);
     dict(spawners, "_shelf").set(lid, &vdict! {"site"=>id,"slot"=>slot});
