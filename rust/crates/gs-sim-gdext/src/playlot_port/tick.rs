@@ -286,7 +286,7 @@ impl GSSimPlaylotTick {
     pub(crate) fn swing_doors(
         &self,
         doors: AnyDictionary,
-        mut props: Gd<Object>,
+        props: Gd<Object>,
         mut io: Gd<Object>,
         travel: f64,
     ) {
@@ -309,12 +309,12 @@ impl GSSimPlaylotTick {
             if is_equal_approx(t, target) {
                 continue;
             }
-            let Some(prop) = object(&props.call("get_prop", std::slice::from_ref(&id))) else {
+            let Some(prop) = (id.try_to::<i64>().ok())
+                .and_then(|id| crate::gs_props::prop_of(&props, id))
+                .filter(|prop| flag(prop, "frozen"))
+            else {
                 continue;
             };
-            if !crate::gs_props::alive(&prop) || !flag(&prop, "frozen") {
-                continue;
-            }
             let Some(Ok(mut node)) = child(&prop, "node").map(|n| n.try_cast::<Node3D>()) else {
                 continue;
             };
