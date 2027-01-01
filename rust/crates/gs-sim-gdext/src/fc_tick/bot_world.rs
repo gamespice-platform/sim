@@ -76,11 +76,11 @@ pub(super) fn made(roster: &mut Gd<Object>) -> Option<Gd<Object>> {
         return Some(known);
     }
     if READS.extends(roster) && READS.own(roster) == 0 {
-        let mut port = roster
+        let port = roster
             .get("_port_reads")
             .try_to::<Gd<super::late::GSSimFcLate>>()
             .ok()?;
-        return super::as_object(&port.bind_mut().roster_ready(roster.clone()));
+        return super::as_object(&port.bind().roster_ready(roster.clone()));
     }
     if WALK.extends(roster) && WALK.own(roster) == 0 {
         if roster.get("_missing").booleanize() {

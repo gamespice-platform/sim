@@ -95,8 +95,8 @@ pub(super) fn run(
         && authority
     {
         let lap = probe.lap_start();
-        let sweepers = combat_port(&game).map_or(Variant::nil(), |mut port| {
-            port.bind_mut().drop_sweepers(game.clone())
+        let sweepers = combat_port(&game).map_or(Variant::nil(), |port| {
+            port.bind().drop_sweepers(game.clone())
         });
         let lap = probe.lap("d_sweepers", lap);
         systems::drops(&mut drops, &tick, sweepers);
@@ -104,8 +104,8 @@ pub(super) fn run(
     }
     probe.add("tick_drops", drops_start);
 
-    if let Some(mut port) = combat_port(&game) {
-        port.bind_mut().sweep_jail(game.clone());
+    if let Some(port) = combat_port(&game) {
+        port.bind().sweep_jail(game.clone());
     }
 
     let rest_start = Probe::now();

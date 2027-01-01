@@ -721,12 +721,12 @@ impl GSSimFcPlayersCall {
     /// The batch's rows gathered and applied, by `GSSimFcLate` over the players' own objects.
     fn fill(&self, _k: &Keys, t: &Tick, fill: &Obj) {
         let kept = self.state.borrow().late.clone();
-        let mut late = kept.unwrap_or_else(|| {
+        let late = kept.unwrap_or_else(|| {
             let made = super::late::GSSimFcLate::new_gd();
             self.state.borrow_mut().late = Some(made.clone());
             made
         });
-        late.bind_mut().pc_fill(t.game.clone(), fill.clone());
+        late.bind().pc_fill(t.game.clone(), fill.clone());
     }
 
     fn mark(&self, k: &Keys, t: &mut Tick) {

@@ -60,10 +60,10 @@ pub(crate) fn gather_player(source: &Callable) -> Option<VarArray> {
     }
     let id = int(&player.get("player_id"));
     let tick = int(&player.get("_hull_tick"));
-    let mut port = object(&game, "_port_hulls")?
+    let port = object(&game, "_port_hulls")?
         .try_cast::<super::late::GSSimFcLate>()
         .ok()?;
-    let result = port.bind_mut().solid_hulls(game, id, tick);
+    let result = port.bind().solid_hulls(game, id, tick);
     result.try_to().ok()
 }
 

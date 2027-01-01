@@ -1,6 +1,7 @@
 //! Fatal Contact's last per-tick and per-frame script work: the lazy makers, gear sounds, held weapons, the crowd's
 //! frame, the player fill, sight and the jail. Classes are asked of the calling script first, then the class list.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -14,7 +15,8 @@ use super::{as_object, float, int, object, path};
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFcLate {
-    classes: HashMap<String, Gd<Object>>,
+    // Every call takes `&self`: a game's override run from one may call the stock rule, on this same object.
+    classes: RefCell<HashMap<String, Gd<Object>>>,
 }
 
 fn script_of(of: &Gd<Object>) -> Option<Gd<Object>> {
@@ -71,12 +73,13 @@ fn is_a(art: &Variant, class: &Option<Gd<Object>>) -> bool {
 
 impl GSSimFcLate {
     /// The script `class_name`, as `on`'s own constant of that name or the project's global class.
-    fn class(&mut self, on: &Option<Gd<Object>>, class_name: &str) -> Option<Gd<Object>> {
+    fn class(&self, on: &Option<Gd<Object>>, class_name: &str) -> Option<Gd<Object>> {
         if let Some(found) = on.as_ref().and_then(|on| as_object(&on.get(class_name))) {
             return Some(found);
         }
-        if let Some(found) = self.classes.get(class_name) {
-            return Some(found.clone());
+        let kept = self.classes.borrow().get(class_name).cloned();
+        if kept.is_some() {
+            return kept;
         }
         for row in ProjectSettings::singleton()
             .get_global_class_list()
@@ -88,7 +91,9 @@ impl GSSimFcLate {
             {
                 let file = row.get("path")?.stringify();
                 let loaded = ResourceLoader::singleton().load(&file)?.upcast::<Object>();
-                self.classes.insert(class_name.to_string(), loaded.clone());
+                self.classes
+                    .borrow_mut()
+                    .insert(class_name.to_string(), loaded.clone());
                 return Some(loaded);
             }
         }
@@ -96,7 +101,7 @@ impl GSSimFcLate {
     }
 
     /// `FcSideLoops.make_native`, as `on` knows the loops.
-    fn side_native(&mut self, on: &Option<Gd<Object>>, class: &str, method: &str) -> Variant {
+    fn side_native(&self, on: &Option<Gd<Object>>, class: &str, method: &str) -> Variant {
         let loops = self.class(on, "FcSideLoops").or_else(|| {
             let dir = on.as_ref()?.get("resource_path").stringify().get_base_dir();
             let file = dir.path_join("fc_side_loops.gd");
@@ -120,7 +125,7 @@ fn kept(of: &mut Gd<Object>, field: &str, make: impl FnOnce() -> Variant) -> Var
 #[godot_api]
 impl GSSimFcLate {
     #[func]
-    fn drops_native(&mut self, mut drops: Gd<Object>) -> Variant {
+    fn drops_native(&self, mut drops: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.drops_native");
         let on = script_of(&drops);
         kept(&mut drops, "_tick_native", || {
@@ -129,7 +134,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn rewinder(&mut self, mut unlag: Gd<Object>) -> Variant {
+    fn rewinder(&self, mut unlag: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.rewinder");
         let on = script_of(&unlag);
         kept(&mut unlag, "_rewind", || {
@@ -138,7 +143,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn kill_rows(&mut self, mut pov: Gd<Object>) -> Variant {
+    fn kill_rows(&self, mut pov: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.kill_rows");
         kept(&mut pov, "_rows", || {
             instantiate("GSSimFcKillviewRows").to_variant()
@@ -146,7 +151,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn held_side(&mut self, mut gate: Gd<Object>) -> Variant {
+    fn held_side(&self, mut gate: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.held_side");
         if gate.get("_held_side").is_nil() {
             gate.call("load_fired_queue", &[]);
@@ -156,7 +161,7 @@ impl GSSimFcLate {
 
     #[func]
     fn roster(
-        &mut self,
+        &self,
         mut targets: Gd<Object>,
         registry: Variant,
         behaviours: Variant,
@@ -170,7 +175,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(super) fn roster_ready(&mut self, mut reads: Gd<Object>) -> Variant {
+    pub(super) fn roster_ready(&self, mut reads: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.roster_ready");
         if object(&reads, "_native").is_none() {
             let on = script_of(&reads);
@@ -189,7 +194,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(super) fn spacing_native(&mut self, mut spacing: Gd<Object>) -> Variant {
+    pub(super) fn spacing_native(&self, mut spacing: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.spacing_native");
         let on = Some(spacing.clone());
         if !spacing.get("_looked").booleanize() {
@@ -244,7 +249,7 @@ impl GSSimFcLate {
 
     /// The bots' tick, made once with what it reads, and told to the mind and the world.
     #[func]
-    pub(super) fn bot_tick_native(&mut self, mut threads: Gd<Object>) -> Variant {
+    pub(super) fn bot_tick_native(&self, mut threads: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.bot_tick_native");
         if object(&threads, "_native").is_some() {
             return threads.get("_native");
@@ -320,7 +325,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn world_ticker(&mut self, world: Gd<Object>, content: Gd<Object>) -> Variant {
+    fn world_ticker(&self, world: Gd<Object>, content: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.world_ticker");
         if object(&world, "ticker").is_none() {
             let file = content
@@ -336,7 +341,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn player_work(&mut self, mut net: Gd<Object>) -> Variant {
+    fn player_work(&self, mut net: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.player_work");
         if net.get("_shared_work").is_nil() {
             let on = Some(net.clone());
@@ -371,7 +376,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn arms_frame(&mut self, mut arms: Gd<Object>) -> Variant {
+    fn arms_frame(&self, mut arms: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.arms_frame");
         let class = "GSSimFcArms";
         if !arms.call("bind_native", &[]).booleanize() || !ClassDb::singleton().class_exists(class)
@@ -386,7 +391,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn release_crowd(&mut self, mut state: Gd<Object>) {
+    fn release_crowd(&self, mut state: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.release_crowd");
         state.set("_crowd_lod", &Variant::nil());
         state.set("_team_follow", &Variant::nil());
@@ -398,7 +403,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(crate) fn open_figures(&mut self, mut figure: Gd<Object>) {
+    pub(crate) fn open_figures(&self, mut figure: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.open_figures");
         let batching = figure.get("figure_batch").booleanize();
         if batching && figure.get("_batch_script").is_nil() {
@@ -430,7 +435,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(crate) fn equip_held(&mut self, mut body: Gd<Object>, id: StringName, remote: bool) {
+    pub(crate) fn equip_held(&self, mut body: Gd<Object>, id: StringName, remote: bool) {
         crate::calls::hit("GSSimFcLate.equip_held");
         let t_equip = usec();
         let on = script_of(&body);
@@ -469,7 +474,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(crate) fn fit_held(&mut self, mut body: Gd<Object>, id: StringName, code: i64) {
+    pub(crate) fn fit_held(&self, mut body: Gd<Object>, id: StringName, code: i64) {
         crate::calls::hit("GSSimFcLate.fit_held");
         let on = script_of(&body);
         let Some(mut held) = object(&body, "held") else {
@@ -533,7 +538,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(crate) fn held_code(&mut self, mut body: Gd<Object>) -> i64 {
+    pub(crate) fn held_code(&self, mut body: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimFcLate.held_code");
         let code = object(&body, "arsenal")
             .and_then(|arsenal| crate::gs_weapon::net_pull::fitting_code(&arsenal))
@@ -543,7 +548,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn hear_local_gear(&mut self, presentation: Gd<Object>) {
+    fn hear_local_gear(&self, presentation: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.hear_local_gear");
         let Some(mut steps) = object(&presentation, "steps") else {
             return;
@@ -557,7 +562,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn wear(&mut self, mut presentation: Gd<Object>, player: Variant) {
+    fn wear(&self, mut presentation: Gd<Object>, player: Variant) {
         crate::calls::hit("GSSimFcLate.wear");
         if let Some(player) = as_object(&player) {
             super::view::gear::update(&mut presentation, &player);
@@ -565,14 +570,14 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn gear_of(&mut self, mut presentation: Gd<Object>, player: Variant) -> Variant {
+    fn gear_of(&self, mut presentation: Gd<Object>, player: Variant) -> Variant {
         as_object(&player).map_or_else(Variant::nil, |player| {
             super::view::gear::kind(&mut presentation, &player).to_variant()
         })
     }
 
     #[func]
-    fn apply_spawns(&mut self, layer: Gd<Object>, sites: Variant, map_id: GString) {
+    fn apply_spawns(&self, layer: Gd<Object>, sites: Variant, map_id: GString) {
         crate::calls::hit("GSSimFcLate.apply_spawns");
         let mut layer = layer;
         let points = layer.call("table", &[map_id.to_variant(), "spawns".to_variant()]);
@@ -587,13 +592,13 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn touch_on(&mut self, client: Gd<Object>) -> bool {
+    fn touch_on(&self, client: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFcLate.touch_on");
         object(&client, "_touch").is_some_and(|mut touch| touch.call("active", &[]).booleanize())
     }
 
     #[func]
-    pub(crate) fn drop_sweepers(&mut self, mut game: Gd<Object>) -> Variant {
+    pub(crate) fn drop_sweepers(&self, mut game: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.drop_sweepers");
         let out = game.get("_sweepers");
         out.clone().call("clear", &[]);
@@ -630,7 +635,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(crate) fn sweep_jail(&mut self, mut game: Gd<Object>) {
+    pub(crate) fn sweep_jail(&self, mut game: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.sweep_jail");
         if !game.get("is_authority").booleanize() {
             return;
@@ -665,7 +670,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn take_roof_layout(&mut self, mut client: Gd<Object>, layout: Gd<Object>) {
+    fn take_roof_layout(&self, mut client: Gd<Object>, layout: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.take_roof_layout");
         client.set("_roof_layout", &layout.to_variant());
         let mut layout = layout;
@@ -683,7 +688,7 @@ impl GSSimFcLate {
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn add_hull_at(
-        &mut self,
+        &self,
         game: Gd<Object>,
         out: Variant,
         i: i64,
@@ -716,7 +721,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(super) fn solid_hulls(&mut self, game: Gd<Object>, id: i64, tick: i64) -> Variant {
+    pub(super) fn solid_hulls(&self, game: Gd<Object>, id: i64, tick: i64) -> Variant {
         crate::calls::hit("GSSimFcLate.solid_hulls");
         let t_h = usec();
         let on = script_of(&game);
@@ -741,7 +746,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    pub(crate) fn crowd_close(&mut self, player: Gd<Object>) {
+    pub(crate) fn crowd_close(&self, player: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.crowd_close");
         let Some(mut draw) = object(&player, "_crowd_draw") else {
             return;
@@ -790,7 +795,7 @@ impl GSSimFcLate {
 
     #[func]
     pub(crate) fn crowd_present(
-        &mut self,
+        &self,
         mut player: Gd<Object>,
         bodies: Variant,
         delta: f64,
@@ -917,7 +922,7 @@ impl GSSimFcLate {
 
     /// The batch's rows gathered and applied: what each player's tick reads before it runs.
     #[func]
-    pub(crate) fn pc_fill(&mut self, mut game: Gd<Object>, mut fill: Gd<Object>) {
+    pub(crate) fn pc_fill(&self, mut game: Gd<Object>, mut fill: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.pc_fill");
         let on = script_of(&game);
         let phases = self.class(&on, "FcNativePhases");
@@ -1064,7 +1069,7 @@ impl GSSimFcLate {
 
     /// The level's own sight for a spawn, `None` while a script overrides it or the trace is not one gs-sim holds.
     #[func]
-    fn native_sight(&mut self, mut stack: Gd<Object>, tick: i64) -> Variant {
+    fn native_sight(&self, mut stack: Gd<Object>, tick: i64) -> Variant {
         crate::calls::hit("GSSimFcLate.native_sight");
         let Some(mut trace) = path(&stack, &["game", "combat", "trace"]) else {
             return Variant::nil();

@@ -56,8 +56,8 @@ fn equip_allowed(player: &Script, k: &Names) -> bool {
 
 fn equip(player: &mut Script, id: &StringName, remote: bool, k: &Names) {
     #[cfg(feature = "motor")]
-    if let Some(mut port) = late(player, 1) {
-        port.bind_mut()
+    if let Some(port) = late(player, 1) {
+        port.bind()
             .equip_held(player.clone(), id.clone(), remote);
         return;
     }
@@ -826,8 +826,8 @@ fn fitting(player: &Script, id: &StringName) {
     let on = field::<Script>(player, &k.held).and_then(|h| field::<StringName>(&h, &k._id));
     if on.as_ref() == Some(id) && code != whole(player, &k._held_fitted) {
         #[cfg(feature = "motor")]
-        if let Some(mut port) = late(player, 2) {
-            port.bind_mut().fit_held(player.clone(), id.clone(), code);
+        if let Some(port) = late(player, 2) {
+            port.bind().fit_held(player.clone(), id.clone(), code);
             return;
         }
         player.clone().call(&k._fit_held, vslice![*id, code]);
@@ -854,8 +854,8 @@ fn carried_code(player: &Script, k: &Names) -> i64 {
         player.set(&k._held_code_def, &def);
         player.set(&k._held_code_cat, &fitted);
         #[cfg(feature = "motor")]
-        if let Some(mut port) = late(&player, 4) {
-            return port.bind_mut().held_code(player.clone());
+        if let Some(port) = late(&player, 4) {
+            return port.bind().held_code(player.clone());
         }
         return ask(&player, &k._held_code_new, &[]).unwrap_or(0);
     }

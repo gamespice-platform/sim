@@ -149,8 +149,8 @@ impl Inner {
         self.probe.lap("b_team", lap);
         self.present_people(&people, &bodies, delta, eye.at, codes.len() == count);
         lap = self.probe.lap_start();
-        if let Some(mut port) = alive::<GSSimFcLate>(&people, &k._port_present) {
-            port.bind_mut().crowd_close(people.clone());
+        if let Some(port) = alive::<GSSimFcLate>(&people, &k._port_present) {
+            port.bind().crowd_close(people.clone());
         }
         #[cfg(feature = "present")]
         self.name_tags(&people, camera.as_ref(), delta);
@@ -164,8 +164,8 @@ impl Inner {
     /// Every figure and gun told below is stepped at the close, all in one batch; whoever changed side changes body.
     fn open_batches(&self, people: &Script, bodies: &Variant, count: usize) {
         let k = &*self.k;
-        if let Some(mut port) = alive::<GSSimFcLate>(people, &k._port_figures) {
-            port.bind_mut().open_figures(self.parts.figure.clone());
+        if let Some(port) = alive::<GSSimFcLate>(people, &k._port_figures) {
+            port.bind().open_figures(self.parts.figure.clone());
         }
         if let Some(mut held) = self.held_side(people) {
             held.bind_mut().open_shots();
@@ -196,8 +196,8 @@ impl Inner {
     ) {
         let k = &*self.k;
         let thinned = judged
-            && alive::<GSSimFcLate>(people, &k._port_present).is_some_and(|mut port| {
-                port.bind_mut()
+            && alive::<GSSimFcLate>(people, &k._port_present).is_some_and(|port| {
+                port.bind()
                     .crowd_present(people.clone(), bodies.clone(), delta, eye)
             });
         if !thinned

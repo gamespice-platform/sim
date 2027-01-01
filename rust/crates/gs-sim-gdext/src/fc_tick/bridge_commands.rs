@@ -138,7 +138,7 @@ impl Commands {
             crate::fc_server::chores::rest(&driven.players, &driven.minds);
         }
         if !driven.nets.is_empty() {
-            let mut late = self
+            let late = self
                 .late
                 .borrow_mut()
                 .get_or_insert_with(GSSimFcLate::new_gd)
@@ -147,7 +147,7 @@ impl Commands {
             for _ in 0..driven.nets.len() {
                 out.push(&VarArray::new());
             }
-            let native = late.bind_mut().bot_tick_native(threads.clone());
+            let native = late.bind().bot_tick_native(threads.clone());
             if let Some(mut native) = as_object(&native) {
                 let args = [
                     game.to_variant(),
@@ -171,7 +171,7 @@ impl Commands {
                 }
             }
             since = Probe::now();
-            write(bridge, game, &mut late, &driven, &out.to_variant());
+            write(bridge, game, &late, &driven, &out.to_variant());
         }
         if timed {
             count_at(&mut threads, "phase_us", APPLY, Probe::now() - since);
@@ -231,14 +231,14 @@ fn gather(bridge: &mut Gd<Object>, tick: i64) -> Option<Driven> {
 fn write(
     bridge: &Gd<Object>,
     game: &Gd<Object>,
-    late: &mut Gd<GSSimFcLate>,
+    late: &Gd<GSSimFcLate>,
     driven: &Driven,
     out: &Variant,
 ) {
     let Some(mut spacing) = object(bridge, "FcBotSpacing") else {
         return;
     };
-    let native = late.bind_mut().spacing_native(spacing.clone());
+    let native = late.bind().spacing_native(spacing.clone());
     let mut native = as_object(&native);
     let (game, bots, nets) = (
         game.to_variant(),
