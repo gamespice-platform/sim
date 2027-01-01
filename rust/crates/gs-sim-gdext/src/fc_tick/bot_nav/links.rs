@@ -141,7 +141,7 @@ fn ledges(world: &mut Obj, nav: &mut Obj) {
             .get_or_nil("to")
             .try_to::<Vector3>()
             .unwrap_or_default();
-        if id < 5_000_000 && (1.0..=2.2).contains(&(from.y - to.y)) {
+        if id < 5_000_000 && (1.0..=2.2).contains(&(f64::from(from.y) - f64::from(to.y))) {
             join::add_ride(nav, to, from, 5_000_000 + id, 3.);
         }
     }
