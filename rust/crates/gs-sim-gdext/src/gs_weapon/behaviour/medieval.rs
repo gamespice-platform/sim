@@ -131,7 +131,7 @@ impl GSSimWeaponUse {
             return false;
         }
         let half = param(&def, "block_arc_degrees", 120.0) * 0.5;
-        f64::from(forward.angle_to(incoming).to_degrees()) <= half
+        f64::from(forward.angle_to(incoming)).to_degrees() <= half
     }
 
     #[func]
