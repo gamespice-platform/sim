@@ -398,7 +398,11 @@ fn button(p: &mut Piece, slot: &VarDictionary, rect: Rect2) {
         );
     }
     if !ready {
-        let total = number(slot, "total").max(0.001);
+        // A row without a total counts down over one second.
+        let total = slot
+            .get("total")
+            .map_or(1.0, |_| number(slot, "total"))
+            .max(0.001);
         plate(
             p,
             Rect2::new(
