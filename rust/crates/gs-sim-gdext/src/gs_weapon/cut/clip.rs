@@ -1,4 +1,4 @@
-use super::{ArrayMesh, ArrayType, Cone, PrimitiveType, Resource, SOURCE};
+use super::{ArrayFormat, ArrayMesh, ArrayType, Cone, PrimitiveType, Resource, SOURCE};
 use godot::prelude::*;
 type Corner = ([usize; 3], Vector3);
 pub(in crate::gs_weapon) const UNIT: [Vector3; 3] = [Vector3::RIGHT, Vector3::UP, Vector3::BACK];
@@ -223,6 +223,12 @@ pub(super) fn cut(source: &Resource, space: Transform3D, cone: &Cone, zee: bool)
         } else {
             surface(&arrays, space, cone)
         };
+        let flags = match &array {
+            Some(mesh) if clipped.is_none() => {
+                mesh.surface_get_format(i).ord() & ArrayFormat::FLAG_USE_8_BONE_WEIGHTS.ord()
+            }
+            _ => 0,
+        };
         let (kept, removed) = if let Some(clipped) = clipped {
             count += clipped.count;
             near = near.min(clipped.near);
@@ -231,7 +237,10 @@ pub(super) fn cut(source: &Resource, space: Transform3D, cone: &Cone, zee: bool)
         } else {
             (arrays, empty())
         };
-        rest.add_surface_from_arrays(primitive, &kept);
+        // A skinned surface with eight weights a vertex is refused without its flag.
+        rest.add_surface_from_arrays_ex(primitive, &kept)
+            .flags(ArrayFormat::from_ord(flags))
+            .done();
         if !zee {
             hole.add_surface_from_arrays(PrimitiveType::TRIANGLES, &removed);
         }
