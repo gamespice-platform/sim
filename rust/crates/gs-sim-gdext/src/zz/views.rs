@@ -52,7 +52,7 @@ pub struct GSSimZombieViews {
 }
 
 fn int(node: &Gd<Node3D>, name: &str) -> i64 {
-    node.get(name).try_to::<i64>().unwrap_or(0)
+    node.get(name).try_to_relaxed::<i64>().unwrap_or(0)
 }
 
 fn real(v: &Variant) -> f64 {
@@ -68,7 +68,10 @@ fn alive(row: &Row) -> bool {
 /// Each row's code from the crowd's LOD object, empty at full cost; and its `offscreen_every`.
 fn codes_of(rows: &[Row], lod: &mut Gd<Object>, camera: Option<&Gd<Camera3D>>) -> (Vec<i32>, i64) {
     static LOD: Stock = Stock::new("gs_game_crowd_lod.gd", &["refresh", "judges", "settings"]);
-    let every = lod.get("offscreen_every").try_to::<i64>().unwrap_or(1);
+    let every = lod
+        .get("offscreen_every")
+        .try_to_relaxed::<i64>()
+        .unwrap_or(1);
     let mut codes = Vec::new();
     let stock = LOD.extends(lod) && LOD.own(lod) == 0;
     let settings = if stock {
@@ -188,7 +191,9 @@ fn draw_stock(view: &Gd<Node3D>, delta: f64, anim: i64, flags: i64) {
         let every = view
             .get("lod")
             .try_to::<Gd<Object>>()
-            .map_or(1, |lod| lod.get("offscreen_every").try_to().unwrap_or(1));
+            .map_or(1, |lod| {
+                lod.get("offscreen_every").try_to_relaxed().unwrap_or(1)
+            });
         present_one(&core, delta, anim, flags, int(view, "lod_code"), every);
     }
 }

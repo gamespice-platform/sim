@@ -23,7 +23,7 @@ pub(super) fn number(payload: &VarDictionary, key: &str, fallback: f64) -> f64 {
 pub(super) fn flag(payload: &VarDictionary, key: &str, fallback: bool) -> bool {
     payload
         .get(key)
-        .and_then(|v| v.try_to_relaxed::<bool>().ok())
+        .and_then(|v| v.try_to::<bool>().ok())
         .unwrap_or(fallback)
 }
 pub(super) fn session(server: &Obj, peer: i64, touch: bool) -> Option<Obj> {

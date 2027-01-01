@@ -20,6 +20,7 @@ codegen-units = 1
 # longer wakes condvars nobody waits on, which cost a futex syscall (~2 us on a VM) on every #[func] call.
 [patch.crates-io]
 godot-cell = { path = "vendor/godot-cell" }
-# godot-core 0.5.5 with two (see vendor/godot-core/README.gs-sim.md): an object access no longer looks its class name up
-# under a global lock for a panic message nobody prints, and a cast to Object no longer asks the engine.
+# godot-core 0.5.5 with five (see vendor/godot-core/README.gs-sim.md): an object access no longer looks its class name up
+# under a global lock, a cast to Object no longer asks the engine, a class id a typed array made first is reused, untyped
+# dictionary and array handles take typed containers live, and Variant::to converts like a typed script assignment.
 godot-core = { path = "vendor/godot-core" }

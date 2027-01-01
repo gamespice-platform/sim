@@ -257,9 +257,9 @@ impl GSSimServerClientLink {
     #[func(gd_self)]
     fn _on_cvars(this: Gd<Self>, _peer_id: i64, payload: VarDictionary) {
         let mut link = this.upcast::<Object>();
-        let Some(values) = payload
+        let Ok(values) = payload
             .get("values")
-            .and_then(|v| v.try_to::<VarDictionary>().ok())
+            .map_or_else(|| Ok(VarDictionary::new()), |v| v.try_to::<VarDictionary>())
         else {
             return;
         };
