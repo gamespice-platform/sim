@@ -48,3 +48,34 @@ pub(crate) fn score(observer: Option<Vector3>, entity: &Obj, position: Vector3) 
     }
     weight / (1. + f64::from(observer.distance_to(position)) * 0.01)
 }
+
+/// The two rules of `hungry_interest.gd`, for a subclass that calls them and for the self-test. The stock class is
+/// answered by [`view`] and [`score`] without a script call.
+#[derive(GodotClass)]
+#[class(base=RefCounted,init)]
+pub struct GSSimHungryInterest {}
+
+#[godot_api]
+impl GSSimHungryInterest {
+    /// `view_rect`. Empty for a peer with no living monster.
+    #[func]
+    fn view_rect(interest: Obj, peer: i64) -> Rect2 {
+        crate::calls::hit("GSSimHungryInterest.view_rect");
+        view(&interest, peer).unwrap_or_default()
+    }
+
+    /// `_score`. One without an observer or an entity, as the script answered.
+    #[func]
+    fn score(observer: Variant, entity: Variant) -> f64 {
+        crate::calls::hit("GSSimHungryInterest.score");
+        let Ok(entity) = entity.try_to::<Obj>() else {
+            return 1.;
+        };
+        let at = |of: &Obj| {
+            let [x, y, z] = crate::net_core::position::world_position(of);
+            Vector3::new(x, y, z)
+        };
+        let observer = observer.try_to::<Obj>().ok().map(|o| at(&o));
+        score(observer, &entity, at(&entity))
+    }
+}
