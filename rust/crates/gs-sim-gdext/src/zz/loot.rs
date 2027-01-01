@@ -160,7 +160,7 @@ pub(crate) fn add(
     let id = int(loot, "_next_id");
     loot.set("_next_id", &(id + 1).to_variant());
     if matches!(kind.to_string().as_str(), "weapon" | "throwable") {
-        item = crate::zz_hands::resolve_default(item);
+        item = crate::zz_hands::resolve_for(loot, item);
     }
     let until = if life > 0. {
         at = clear_spot(loot, &game, at);

@@ -167,7 +167,7 @@ fn may_lie(game: &Obj, weapons: &Weapons, id: &StringName) -> bool {
         let root = crate::any_dict::read(zz_asks::dict(&spawner, "_structure"));
         inner(&inner(&root, "game"), "shop")
     };
-    let id = crate::zz_hands::resolve_default(id.clone());
+    let id = crate::zz_hands::resolve_for(&spawners, id.clone());
     let name = id.to_string();
     if text_set(&block, "disabled").contains(&name) {
         return true;

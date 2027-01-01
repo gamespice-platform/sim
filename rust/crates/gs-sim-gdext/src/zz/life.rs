@@ -314,11 +314,8 @@ fn down(game: &mut Obj, player: &mut Obj, cfg: &Obj, by: StringName, why: String
     if let Some(mut arsenal) = obj(player, "weapons").and_then(|w| obj(&w, "arsenal"))
         && let Some(mut rules) = obj(game, "downed_rules")
     {
-        let slot = crate::zz_hands::downed_slot(
-            &mut arsenal,
-            &mut rules,
-            player.get("downed_default").to(),
-        );
+        let default = crate::zz_hands::resolve_for(player, player.get("downed_default").to());
+        let slot = crate::zz_hands::downed_slot(&mut arsenal, &mut rules, default);
         if slot > 0 {
             crate::gs_weapon::turn::select(arsenal, slot, int(game, "_tick"));
             player.set("downed_slot", &slot.to_variant());

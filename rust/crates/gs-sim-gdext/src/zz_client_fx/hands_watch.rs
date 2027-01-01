@@ -101,8 +101,11 @@ impl Seen {
     }
 }
 
-fn weapon(id: &StringName) -> Option<Obj> {
-    let script = godot::tools::try_load::<Script>("res://game/zz_weapons.gd").ok()?;
+/// The weapon `id` of the `ZzWeapons` that the survivor's script names.
+fn weapon(who: &Obj, id: &StringName) -> Option<Obj> {
+    let script = crate::stock::constant(who, "ZzWeapons")?
+        .try_to::<Gd<Script>>()
+        .ok()?;
     let rows = script.get("_by_id").to::<VarDictionary>();
     object(rows.get(id)?)
 }
@@ -119,7 +122,7 @@ pub(crate) fn by_slot(player: &Obj, dealt: &Variant, slot: &Variant) -> StringNa
         && let Ok(ids) = dealt.try_to::<Array<StringName>>()
     {
         for id in ids.iter_shared() {
-            if weapon(&id).is_some_and(|def| def.get("slot").to::<i64>() == number) {
+            if weapon(player, &id).is_some_and(|def| def.get("slot").to::<i64>() == number) {
                 return id;
             }
         }
@@ -358,7 +361,7 @@ fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName
     let Ok(mut fx) = node.get("_fx").try_to::<Gd<Node3D>>() else {
         return;
     };
-    let def = weapon(&held);
+    let def = weapon(&who, &held);
     let stage = if what == DREW {
         "draw"
     } else if what == RELOAD_BEGAN {

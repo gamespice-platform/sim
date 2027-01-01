@@ -42,12 +42,14 @@ static RIG: crate::stock::Stock = crate::stock::Stock::new("zee_weapon_rig.gd", 
 static ARSENAL: crate::stock::Stock =
     crate::stock::Stock::new("gs_weapon_arsenal.gd", &["charging_since"]);
 
-pub(crate) fn resolve_default(id: StringName) -> StringName {
-    let Ok(weapons) = godot::tools::try_load::<godot::classes::Script>("res://game/zz_weapons.gd")
-    else {
-        return id;
-    };
-    resolve(&weapons, id)
+/// `ZzWeapons.resolve`, by the `ZzWeapons` the script of `of` names.
+pub(crate) fn resolve_for(of: &Gd<Object>, id: StringName) -> StringName {
+    match crate::stock::constant(of, "ZzWeapons")
+        .and_then(|v| v.try_to::<Gd<godot::classes::Script>>().ok())
+    {
+        Some(weapons) => resolve(&weapons, id),
+        None => id,
+    }
 }
 
 pub(crate) fn resolve(weapons: &Gd<godot::classes::Script>, id: StringName) -> StringName {
@@ -89,6 +91,7 @@ pub(crate) fn resolve(weapons: &Gd<godot::classes::Script>, id: StringName) -> S
     id
 }
 
+/// `default_id` is already resolved.
 pub(crate) fn downed_slot(
     arsenal: &mut Gd<Object>,
     rules: &mut Gd<Object>,
@@ -96,7 +99,6 @@ pub(crate) fn downed_slot(
 ) -> i64 {
     use crate::gs_weapon::{carry, inventory};
     let current = crate::held_slot::current_slot(arsenal).to::<i64>();
-    let default_id = resolve_default(default_id);
     let default = inventory::definition(arsenal, &default_id);
     let mut primary = 0;
     let mut secondary = 0;

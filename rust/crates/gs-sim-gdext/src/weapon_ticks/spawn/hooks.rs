@@ -156,8 +156,8 @@ impl GSSimWeaponTicks {
 
     #[cfg(feature = "zombie")]
     #[func]
-    fn zz_look(id: StringName) -> Option<Gd<Node3D>> {
-        let id = crate::zz_hands::resolve_default(id);
+    fn zz_look(id: StringName, weapons: Gd<godot::classes::Script>) -> Option<Gd<Node3D>> {
+        let id = crate::zz_hands::resolve(&weapons, id);
         let art = crate::gs_weapon::zee::table()?
             .get(&id)?
             .try_to::<Obj>()

@@ -343,8 +343,8 @@ fn slot_of(player: &mut Obj, wanted: i64) -> i64 {
         && let Some(mut arsenal) = obj(player, "view_rig").and_then(|rig| obj(&rig, "arsenal"))
         && let Some(mut rules) = obj(player, "downed_rules")
     {
-        crate::zz_hands::downed_slot(&mut arsenal, &mut rules, player.get("downed_default").to())
-            .to_variant()
+        let default = crate::zz_hands::resolve_for(player, player.get("downed_default").to());
+        crate::zz_hands::downed_slot(&mut arsenal, &mut rules, default).to_variant()
     } else {
         player.call("_pick_down_slot", &[])
     };
@@ -391,8 +391,7 @@ fn drive(player: &mut Obj, turn: &Turn) -> Variant {
         if says_again(player, &["_load_view_hands"]) {
             return crate::zz_tick::as_obj(&player.call("_load_view_hands", &[]));
         }
-        let mut script =
-            godot::tools::try_load::<godot::classes::Script>("res://game/zz_hands.gd").ok()?;
+        let mut script = crate::stock::beside(player, "zz_player.gd", "zz_hands.gd")?;
         let hands = script.call("create", &[]);
         player.set("_view_hands", &hands);
         crate::zz_tick::as_obj(&hands)

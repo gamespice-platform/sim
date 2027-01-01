@@ -59,7 +59,9 @@ fn look(player: &mut Obj, colour: Color) -> Option<Obj> {
     let tone = pick("SKIN_TONES")?;
     let top = pick("TOPS")?;
     let bottom = pick("BOTTOMS")?;
-    let figure = try_load::<Script>("res://game/zz_figure.gd").ok()?;
+    let figure = crate::stock::constant(player, "ZzFigure")?
+        .try_to::<Gd<Script>>()
+        .ok()?;
     let hairs = figure
         .get_script_constant_map()
         .get("HAIR")?

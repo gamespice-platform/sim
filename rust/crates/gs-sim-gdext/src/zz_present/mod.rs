@@ -48,27 +48,21 @@ static PLAYER: Stock = Stock::new(
 );
 static MAKERS: Stock = Stock::new("zz_player.gd", &["_make_figure", "_make_tag"]);
 fn child(player: &mut Gd<Object>, tag: bool) -> Option<Gd<Object>> {
-    let (method, path, property, label, bit) = if tag {
-        (
-            "_make_tag",
-            "res://addons/gs_ui/hud/gs_health_tag.gd",
-            "_tag",
-            "HealthTag",
-            2,
-        )
+    let (method, property, label, bit) = if tag {
+        ("_make_tag", "_tag", "HealthTag", 2)
     } else {
-        (
-            "_make_figure",
-            "res://game/zz_figure.gd",
-            "figure",
-            "Figure",
-            1,
-        )
+        ("_make_figure", "figure", "Figure", 1)
     };
     if !MAKERS.extends(player) || MAKERS.own(player) & bit != 0 {
         return player.call(method, &[]).try_to().ok();
     }
-    let mut class = try_load::<Script>(path).ok()?;
+    let mut class = if tag {
+        try_load::<Script>("res://addons/gs_ui/hud/gs_health_tag.gd").ok()?
+    } else {
+        crate::stock::constant(player, "ZzFigure")?
+            .try_to::<Gd<Script>>()
+            .ok()?
+    };
     let mut child = class.call("new", &[]).try_to::<Gd<Node>>().ok()?;
     player.set(property, &child.to_variant());
     child.set_name(label);
@@ -77,7 +71,9 @@ fn child(player: &mut Gd<Object>, tag: bool) -> Option<Gd<Object>> {
 }
 
 pub(crate) fn atlas_of(player: &Gd<Object>) -> Option<GString> {
-    let class = try_load::<Script>("res://game/zz_avatars.gd").ok()?;
+    let class = crate::stock::constant(player, "ZzAvatars")?
+        .try_to::<Gd<Script>>()
+        .ok()?;
     let constants = class.get_script_constant_map();
     let skins = constants.get("SKINS")?.try_to::<Array<StringName>>().ok()?;
     let atlases = constants
