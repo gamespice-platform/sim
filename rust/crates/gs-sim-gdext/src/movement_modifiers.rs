@@ -83,9 +83,18 @@ pub(crate) fn change(controller: &mut Obj, id: &StringName, add: bool) -> bool {
     }
     apply(&mut motor, &mut state, id, add)
 }
+fn unknown(id: &StringName) {
+    if let Some(mut log) = crate::zz_tick::global("GSLog") {
+        let more = vdict! { "id": id.to_string() };
+        log.call("warn", vslice!["fps.motor", "unknown modifier", more]);
+    }
+}
 fn apply(motor: &mut Obj, state: &mut Obj, id: &StringName, add: bool) -> bool {
     let index = index(motor, id) as i32;
     if index < 0 {
+        if add {
+            unknown(id);
+        }
         return false;
     }
     let mut entries = state.get("modifiers").to::<Array<Vector2i>>();
@@ -106,6 +115,7 @@ fn apply(motor: &mut Obj, state: &mut Obj, id: &StringName, add: bool) -> bool {
         .get(id)
         .and_then(|v| v.try_to::<Obj>().ok())
     else {
+        unknown(id);
         return false;
     };
     let duration = num(&def, "duration_sec");
