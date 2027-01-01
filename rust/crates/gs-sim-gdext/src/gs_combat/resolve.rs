@@ -54,6 +54,7 @@ names!(Keys {
     bounds_radius,
     buckets = "_buckets",
     burst,
+    by_entity = "_by_entity",
     cannot_die,
     collider,
     collision_mask,
@@ -132,6 +133,7 @@ names!(Keys {
     max_origin_error,
     max_passes,
     max_range,
+    max_rewind_ms,
     max_rewind_sec,
     max_ricochets,
     maximum,
@@ -241,6 +243,27 @@ static RESOLVERS: Stock = Stock::new(
 );
 pub(super) static HEALTHS: Stock = Stock::new("gs_health.gd", &["apply"]);
 static LIMITERS: Stock = Stock::new("gs_rate_limiter.gd", &["allow"]);
+static CONFIGS: Stock = Stock::new("gs_combat_config.gd", &["max_rewind_sec"]);
+static IMMUNITIES: Stock = Stock::new("gs_damage_immunity.gd", &["is_immune"]);
+
+/// Whether `entity` ignores the damage kind `kind`: the table a class profile wrote, or an override's answer.
+fn is_immune(k: &Keys, immunity: &Obj, entity: i64, kind: &str) -> bool {
+    let kind = StringName::from(kind);
+    if !IMMUNITIES.extends(immunity) || IMMUNITIES.own(immunity) != 0 {
+        return immunity
+            .clone()
+            .call(&k.is_immune, &[entity.to_variant(), kind.to_variant()])
+            .booleanize();
+    }
+    immunity
+        .get(&k.by_entity)
+        .try_to::<AnyDictionary>()
+        .ok()
+        .and_then(|all| all.get(entity)?.try_to::<AnyDictionary>().ok())
+        .is_some_and(|kinds| {
+            kinds.contains_key(&kind) || kinds.contains_key(&StringName::from("all"))
+        })
+}
 
 pub(super) const DAMAGE: &str = "res://addons/gs_combat/core/gs_damage.gd";
 /// How far past a broken pane the round starts again.
@@ -1014,11 +1037,18 @@ impl Desk {
         }
         let back = callable(&self.manager, &k.rewind_fn)?;
         let restore = callable(&self.manager, &k.restore_fn)?;
-        let most: f64 = self
-            .config
-            .call(&k.max_rewind_sec, &[])
-            .try_to_relaxed()
-            .unwrap_or(0.0);
+        let most = if CONFIGS.extends(&self.config) && CONFIGS.own(&self.config) == 0 {
+            self.config
+                .get(&k.max_rewind_ms)
+                .try_to_relaxed::<f64>()
+                .unwrap_or(0.0)
+                * 0.001
+        } else {
+            self.config
+                .call(&k.max_rewind_sec, &[])
+                .try_to_relaxed()
+                .unwrap_or(0.0)
+        };
         let rate: f64 = self
             .manager
             .get(&k.tick_rate)
@@ -1486,16 +1516,7 @@ impl Desk {
             return;
         }
         if let (Some(immunity), Some(kind)) = (&self.immunity, self.pure.types.first())
-            && immunity
-                .clone()
-                .call(
-                    &k.is_immune,
-                    &[
-                        row.victim.to_variant(),
-                        StringName::from(kind.name.as_str()).to_variant(),
-                    ],
-                )
-                .booleanize()
+            && is_immune(k, immunity, row.victim, kind.name.as_str())
         {
             row.refused = Some(Refused::Immune);
         }
