@@ -339,6 +339,9 @@ fn lights(view: &mut Gd<Node>, local: Vector3) -> Vec<Light> {
 /// A folded shadow proxy stays up until its last shown or shadow-only member leaves.
 fn mark(node: &mut Gd<Node3D>, mut on: bool) {
     node.set_meta("shadow_on", &on.to_variant());
+    if !node.has_meta("shadow_proxy") {
+        return;
+    }
     let Ok(mut proxy) = node.get_meta("shadow_proxy").try_to::<Gd<Node3D>>() else {
         return;
     };
