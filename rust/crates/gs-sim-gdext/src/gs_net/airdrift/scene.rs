@@ -402,6 +402,7 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _track_of(this: Gd<Self>, id: StringName) -> i64 {
+        let _entered = crate::stock::entered(&this, "_track_of");
         let mut bridge = this.upcast::<Object>();
         obj(&bridge, "game").map_or(0, |game| {
             super::joins::track(&mut bridge, &game, &id.to_variant())

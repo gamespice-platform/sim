@@ -91,9 +91,9 @@ fn notice(bridge: &Obj, id: i64, message: &str, everyone: bool) {
     write_text(&mut w, message, 256);
     let body = PackedByteArray::from(w.bytes.as_slice());
     if everyone {
-        broadcast(bridge, 8, &body);
+        broadcast(bridge, 7, &body);
     } else {
-        tell(bridge, peer(bridge, id), 7, &body);
+        tell(bridge, peer(bridge, id), 8, &body);
     }
 }
 fn micros(v: Option<Variant>) -> i64 {

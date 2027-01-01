@@ -314,18 +314,22 @@ impl GSSimPlaylotNet {
     }
     #[func(gd_self)]
     fn _style_index(this: Gd<Self>, style_id: StringName) -> i64 {
+        let _entered = crate::stock::entered(&this, "_style_index");
         join::style_index(&mut this.upcast(), &style_id)
     }
     #[func(gd_self)]
     fn _style_id(this: Gd<Self>, index: i64) -> StringName {
+        let _entered = crate::stock::entered(&this, "_style_id");
         join::style(&mut this.upcast(), index)
     }
     #[func(gd_self)]
     fn _build_entity(this: Gd<Self>, player: Obj, peer_id: i64) -> Option<Obj> {
+        let _entered = crate::stock::entered(&this, "_build_entity");
         join::build(&mut this.upcast(), &player, peer_id)
     }
     #[func(gd_self)]
     fn _release_entity(this: Gd<Self>, session_id: i64) {
+        let _entered = crate::stock::entered(&this, "_release_entity");
         join::release(&mut this.upcast(), session_id)
     }
     #[func(gd_self)]

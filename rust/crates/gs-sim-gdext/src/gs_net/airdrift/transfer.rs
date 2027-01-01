@@ -289,10 +289,12 @@ impl GSSimAirdriftNet {
     }
     #[func(gd_self)]
     fn _map_admit(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_map_admit");
         peer(&mut this.upcast(), peer_id, true)
     }
     #[func(gd_self)]
     fn _map_forget(this: Gd<Self>, peer_id: i64) {
+        let _entered = crate::stock::entered(&this, "_map_forget");
         peer(&mut this.upcast(), peer_id, false)
     }
     #[func(gd_self)]
