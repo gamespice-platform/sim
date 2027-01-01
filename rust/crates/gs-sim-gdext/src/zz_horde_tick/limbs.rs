@@ -12,6 +12,10 @@ use crate::{
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 
+/// Entity ids are `kind * ENTITY_STRIDE + n` (GSEntity); a zombie's kind is an NPC's.
+const ENTITY_STRIDE: i64 = 1_000_000_000_000;
+const ZOMBIE: i64 = 2;
+
 static HORDE: Stock = Stock::new(
     "zz_horde.gd",
     &["limb_hit", "limb_damage", "npc_for_entity"],
@@ -267,6 +271,51 @@ impl GSSimZzHordeTick {
             } else {
                 hit(&mut horde, &shot);
             }
+        }
+    }
+
+    /// gs-combat's applied damage as the game's `hit_landed`, for a survivor hitting a zombie. A refused hit and one
+    /// that took nothing (a dead body, an immune zombie) did not land.
+    #[func]
+    fn on_hit_landed(shot: Obj, mut game: Obj) {
+        crate::calls::hit("GSSimZzHordeTick.on_hit_landed");
+        let victim = int(&shot, "victim");
+        if !flag(&game, "authoritative")
+            || flag(&shot, "refused")
+            || num(&shot, "health_lost") <= 0.
+            || victim / ENTITY_STRIDE != ZOMBIE
+        {
+            return;
+        }
+        let Some(player) = player_for_entity(&mut game, int(&shot, "attacker")) else {
+            return;
+        };
+        let by = StringName::from(&player.get("player_id").stringify());
+        if by.is_empty() {
+            return;
+        }
+        let head = shot.get("hit_group").stringify() == "head";
+        game.emit_signal(
+            "hit_landed",
+            vslice![
+                by,
+                victim,
+                shot.get("health_lost"),
+                shot.get("point"),
+                shot.get("lethal"),
+                head
+            ],
+        );
+    }
+
+    /// The side a hit's attacker or victim is on: every zombie is infected (2), everything else a survivor (1).
+    #[func]
+    fn side_of(entity: i64) -> i64 {
+        crate::calls::hit("GSSimZzHordeTick.side_of");
+        if entity / ENTITY_STRIDE == ZOMBIE {
+            2
+        } else {
+            1
         }
     }
 }
