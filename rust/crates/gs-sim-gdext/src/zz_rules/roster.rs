@@ -1,4 +1,5 @@
 //! Stand-ins fill the configured roster. A person joining displaces the newest stand-in first.
+use super::GSSimZzRules;
 use super::{Obj, flag, int, obj};
 use crate::stock::Stock;
 use godot::prelude::*;
@@ -151,7 +152,7 @@ pub(super) fn fill(module: &mut Obj) {
 }
 
 #[godot_api(secondary)]
-impl super::GSSimZzRules {
+impl GSSimZzRules {
     /// The stand-ins brought to the quota now, for a check that cannot wait for the module's own clock.
     #[func]
     fn fill_round(mut module: Obj) {

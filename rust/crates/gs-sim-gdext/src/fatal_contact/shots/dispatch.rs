@@ -8,6 +8,7 @@ use crate::world::GSSimWorld;
 use godot::builtin::AnyDictionary;
 use godot::classes::World3D;
 use godot::prelude::*;
+use super::GSSimFcShots;
 
 type Obj = Gd<Object>;
 static WORLD: Stock = Stock::new(
@@ -573,7 +574,7 @@ pub(crate) fn hear(shots: &Obj, effects: Option<Obj>, guard: Option<Obj>, game: 
 }
 
 #[godot_api(secondary)]
-impl super::GSSimFcShots {
+impl GSSimFcShots {
     #[func]
     fn bind_exporter(shots: Obj, mut guns: Obj) {
         link(&shots, &mut guns)

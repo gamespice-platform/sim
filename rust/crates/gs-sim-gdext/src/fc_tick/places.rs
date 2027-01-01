@@ -1,5 +1,6 @@
 //! The same FC volume rows feed the motor batch, roster turns and individual prediction.
 use crate::stock::Stock;
+use crate::volumes::GSSimVolumes;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
@@ -369,7 +370,7 @@ pub(crate) fn send(
 }
 
 #[godot_api(secondary)]
-impl crate::volumes::GSSimVolumes {
+impl GSSimVolumes {
     #[func]
     fn build_fc(mut pre: Obj, map: Obj) -> bool {
         build(&mut pre, &map)

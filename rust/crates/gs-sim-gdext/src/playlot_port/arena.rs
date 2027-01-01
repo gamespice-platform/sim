@@ -3,6 +3,7 @@
 
 use godot::prelude::*;
 
+use super::server::GSSimPlaylotArenaNode;
 use super::{child, flag, object};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
@@ -156,7 +157,7 @@ pub(super) fn burn(game: &Obj, victim: &StringName, amount: f64) -> bool {
 }
 
 #[godot_api(secondary)]
-impl super::server::GSSimPlaylotArenaNode {
+impl GSSimPlaylotArenaNode {
     /// Hurts `victim` and returns the `GSDamage`, judged and applied; null while the arena is off or for somebody it holds
     /// no health for. `admin` (slay, slap) also hurts a player who is still loading.
     #[func(gd_self)]

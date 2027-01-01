@@ -1,5 +1,6 @@
 //! The FPS motor's 19 tick values, 65 move values and per-state input.
 //! The motor keeps both rows until the tunable revision or the speed scale changes.
+use crate::fps_glue::GSSimFpsSettle;
 use crate::motor_state::GSSimMotorState;
 use crate::roster_tick::{consts_of, vec3};
 use crate::stock::Stock;
@@ -423,7 +424,7 @@ pub(crate) fn input(m: &mut Obj, state: &Obj, command: &Obj, delta: f64, out: &m
 }
 
 #[godot_api(secondary)]
-impl crate::fps_glue::GSSimFpsSettle {
+impl GSSimFpsSettle {
     #[func]
     fn fill(
         &self,
@@ -471,7 +472,7 @@ impl crate::fps_glue::GSSimFpsSettle {
 }
 
 #[godot_api(secondary)]
-impl crate::fps_glue::GSSimFpsSettle {
+impl GSSimFpsSettle {
     #[func]
     fn tunables(&self, mut motor: Obj) -> PackedFloat64Array {
         tick(&mut motor)

@@ -1,6 +1,7 @@
 //! Static brush geometry, shared by the volume sweep, the player's water and
 //! ladder lists and queries against a single brush.
 
+use crate::map_volumes::GSSimMapVolumes;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_volumes::brushes::{COLUMN_SLACK, Plane as Side, boxed, touches_segment};
@@ -285,7 +286,7 @@ pub(crate) fn push(world: &mut Obj) {
 }
 
 #[godot_api(secondary)]
-impl crate::map_volumes::GSSimMapVolumes {
+impl GSSimMapVolumes {
     #[func]
     fn brush_boxes(volume: Obj) -> Array<Aabb> {
         stock_boxes(&volume)

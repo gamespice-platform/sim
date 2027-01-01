@@ -2,6 +2,7 @@
 //! same fields the script keeps; the script's own method is called only where something changed (a setting, a
 //! weapon, a mind, a map) or where a game's class replaces it.
 
+use crate::brain::GSSimBotMind;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
@@ -972,7 +973,7 @@ pub(crate) fn pickup_answer(ask: &Callable) -> VarArray {
 }
 
 #[godot_api(secondary)]
-impl crate::brain::GSSimBotMind {
+impl GSSimBotMind {
     #[func(gd_self)]
     fn stock_marks(_this: Gd<Self>, mut brain: Obj, world: Obj, world_id: i64) -> i64 {
         stock_marks(&mut brain, &world, world_id, 2048)

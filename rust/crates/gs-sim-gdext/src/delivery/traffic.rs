@@ -94,7 +94,7 @@ pub(super) fn traffic(road: &mut Obj, tick: i64, rate: i64, trucks: PackedVector
 }
 
 #[godot_api(secondary)]
-impl super::tick::GSSimDeliveryTick {
+impl GSSimDeliveryTick {
     #[func]
     fn road_samples(mut road: Obj) -> Variant {
         let _entered = crate::stock::entered(&road, "road_native");
@@ -110,6 +110,7 @@ use godot::prelude::*;
 
 use crate::names::{held, names, read_dict};
 use crate::road::GSSimRoad;
+use super::tick::GSSimDeliveryTick;
 
 names!(Keys {
     drivers,
