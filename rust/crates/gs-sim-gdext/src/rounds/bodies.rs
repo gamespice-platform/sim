@@ -481,7 +481,9 @@ impl GSSimRoundFrame {
         match marker {
             None if !wanted => {}
             Some(mut marker) if wanted => {
-                marker.set(&self.n.local_view, &local.to_variant());
+                if field::<bool>(&marker.clone().upcast(), &self.n.local_view) != Some(local) {
+                    marker.set(&self.n.local_view, &local.to_variant());
+                }
                 marker.set_global_position(at);
                 #[cfg(any(
                     feature = "playlot",

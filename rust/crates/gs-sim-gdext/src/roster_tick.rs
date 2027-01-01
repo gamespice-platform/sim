@@ -65,7 +65,7 @@ names! {
     _body_node, _capsule, _ev_side, event_entity, _last_modifiers, observe_stats, stats, _stats_previous,
     // A state and a command.
     _f, surface, modifiers, airborne_time, tick, pitch, ground_ticks, sprinting, stamina, stamina_exhausted,
-    stamina_delay_left, batch_dirty, mark_dirty, buttons, r#move, yaw,
+    stamina_delay_left, batch_dirty, buttons, r#move, yaw,
     // Tunables and surfaces.
     can_noclip, collision_mask, revision, stamina_enabled, stamina_drain, sprint_load_drain, stamina_recover,
     stamina_resume_at, stamina_exhaust_delay, can_sprint, can_crouch, can_walk, pitch_min, pitch_max,
@@ -1015,7 +1015,7 @@ impl GSSimRosterTick {
             to[CROUCH] = s.f.as_slice()[CROUCH];
             put(previous, &k._f, pf);
             if field::<bool>(previous, &k.batch_dirty) == Some(false) {
-                previous.call(&k.mark_dirty, &[]);
+                crate::map_warp::stale(previous);
             }
         }
         put(c, &k._before_f, s.f.clone());

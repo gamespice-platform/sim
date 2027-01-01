@@ -33,7 +33,7 @@ names! {
     player, identity, controller, state, health, hitboxes, arsenal, last_state_tick, predicted, is_authoritative,
     _changed_groups, _no_state_mirror, _state_bind_queued, _was_dead, _bind_state_mirror, first_state_applied,
     _f, position, pitch, crouch_fraction, crouch_held, stamina, stamina_exhausted, stamina_delay_left, modifiers,
-    batch_dirty, mark_dirty, global_position, enabled, disabled, armour, alive, note_respawn, make_dead,
+    batch_dirty, global_position, enabled, disabled, armour, alive, note_respawn, make_dead,
     net_position, net_velocity, net_yaw, net_pitch, net_crouch, net_flags, net_modifiers, net_timers2, net_exact,
     net_health, net_armour, net_alive,
     net_slot, net_fire_mode, net_fitted, net_magazine, net_reserve, net_weapon, net_carry, net_carry_hi,
@@ -286,7 +286,10 @@ impl GSSimFcNetApply {
             put(state, &k.stamina_delay_left, f64::from(e[13]));
         }
         if !truth(state, &k.batch_dirty) {
-            state.call(&k.mark_dirty, &[]);
+            #[cfg(feature = "motor")]
+            crate::map_warp::stale(state);
+            #[cfg(not(feature = "motor"))]
+            state.call("mark_dirty", &[]);
         }
         put(state, &k.crouch_held, held);
         copy(net, &k.net_pitch, state, &k.pitch);
