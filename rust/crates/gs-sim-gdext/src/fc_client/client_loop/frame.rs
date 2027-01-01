@@ -24,6 +24,7 @@ impl Inner {
         let started = usec();
         self.shed(client, started);
         self.menus(client);
+        self.warm_rest(client);
         if let Some(knives) =
             alive::<Object>(client, &k.game).and_then(|g| alive::<Object>(&g, &k.knives))
         {

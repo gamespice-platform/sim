@@ -46,7 +46,7 @@ names!(Keys {
     fade_from = "_fade_from", fade_len = "_fade_len", fade_pivot = "_fade_pivot",
     lifetime, fade, hold_walls, collision_mask, drive_time, drive_strength,
     reach, keep_joined, brake, cone_brake, smooth, seeded, yarded,
-    enabled, add_usec, ragdoll,
+    enabled, ragdoll,
     style, reaction, topple = "_topple", topple_pivot = "_topple_pivot", settled_now,
     plank_pivot = "_plank_pivot", plank_time = "_plank_time", plank_let_go_up, size, local_centre,
     settle_time, max_sim_time,
@@ -181,10 +181,9 @@ impl INode for GSSimRagdollYard {
         }
         self.residents = residents;
         self.waiting = waiting;
-        if let (Some(since), Some(cost)) = (since, self.cost.as_mut()) {
+        if let (Some(since), Some(cost)) = (since, self.cost.as_ref()) {
             let spent = Time::singleton().get_ticks_usec().saturating_sub(since) as i64;
-            let system = self.keys.ragdoll.to_variant();
-            cost.call(&self.keys.add_usec, &[system, spent.to_variant()]);
+            crate::frame_charge::add_usec(cost, &self.keys.ragdoll, spent, "");
         }
     }
 

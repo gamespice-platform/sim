@@ -638,12 +638,10 @@ fn weapons(game: &mut Obj) -> bool {
             let resolving =
                 crate::zz_arms::GSSimZzArms::step(walk, node, ui, int(game, "_tick"), gate);
             if resolving > 0
-                && let Some(mut costs) = kept(&COSTS, "GSFrameCost")
+                && let Some(costs) = kept(&COSTS, "GSFrameCost")
             {
-                costs.call(
-                    "add_usec",
-                    vslice![StringName::from("zz.weapons.resolve"), resolving],
-                );
+                let system = StringName::from("zz.weapons.resolve");
+                crate::frame_charge::add_usec(&costs, &system, resolving, "");
             }
             return true;
         }

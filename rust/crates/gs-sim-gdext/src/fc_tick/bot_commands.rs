@@ -144,14 +144,9 @@ impl GSSimFcBotTick {
             float(&bots.get("recoil_control")),
         );
         if let Some(pilot) = timed {
-            self.script("cost").call(
-                "add_usec",
-                &[
-                    StringName::from("surf_pilot").to_variant(),
-                    (int(&pilot.get("steer_usec")) - steered).to_variant(),
-                    "bots' rides".to_variant(),
-                ],
-            );
+            let spent = int(&pilot.get("steer_usec")) - steered;
+            let system = StringName::from("surf_pilot");
+            crate::frame_charge::add_usec(&self.script("cost"), &system, spent, "bots' rides");
         }
         let aims = native.bind().tallies();
         let (aimed, scripted) = (i64::from(aims.x), i64::from(aims.y));

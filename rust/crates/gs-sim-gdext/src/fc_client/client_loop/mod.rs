@@ -14,6 +14,7 @@ mod step;
 mod spawn;
 mod sway;
 pub(crate) mod tick_cost;
+mod warm;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -72,6 +73,9 @@ names!(Names {
     _feet_asked, _bind_feet, is_server, delay_ticks,
     // FcFrameProbe.
     report_frames, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
+    // The warm-up after the cover.
+    _warm_rest_on, _killer_arms_pov, _building_arms, _stage_art, warm_arms, warm_killers, warm_held, board, warm,
+    scoreboard_warm, _game, match_node, scoreboard, _records, _warmed, present, spectating,
     // The networked client's tick, and the held sprite.
     _tick, projectiles, _live, air, bullet_mirrors, count, _world, combat, _behaviours,
     tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, _local_inputs,
@@ -264,6 +268,7 @@ pub(super) struct Inner {
     launch_action: RefCell<StringName>,
     /// What the sides' bodies were last worked out from.
     sides: RefCell<Option<bodies::Sides>>,
+    warm: warm::Warm,
 }
 
 #[derive(GodotClass)]
@@ -303,6 +308,7 @@ impl GSSimFcClientLoop {
                     launch_wait: Cell::new(0),
                     launch_action: RefCell::default(),
                     sides: RefCell::new(None),
+                    warm: warm::Warm::default(),
                 }));
             }
             Err(why) => {

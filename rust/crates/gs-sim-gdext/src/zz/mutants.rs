@@ -19,6 +19,7 @@ pub(super) const GRAVITY: f64 = 20.0;
 names!(Names {
     blame = "_blame",
     angry = "_angry",
+    areas,
     beam,
     bile,
     charge_from = "_charge_from",
@@ -42,6 +43,7 @@ names!(Names {
     goo_trail,
     grudge = "_grudge",
     guns = "_guns",
+    hazards,
     heard = "_heard",
     hover,
     hover_velocity,

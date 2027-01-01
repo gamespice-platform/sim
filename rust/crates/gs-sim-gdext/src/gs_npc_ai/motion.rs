@@ -1,7 +1,7 @@
 //! How the stock AI brain moves its body: the path point it walks to, the crowd it keeps apart from, the turn of its view,
 //! and the walk it keeps up between thoughts. A hook the brain's own class overrides is called; everything else is here.
 
-use godot::classes::{Engine, Node};
+use godot::classes::{Engine, Node, Node3D};
 use godot::prelude::*;
 use gs_sim_npcai::{chance, steer};
 
@@ -10,7 +10,7 @@ use super::sched::{self, GSSimNpcAiSched};
 use super::{character, npc};
 use crate::crowd::GSSimCrowdGrid;
 use crate::gs_npc::director;
-use crate::names::{held, names, read, write};
+use crate::names::{alive, held, names, read, read_array, write};
 use crate::npc_steer::{face_any, godot_vec, halt_any, math, step_any};
 use crate::stock::Stock;
 
@@ -18,6 +18,7 @@ const NOWHERE: Vector3 = director::NOWHERE;
 
 names!(Keys {
     all_npcs,
+    armed_npcs,
     asked_goal = "_asked_goal",
     avoid_find = "_find_avoider",
     avoid_node = "_avoid_node",
@@ -43,6 +44,7 @@ names!(Keys {
     face,
     facing_at_tick = "_facing_at_tick",
     frame = "_frame",
+    game,
     grid,
     halt,
     instance_id,
@@ -127,6 +129,8 @@ const STEER_GOAL: u32 = 1 << 14;
 const CROWD_CELL: f64 = 4.0;
 
 static ROSTER: Stock = Stock::new("gs_npc_spawner.gd", &["all_npcs"]);
+/// The sandbox's director: its NPCs are props, listed in its game's `armed_npcs`.
+static SANDBOX: Stock = Stock::new("playlot_npc_world.gd", &["npcs_near", "all_npcs"]);
 
 static BRAIN: Stock = Stock::new(
     "gs_npc_ai_brain.gd",
@@ -566,6 +570,16 @@ fn neighbours_here(k: &Keys, b: &Gd<Object>, radius: f64) -> Vec<Vector3> {
             .filter(|at| f64::from(here.distance_to(*at)) <= radius * 2.)
             .collect();
     }
+    if SANDBOX.extends(&director) && SANDBOX.own(&director) == 0 {
+        let here = npc::position(&npc);
+        let me = read::<i64>(&npc, &k.instance_id);
+        return armed(k, &director)
+            .into_iter()
+            .filter(|(at, _)| f64::from(at.distance_to(here)) <= radius * 2.0)
+            .filter(|(_, other)| read::<i64>(other, &k.instance_id) != me)
+            .map(|(_, other)| npc::position(&other))
+            .collect();
+    }
     let args = [
         npc::position(&npc).to_variant(),
         (radius * 2.0).to_variant(),
@@ -582,6 +596,20 @@ fn neighbours_here(k: &Keys, b: &Gd<Object>, radius: f64) -> Vec<Vector3> {
         .filter_map(|v| v.try_to::<Gd<Object>>().ok())
         .filter(|o| read::<i64>(o, &k.instance_id) != me)
         .map(|o| npc::position(&o))
+        .collect()
+}
+
+/// The armed NPCs of a sandbox director's game, each with where its entity stands.
+fn armed(k: &Keys, director: &Gd<Object>) -> Vec<(Vector3, Gd<Object>)> {
+    let Some(game) = held::<Object>(director, &k.game) else {
+        return Vec::new();
+    };
+    read_array(&game, &k.armed_npcs)
+        .iter_shared()
+        .filter_map(|entity| entity.try_to::<Gd<Object>>().ok())
+        .filter(Gd::is_instance_valid)
+        .filter_map(|entity| entity.try_cast::<Node3D>().ok())
+        .filter_map(|entity| Some((entity.get_global_position(), alive(&entity, &k.npc)?)))
         .collect()
 }
 
@@ -688,6 +716,13 @@ fn refilled(k: &Keys, crowd: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
 fn everyone(k: &Keys, mut director: Gd<Object>) -> Vec<Gd<Object>> {
     if ROSTER.own(&director) == 0 {
         return npc::living(&director);
+    }
+    if SANDBOX.extends(&director) && SANDBOX.own(&director) == 0 {
+        return armed(k, &director)
+            .into_iter()
+            .map(|(_, npc)| npc)
+            .filter(npc::is_alive)
+            .collect();
     }
     let all = director.call(&k.all_npcs, &[]);
     all.try_to::<AnyArray>()

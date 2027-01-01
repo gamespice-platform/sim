@@ -62,6 +62,19 @@ fn table(of: &Gd<Script>, name: &str) -> VarDictionary {
     of.get(name).try_to::<VarDictionary>().unwrap_or_default()
 }
 
+/// `GSFrameCost.add_usec`, for native code that holds the script.
+pub(crate) fn add_usec(script: &Gd<Object>, system: &StringName, usec: i64, what: &str) {
+    if !script.get("enabled").booleanize() {
+        return;
+    }
+    if script.get("trace").booleanize() {
+        let now = Time::singleton().get_ticks_usec() as i64;
+        trace(system.to_string(), now - usec, usec);
+    }
+    let table = |name: &str| script.get(name).try_to::<VarDictionary>().unwrap_or_default();
+    GSSimFrameCost::charge(table("_rows"), table("_what"), system.clone(), usec, what.into());
+}
+
 /// What one frame reported: its systems, queries and spans, empty while reporting is off.
 pub(crate) fn drain(script: &Gd<Script>) -> [VarDictionary; 3] {
     let on = |name: &str| script.get(name).booleanize();

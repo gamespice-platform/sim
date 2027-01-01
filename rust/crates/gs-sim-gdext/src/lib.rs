@@ -296,6 +296,7 @@ mod fps_rows;
 #[allow(dead_code)]
 mod fps_state;
 mod fps_style;
+mod frame_charge;
 mod fx_graphics;
 mod fx_sweep;
 mod fx_weather;

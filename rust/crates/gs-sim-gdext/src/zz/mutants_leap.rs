@@ -201,6 +201,27 @@ pub(super) fn rider_driven(s: &Special, pressed: i64) -> bool {
     true
 }
 
+/// `ZzGame.nearest_hazard`; a game that answers it itself is asked.
+fn hazard_near(s: &Special, mut game: Gd<Object>, at: Vector3, radius: f64) -> Vector3 {
+    #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
+    {
+        use crate::stock::Stock;
+        static GAME: Stock = Stock::new("zz_game.gd", &["nearest_hazard"]);
+        if GAME.extends(&game) && GAME.own(&game) == 0 {
+            return held::<Object>(&game, &s.m.hazards).map_or(Vector3::INF, |hazards| {
+                let areas = crate::names::read_dict(&hazards, &s.m.areas);
+                crate::zz_team::GSSimZzTeam::nearest_hazard(areas, "heal".into(), at, radius)
+            });
+        }
+    }
+    game.call(
+        &s.m.nearest_hazard,
+        &[at.to_variant(), radius.to_variant()],
+    )
+    .try_to()
+    .unwrap_or(Vector3::INF)
+}
+
 /// Steers the survivor it rides: away from the others, towards commons and hazards, or where its player says.
 pub(super) fn rider_holding(s: &Special) {
     let z = s.z;
@@ -237,12 +258,7 @@ pub(super) fn rider_holding(s: &Special) {
     }
     let hazard = s
         .game()
-        .and_then(|mut game| {
-            game.call(&s.m.nearest_hazard, &[at.to_variant(), 15.0.to_variant()])
-                .try_to::<Vector3>()
-                .ok()
-        })
-        .unwrap_or(Vector3::INF);
+        .map_or(Vector3::INF, |game| hazard_near(s, game, at, 15.0));
     if hazard != Vector3::INF {
         pull += norm(flat(hazard - at)) * 1.5;
     }

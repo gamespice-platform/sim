@@ -167,10 +167,7 @@ impl Probe {
             let system = StringName::from(format!("arena.{section}").as_str());
             match &mut cost.rows {
                 Some(rows) => bump::<3>(rows, &system, spent),
-                None => {
-                    let args = [system.to_variant(), spent.to_variant()];
-                    cost.script.call("add_usec", &args);
-                }
+                None => crate::frame_charge::add_usec(&cost.script, &system, spent, ""),
             }
         }
         self.tally(section, spent);

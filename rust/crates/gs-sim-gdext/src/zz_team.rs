@@ -263,7 +263,7 @@ impl GSSimZzTeam {
     /// The nearest to `at` within `radius` metres of a game's hazard `areas` (id -> {kind, at}) of any kind but
     /// `harmless`; infinite for none.
     #[func]
-    fn nearest_hazard(
+    pub(crate) fn nearest_hazard(
         areas: AnyDictionary,
         harmless: StringName,
         at: Vector3,
