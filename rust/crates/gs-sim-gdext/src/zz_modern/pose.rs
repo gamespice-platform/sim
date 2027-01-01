@@ -224,7 +224,7 @@ fn set_keys(pose: &Gd<impl Inherits<Object>>, index: i64, name: &str) {
         let rot = key.at(2).to::<Vector3>();
         rows.push(key.at(0).try_to_relaxed::<f64>().unwrap_or_default());
         for component in [pos.x, pos.y, pos.z, rot.x, rot.y, rot.z] {
-            rows.push(component.into());
+            rows.push(f64::from(component));
         }
     }
     kernel.bind_mut().set_keys(index, rows);

@@ -431,20 +431,12 @@ fn mouse(control: &mut View, event: Event) {
         view.set("_pad", &false.to_variant());
         if flag(&view, "_dragging") {
             let rel = motion.get_relative();
-            view.set(
-                "_drag_moved",
-                &(num(&view, "_drag_moved") + rel.length() as f64).to_variant(),
-            );
-            view.set(
-                "_yaw_to",
-                &(num(&view, "_yaw_to") - rel.x as f64 * 0.008).to_variant(),
-            );
-            view.set(
-                "_pitch_to",
-                &(num(&view, "_pitch_to") - rel.y as f64 * 0.006)
-                    .clamp(-0.9, 0.9)
-                    .to_variant(),
-            );
+            let moved = num(&view, "_drag_moved") + rel.length() as f64;
+            view.set("_drag_moved", &moved.to_variant());
+            let yaw = num(&view, "_yaw_to") - rel.x as f64 * 0.008;
+            view.set("_yaw_to", &yaw.to_variant());
+            let pitch = (num(&view, "_pitch_to") - rel.y as f64 * 0.006).clamp(-0.9, 0.9);
+            view.set("_pitch_to", &pitch.to_variant());
             control.accept_event();
             return;
         }

@@ -5,7 +5,7 @@
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, Variant};
 use godot::meta::error::ConvertError;
 use godot::meta::shape::GodotShape;
-use godot::meta::{AsArg, ByValue, FromGodot, GodotConvert, GodotImmutable, ToGodot};
+use godot::meta::{AsArg, FromGodot, GodotConvert, GodotImmutable, ToGodot};
 
 /// A `#[func]` parameter whose type `#[opt]` refuses a default for: a dictionary, a Variant or an object. The script sees
 /// the plain type.
@@ -21,7 +21,8 @@ impl<T: GodotConvert> GodotConvert for Opt<T> {
 }
 
 impl<T: ToGodot> ToGodot for Opt<T> {
-    type Pass = ByValue;
+    /// `ByValue`, which the binding does not export.
+    type Pass = <i64 as ToGodot>::Pass;
 
     fn to_godot(&self) -> Self::Via {
         self.0.to_godot_owned()

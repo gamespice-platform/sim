@@ -164,7 +164,7 @@ fn points(mechanics: &mut Obj) -> AnyArray {
             let origin = crate::map_entities::origin(&mut entity, &logic);
             #[cfg(not(feature = "movers"))]
             let origin = entity.call("origin", vslice![logic]).to::<Vector3>();
-            out.push(&vdict!{"name"=>entity.get("targetname"),"origin"=>origin,"enabled"=>entity.get("enabled")}.to_variant());
+            out.push(&vdict!{"name"=>&entity.get("targetname"),"origin"=>origin,"enabled"=>&entity.get("enabled")}.to_variant());
         }
     }
     out.upcast_any_array()
