@@ -753,7 +753,7 @@ impl GSSimStatFeed {
 
     /// A shot fired and whether it landed; how many counters were filed (0 to 2).
     #[func(gd_self)]
-    fn outcome_of(this: Gd<Self>, shot: Variant) -> i64 {
+    pub(crate) fn outcome_of(this: Gd<Self>, shot: Variant) -> i64 {
         crate::calls::hit("GSSimStatFeed.outcome_of");
         let Some(mut shot) = object(&shot) else {
             return 0;
@@ -788,7 +788,7 @@ impl GSSimStatFeed {
 
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn hit(
+    pub(crate) fn hit(
         this: Gd<Self>,
         shooter: Variant,
         victim: Variant,

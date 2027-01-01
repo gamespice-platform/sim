@@ -45,7 +45,7 @@ fn entity(arena: &mut Obj, id: &StringName) -> i64 {
         .map_or(0, |mut table| crate::gs_entity::id_for_key(&mut table, id))
 }
 
-fn health(arena: &mut Obj, id: &StringName) -> Option<Obj> {
+pub(super) fn health(arena: &mut Obj, id: &StringName) -> Option<Obj> {
     if ARENA.own(arena) & 2 != 0 {
         return object(&arena.call("health_of", &[id.to_variant()]));
     }

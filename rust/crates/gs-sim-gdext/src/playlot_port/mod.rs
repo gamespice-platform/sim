@@ -31,6 +31,7 @@ mod buttons;
 ))]
 mod client;
 mod crowd;
+mod damage;
 #[cfg(all(
     feature = "killview",
     feature = "motor",

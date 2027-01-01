@@ -64,6 +64,55 @@ pub(crate) fn refuse(damage: &mut Obj, why: &str) {
     damage.set("amount", &0.0_f64.to_variant());
 }
 
+/// `GSCombatManager.health_of`.
+pub(crate) fn health_of(combat: &mut Obj, entity: i64) -> Option<Obj> {
+    static COMBAT: Stock = Stock::new("gs_combat_base.gd", &["health_of"]);
+    if !COMBAT.extends(combat) || COMBAT.own(combat) != 0 {
+        return combat.call("health_of", vslice![entity]).try_to().ok();
+    }
+    table(combat, "_healths")?
+        .get(&entity.to_variant())?
+        .try_to()
+        .ok()
+}
+
+/// One pulse of a damaging effect on an entity's health, past the resolver: an effect was judged when it was put on. A kind
+/// `combat` does not know is made up with that id. A lethal pulse is told as `entity_killed`.
+pub(crate) fn pulse(
+    combat: &mut Obj,
+    entity: i64,
+    amount: f64,
+    kind: &StringName,
+    source: i64,
+    tick: &Variant,
+) {
+    let Some(mut health) = health_of(combat, entity) else {
+        return;
+    };
+    let mut damage_type = crate::gs_combat::direct::kind(combat, kind.clone());
+    if damage_type.is_nil() {
+        let Ok(mut class) = godot::tools::try_load::<godot::classes::Script>(
+            "res://addons/gs_combat/core/gs_damage_type.gd",
+        ) else {
+            return;
+        };
+        let Ok(mut created) = class.call("new", &[]).try_to::<Obj>() else {
+            return;
+        };
+        created.set("id", &kind.to_variant());
+        damage_type = created.to_variant();
+    }
+    let Some(mut damage) = crate::gs_combat::direct::make(source, entity, amount, damage_type)
+    else {
+        return;
+    };
+    damage.set("tick", tick);
+    crate::gs_combat::resolve::bullets::health_hit(&mut health, &mut damage, entity);
+    if damage.get("lethal").booleanize() {
+        combat.emit_signal("entity_killed", vslice![entity, damage]);
+    }
+}
+
 /// `GSGameModule.can_peer_be_harmed`.
 fn peer_harmed(module: &mut Obj, peer: i64) -> bool {
     if MODULE.own(module) != 0 {

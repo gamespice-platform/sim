@@ -541,6 +541,28 @@ impl GSSimPlaylotNet {
         broadcast(&this.upcast(), 13, &body);
     }
 
+    /// The arena's `health_changed`, to everybody.
+    #[func(gd_self)]
+    #[allow(clippy::cast_possible_truncation)] // what the script's `int()` does
+    fn on_health_changed(
+        this: Gd<Self>,
+        player_id: StringName,
+        health: f64,
+        armour: f64,
+        by: StringName,
+    ) {
+        crate::calls::hit("GSSimPlaylotNet.on_health_changed");
+        let body = wire::combat(
+            session(&player_id),
+            health as i64,
+            armour as i64,
+            session(&by),
+            false,
+            None,
+        );
+        broadcast(&this.upcast(), 13, &body);
+    }
+
     #[func(gd_self)]
     fn broadcast_match(
         this: Gd<Self>,
