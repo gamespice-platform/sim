@@ -96,6 +96,12 @@ impl GSSimBotContactTable {
         });
     }
 
+    /// Runs `f` on the rows' "view already written" marks, under the views' lock.
+    pub(crate) fn with_synced<T>(&self, f: impl FnOnce(&mut Vec<bool>) -> T) -> T {
+        let mut index = self.index.lock().unwrap_or_else(PoisonError::into_inner);
+        f(&mut index.synced)
+    }
+
     #[func]
     fn reset_index(&self) {
         crate::calls::hit("GSSimBotContactTable.reset_index");
@@ -117,7 +123,7 @@ impl GSSimBotContactTable {
     }
 
     #[func]
-    fn row_of(&self, id: i64) -> i64 {
+    pub(crate) fn row_of(&self, id: i64) -> i64 {
         crate::calls::hit("GSSimBotContactTable.row_of");
         let index = self.index.lock().unwrap_or_else(PoisonError::into_inner);
         index.by_id.get(&id).map_or(-1, |&row| row as i64)

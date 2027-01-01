@@ -134,14 +134,14 @@ impl GSSimRosterSetup {
     }
 
     /// Reads the thinking bots for `GSSimBotContacts.setup_plan` and `setup_views` ([method ids], [method rows],
-    /// [method flags], [method turns], [method last]) and marks their brains planned for [param gen]. [param index] is the
-    /// contact table's row by player id; a bot that is not in it moves from [method thinking] to [method standing].
+    /// [method flags], [method turns], [method last]) and marks their brains planned for [param gen]. [param table] gives the
+    /// contact row by player id; a bot that is not in it moves from [method thinking] to [method standing].
     #[func]
     pub(crate) fn gather(
         &mut self,
         minds: AnyArray,
         players: AnyArray,
-        index: AnyDictionary,
+        table: Gd<crate::bot_contact_table::GSSimBotContactTable>,
         plan: i64,
     ) {
         crate::calls::hit("GSSimRosterSetup.gather");
@@ -154,7 +154,7 @@ impl GSSimRosterSetup {
         for i in std::mem::take(&mut self.thinking) {
             let found = pair(&minds, &players, i as usize).and_then(|(mind, bot)| {
                 let id = field::<i64>(&bot, &self.k.player_id)?;
-                let row = index.get(id)?.try_to::<i64>().ok()?;
+                let row = table.bind().row_of(id);
                 (row >= 0).then_some((mind, bot, id, row))
             });
             let Some((mind, bot, id, row)) = found else {

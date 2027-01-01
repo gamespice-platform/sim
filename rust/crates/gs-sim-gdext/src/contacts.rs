@@ -92,8 +92,8 @@ pub struct GSSimBotContacts {
     columns_resident: bool,
     /// [method fill_resident_parts]' records, put together again each call without a new buffer.
     scratch: Vec<f64>,
-    /// `GSBotContactTable._synced` and `.floats`, named once.
-    table_names: Option<(StringName, StringName)>,
+    /// `GSBotContactTable.floats`, named once.
+    floats_name: Option<StringName>,
     /// What [method setup_plan] last asked of each bot.
     plan: Plan,
     /// What [method gather] keeps between calls.
@@ -289,7 +289,7 @@ impl GSSimBotContacts {
     /// the columns; [method floats] keeps the body's view). Per bot, 1 when it moved further than [param jump] since [param last]
     /// (`Vector3.INF`: no last think; see `gs_sim_contacts::setup::teleported`), else 0. Empty,
     /// with nothing written, when the arrays do not match, a row is out of the table or the
-    /// table has no `_synced`, or no whole `floats` for a turned view.
+    /// table is not a `GSSimBotContactTable` of this size, or no whole `floats` for a turned view.
     #[func]
     pub(crate) fn setup_views(
         &mut self,
@@ -312,14 +312,18 @@ impl GSSimBotContacts {
         {
             return PackedByteArray::new();
         }
-        let (name, floats_name) = self
-            .table_names
-            .get_or_insert_with(|| (StringName::from("_synced"), StringName::from("floats")))
+        let floats_name = self
+            .floats_name
+            .get_or_insert_with(|| StringName::from("floats"))
             .clone();
-        let Ok(mut synced) = table.get(&name).try_to::<PackedByteArray>() else {
+        let Ok(columns_of) = table
+            .clone()
+            .try_cast::<crate::bot_contact_table::GSSimBotContactTable>()
+        else {
             return PackedByteArray::new();
         };
-        if synced.len() != size {
+        let mut marks = columns_of.bind().with_synced(|synced| synced.clone());
+        if marks.len() != size {
             return PackedByteArray::new();
         }
         if self.names.is_empty() {
@@ -345,7 +349,6 @@ impl GSSimBotContacts {
         let last = last.as_slice();
         let mut out = PackedByteArray::new();
         out.resize(n);
-        let marks = synced.as_mut_slice();
         let flags = self.flags.as_slice();
         let floats = self.floats.as_slice();
         let teams = self.teams.as_slice();
@@ -360,7 +363,7 @@ impl GSSimBotContacts {
         };
         for (j, (&r, obj)) in rows.iter().zip(objs.iter_mut()).enumerate() {
             let i = r as usize;
-            if marks[i] == 0 {
+            if !marks[i] {
                 // GSBotContactTable._write_view's order.
                 let f = i * ROW_FLOATS;
                 let bits = flags[i];
@@ -377,7 +380,7 @@ impl GSSimBotContacts {
                 obj.set(&k[10], &(bits & ROW_WALL_RUNNING != 0).to_variant());
                 obj.set(&k[11], &(bits & ROW_AIR_JUMP != 0).to_variant());
                 obj.set(&k[12], &floats[f + 4].to_variant());
-                marks[i] = 1;
+                marks[i] = true;
             }
             if turn[j * 3] != 0.0 {
                 obj.set(&k[6], &turn[j * 3 + 1].to_variant());
@@ -388,7 +391,7 @@ impl GSSimBotContacts {
             }
             hops[j] = u8::from(teleported(arr3(&positions[i]), arr3(&last[j]), jump));
         }
-        table.set(&name, &synced.to_variant());
+        columns_of.bind().with_synced(|synced| *synced = marks);
         if turns {
             table.set(&floats_name, &columns.to_variant());
         }

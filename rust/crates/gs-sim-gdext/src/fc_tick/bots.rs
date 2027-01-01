@@ -480,7 +480,9 @@ impl GSSimFcBotTick {
             let (Ok(minds), Ok(players), Ok(index)) = (
                 minds.try_to::<AnyArray>(),
                 players.try_to::<AnyArray>(),
-                table.get("_index").try_to(),
+                table
+                    .clone()
+                    .try_cast::<crate::bot_contact_table::GSSimBotContactTable>(),
             ) else {
                 return false;
             };

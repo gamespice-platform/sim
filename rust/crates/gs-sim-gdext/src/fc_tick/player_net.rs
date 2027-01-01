@@ -63,7 +63,7 @@ pub(crate) fn pull(net: &mut Gd<Object>) {
         && let Some(mut native) = path(net, &["FcNetPullOwn", "native"])
             .and_then(|n| n.try_cast::<crate::own_pull::GSSimOwnPull>().ok())
         && let Some(mut roles) = object(net, "FcWeaponRoles")
-        && let Some(sync) = object(net, "GSFpsNetSync")
+        && let Some(sync) = super::global("GSFpsNetSync")
     {
         net.set("_batched_tick", &(-1_i64).to_variant());
         if object(net, "player").is_some() {
@@ -73,6 +73,11 @@ pub(crate) fn pull(net: &mut Gd<Object>) {
                 .bind_mut()
                 .run(net.clone(), ids, hold, float(&sync.get("timer_scale")));
         }
+        return;
+    }
+    // The stock net has no script pull left: calling `pull` would come straight back here.
+    if stock(net, 2) {
+        godot_error!("FcPlayerNet.pull: a native part is missing; nothing was pulled");
         return;
     }
     net.call("pull", &[]);
@@ -85,7 +90,7 @@ pub(crate) fn applied(net: &mut Gd<Object>, tick: &Variant) -> bool {
     }
     let (Some(mut roles), Some(sync), Some(mirror), Ok(mut native)) = (
         object(net, "FcWeaponRoles"),
-        object(net, "GSFpsNetSync"),
+        super::global("GSFpsNetSync"),
         object(net, "FcNetStateMirror"),
         net.get("_apply")
             .try_to::<Gd<crate::fatal_contact::net_apply::GSSimFcNetApply>>(),
@@ -226,7 +231,7 @@ pub(crate) fn bind_state(net: &mut Gd<Object>) {
     let (Some(player), Some(identity), Some(sync)) = (
         object(net, "player").filter(Gd::is_instance_valid),
         object(net, "identity"),
-        object(net, "GSFpsNetSync"),
+        super::global("GSFpsNetSync"),
     ) else {
         return;
     };
