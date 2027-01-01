@@ -156,7 +156,7 @@ fn bots(mut bots: Obj, delta: f64) {
         bots.call("_ensure_course", &[]);
     }
     if flag(&bots, "_planning") {
-        bots.call("_step_nav", &[]);
+        super::nav_step::plan(&mut bots);
     }
     let count = rides.bind().drive(
         bots.clone(),

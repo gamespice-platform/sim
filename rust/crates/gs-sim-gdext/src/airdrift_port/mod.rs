@@ -67,6 +67,7 @@ mod input;
 #[cfg(all(feature = "net_bits", feature = "killview"))]
 mod module;
 mod nav_graph;
+mod nav_step;
 mod present;
 mod rides;
 mod tails;

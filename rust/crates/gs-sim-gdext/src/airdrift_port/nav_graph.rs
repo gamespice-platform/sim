@@ -36,7 +36,7 @@ fn bucket(v: f32, grid: f64) -> i32 {
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-struct GSSimAirdriftNav {
+pub(super) struct GSSimAirdriftNav {
     vertices: Vec<Vector3>,
     polygons: Vec<Vec<usize>>,
     centres: Vec<Vector3>,
