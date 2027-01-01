@@ -245,6 +245,7 @@ impl GSSimMenuNode {
     }
     #[func(gd_self)]
     fn open_menu(this: Gd<Self>, page: StringName) {
+        let _entered = crate::stock::entered(&this, "open");
         show(&mut this.upcast(), &page);
     }
 }
