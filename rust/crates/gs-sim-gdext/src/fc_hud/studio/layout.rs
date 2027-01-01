@@ -78,7 +78,7 @@ fn fit(
     view.set("_fit", &(current + (target - current) * blend).to_variant());
     let middle = (top + bottom) * 0.5;
     let desired = if span < room {
-        middle.clamp(low + span * 0.5, high - span * 0.5)
+        middle.max(low + span * 0.5).min(high - span * 0.5)
     } else {
         (low + high) * 0.5
     };
