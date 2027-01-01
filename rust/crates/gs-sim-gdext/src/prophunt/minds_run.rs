@@ -90,9 +90,9 @@ impl GSSimPropMinds {
     /// For each of `candidates` (feet), the share of the `watchers` within `reach` whose eye sees a head `head` over
     /// them, as `[{at, exposure, seen_by}]` (`GSBotHiding.survey`), past the walls and furniture of `script.game`. A game's
     /// own `_los(from, to)` is asked instead of the ray.
-    #[func]
+    #[func(gd_self)]
     fn survey(
-        &mut self,
+        mut this: Gd<Self>,
         mut script: Obj,
         mut ray: Gd<GSSimSightRay>,
         candidates: PackedVector3Array,
@@ -102,10 +102,14 @@ impl GSSimPropMinds {
     ) -> Array<VarDictionary> {
         crate::calls::hit("GSSimPropMinds.survey");
         let mut out = Array::new();
-        let Some(game) = field::<Obj>(&script, &self.k.game) else {
+        let (k, asks) = {
+            let this = this.bind();
+            (this.k.clone(), this.own[2])
+        };
+        let Some(game) = field::<Obj>(&script, &k.game) else {
             return out;
         };
-        self.look_into(&mut ray, &game);
+        this.bind_mut().look_into(&mut ray, &game);
         let conf = ray.bind().conf();
         let mut query = SightQuery::default();
         for &at in candidates.as_slice() {
@@ -117,9 +121,9 @@ impl GSSimPropMinds {
                     continue;
                 }
                 near += 1;
-                let clear = if self.own[2] {
+                let clear = if asks {
                     script
-                        .call(&self.k._los, &[eye.to_variant(), target.to_variant()])
+                        .call(&k._los, &[eye.to_variant(), target.to_variant()])
                         .booleanize()
                 } else {
                     conf.clear_to(&mut query, eye, target)

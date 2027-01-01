@@ -83,8 +83,8 @@ fn replayed(host: &Obj) -> Option<(AnyArray, i64)> {
 impl GSSimRoundFrame {
     /// One replayed frame of the round's killcam, from `frame_drawn`: every body goes where [param sample] has it and
     /// the camera of [param host] (`sc_killcam.gd`) goes to the subject's eye or behind it.
-    #[func]
-    fn smash_replay(&mut self, sample: VarDictionary, mut host: Obj) {
+    #[func(gd_self)]
+    fn smash_replay(mut this: Gd<Self>, sample: VarDictionary, mut host: Obj) {
         crate::calls::hit("GSSimRoundFrame.smash_replay");
         if KILLCAM.own(&host) & 2 != 0 {
             host.call("_apply", vslice![sample]);
@@ -125,7 +125,7 @@ impl GSSimRoundFrame {
             camera.make_current();
         }
         let delta = host.clone().cast::<Node>().get_process_delta_time();
-        let put = self.replay(
+        let put = this.bind_mut().replay(
             bodies,
             row("a"),
             row("b"),

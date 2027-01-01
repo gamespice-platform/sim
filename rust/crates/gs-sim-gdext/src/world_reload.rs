@@ -55,8 +55,8 @@ struct Slot {
 }
 
 impl Slot {
-    /// One frame; false when the gun or its holder is gone.
-    fn step(&mut self, delta: f64, grip: &StringName) -> bool {
+    /// One frame; false when the gun or its holder is gone. A support hand to place goes in `grips`.
+    fn step(&mut self, delta: f64, grips: &mut Vec<(Gd<Object>, Vector3)>) -> bool {
         let (Some(model), Some(holder)) = (node::<Node3D>(self.model), node::<Node3D>(self.holder))
         else {
             return false;
@@ -69,13 +69,13 @@ impl Slot {
         let bound = self.sequence.bind();
         let seq = bound.sequence();
 
-        if let Some(mut person) = self.person.and_then(node::<Object>) {
+        if let Some(person) = self.person.and_then(node::<Object>) {
             let held = xf(holder.get_global_transform());
             let mut at = held.xform(seq.left_hand(f));
             if let Some(near) = self.arm.as_ref().and_then(|a| a.reachable(at, held.origin)) {
                 at = near;
             }
-            person.call(grip, &[gv(at).to_variant()]);
+            grips.push((person, gv(at)));
         }
 
         let seat = self.own.as_ref().map(|own| xf(own.carried));
@@ -139,8 +139,8 @@ impl Slot {
         true
     }
 
-    /// Everything back where the gun carries it, and the support hand let go.
-    fn close(&self, grip: &StringName) {
+    /// Everything back where the gun carries it. Gives who lets go of it with the support hand.
+    fn close(&self) -> Option<Gd<Object>> {
         for id in self.parts.iter().copied().flatten() {
             if let Some(mut part) = node::<Node3D>(id) {
                 part.set_visible(false);
@@ -157,9 +157,7 @@ impl Slot {
         {
             turned.set_transform(drum.rest);
         }
-        if let Some(mut person) = self.person.and_then(node::<Object>) {
-            person.call(grip, &[Vector3::INF.to_variant()]);
-        }
+        self.person.and_then(node::<Object>)
     }
 }
 
@@ -325,24 +323,38 @@ impl GSSimWorldReload {
     }
 
     /// The reload is over or the gun changed: parts away, magazine seated, hand let go.
-    #[func]
-    pub(crate) fn close(&mut self, slot: i64) {
+    #[func(gd_self)]
+    pub(crate) fn close(mut this: Gd<Self>, slot: i64) {
         crate::calls::hit("GSSimWorldReload.close");
-        if let Some(s) = self.slots.get_mut(slot as usize).and_then(Option::take) {
-            s.close(&self.grip);
+        let (closed, grip) = {
+            let mut this = this.bind_mut();
+            let closed = this.slots.get_mut(slot as usize).and_then(Option::take);
+            (closed, this.grip.clone())
+        };
+        if let Some(mut person) = closed.and_then(|s| s.close()) {
+            person.call(&grip, &[Vector3::INF.to_variant()]);
         }
     }
 
     /// Every open reload, one frame on.
-    #[func]
-    pub(crate) fn step(&mut self, delta: f64) {
+    #[func(gd_self)]
+    pub(crate) fn step(mut this: Gd<Self>, delta: f64) {
         crate::calls::hit("GSSimWorldReload.step");
-        let Self { slots, grip } = self;
-        for entry in slots.iter_mut() {
-            if let Some(s) = entry
-                && !s.step(delta, grip)
-            {
-                *entry = None;
+        let mut grips = Vec::new();
+        let grip = {
+            let mut this = this.bind_mut();
+            for entry in this.slots.iter_mut() {
+                if let Some(s) = entry
+                    && !s.step(delta, &mut grips)
+                {
+                    *entry = None;
+                }
+            }
+            this.grip.clone()
+        };
+        for (mut person, at) in grips {
+            if person.is_instance_valid() {
+                person.call(&grip, &[at.to_variant()]);
             }
         }
     }

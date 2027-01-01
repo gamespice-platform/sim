@@ -182,8 +182,9 @@ fn seen(horde: &mut Obj, point: Vector3) -> bool {
     if HORDE.own(horde) & 128 != 0 {
         return horde.call("seen_by_survivors", vslice![point]).booleanize();
     }
-    super::tables(horde).is_some_and(|mut tables| {
-        tables.bind_mut().seen_by(
+    super::tables(horde).is_some_and(|tables| {
+        crate::zz::horde::GSSimZzHorde::seen_by(
+            tables,
             horde.clone(),
             horde.get("_survivors").to(),
             point + Vector3::UP * 1.4,

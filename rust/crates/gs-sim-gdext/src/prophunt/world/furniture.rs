@@ -43,8 +43,7 @@ fn table(map: &mut Obj, rows: &Array<VarDictionary>) -> Option<Gd<GSSimPropBoxes
     }
     let catalogue = obj(map, "catalogue");
     let mut kinds = VarDictionary::new();
-    let mut native = boxes.bind_mut();
-    native.clear();
+    boxes.bind_mut().clear();
     for row in rows.iter_shared() {
         let id = row.at("id");
         let kind = if let Some(value) = kinds.get(&id) {
@@ -71,13 +70,14 @@ fn table(map: &mut Obj, rows: &Array<VarDictionary>) -> Option<Gd<GSSimPropBoxes
                     }
                 }
             }
-            let kind = native.add_kind(pieces);
+            let kind = boxes.bind_mut().add_kind(pieces);
             kinds.set(&id, kind);
             kind
         };
-        native.add(row.at("transform").to(), row.at("size").to(), kind);
+        boxes
+            .bind_mut()
+            .add(row.at("transform").to(), row.at("size").to(), kind);
     }
-    drop(native);
     map.set("_prop_table_size", &(rows.len() as i64).to_variant());
     Some(boxes)
 }

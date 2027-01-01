@@ -178,13 +178,11 @@ pub(super) fn company(z: &Z, at: Vector3, radius: f64, but: &StringName) -> i64 
 }
 
 fn seen_from_afar(z: &Z, at: Vector3) -> bool {
-    let (Some(horde), Some(mut tables)) = (z.horde.clone(), z.tables()) else {
+    let (Some(horde), Some(tables)) = (z.horde.clone(), z.tables()) else {
         return false;
     };
     let survivors = z.survivors();
-    tables
-        .bind_mut()
-        .seen_by(horde, survivors, at + Vector3::new(0.0, 1.2, 0.0))
+    super::horde::GSSimZzHorde::seen_by(tables, horde, survivors, at + Vector3::new(0.0, 1.2, 0.0))
 }
 
 /// The survivor worth going for: near, on their own, and what the special prefers.

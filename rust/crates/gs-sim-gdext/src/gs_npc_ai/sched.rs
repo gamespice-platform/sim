@@ -614,14 +614,17 @@ fn visible(source: &Callable, pos: Vector3) -> bool {
             crate::stock::Stock::new("zz_horde.gd", &["seen_by_survivors"]);
         if HORDE.extends(&horde)
             && HORDE.own(&horde) == 0
-            && let Ok(mut table) = horde
+            && let Ok(table) = horde
                 .get("tables")
                 .try_to::<Gd<crate::zz::horde::GSSimZzHorde>>()
         {
             let survivors = horde.get("_survivors").to();
-            return table
-                .bind_mut()
-                .seen_by(horde, survivors, pos + Vector3::UP * 1.4);
+            return crate::zz::horde::GSSimZzHorde::seen_by(
+                table,
+                horde,
+                survivors,
+                pos + Vector3::UP * 1.4,
+            );
         }
     }
     source.call(&[pos.to_variant()]).booleanize()

@@ -670,9 +670,9 @@ impl GSSimZzHorde {
 
     /// Whether a living survivor sees [param point]: [param horde]'s `line_clear` rule, on the game's wall ray where it
     /// has one.
-    #[func]
+    #[func(gd_self)]
     pub(crate) fn seen_by(
-        &mut self,
+        mut this: Gd<Self>,
         mut horde: Gd<Object>,
         survivors: VarDictionary,
         point: Vector3,
@@ -687,10 +687,11 @@ impl GSSimZzHorde {
                 .ok()
         });
         let conf = ray.map(|ray| ray.bind().conf());
-        standing(&survivors).any(|(_, facts)| {
+        let mut query = std::mem::take(&mut this.bind_mut().query);
+        let seen = standing(&survivors).any(|(_, facts)| {
             let eye = place(&facts, "eye");
             match &conf {
-                Some(conf) => conf.clear_to(&mut self.query, eye, point),
+                Some(conf) => conf.clear_to(&mut query, eye, point),
                 None => {
                     static HORDE: Stock = Stock::new("zz_horde.gd", &["line_clear"]);
                     if HORDE.extends(&horde) && HORDE.own(&horde) == 0 {
@@ -702,7 +703,9 @@ impl GSSimZzHorde {
                         .booleanize()
                 }
             }
-        })
+        });
+        this.bind_mut().query = query;
+        seen
     }
 }
 

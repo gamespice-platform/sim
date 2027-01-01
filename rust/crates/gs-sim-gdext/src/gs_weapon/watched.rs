@@ -382,9 +382,9 @@ fn stock_close(model: &mut Gun) {
     }
     if let Ok(driver) = model.get("_seq_driver").try_to::<Gd<Node>>()
         && driver.is_instance_valid()
-        && let Ok(mut core) = driver.get("core").try_to::<Gd<GSSimWorldReload>>()
+        && let Ok(core) = driver.get("core").try_to::<Gd<GSSimWorldReload>>()
     {
-        core.bind_mut().close(slot);
+        GSSimWorldReload::close(core, slot);
     }
     model.set("_seq_slot", &(-1i64).to_variant());
     let mut parts = model.get("_seq_parts").to::<Array<Gun>>();

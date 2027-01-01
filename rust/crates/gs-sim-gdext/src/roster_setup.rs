@@ -66,16 +66,16 @@ impl GSSimRosterSetup {
     /// turns each thinking bot's view back by its recoil. A bot with no brain, or one dealt before [param epoch], gets one from
     /// [param make], called with its row in row order; one it answers false for, or without a body, is in [method standing].
     /// False when [param got] is no such answer.
-    #[func]
+    #[func(gd_self)]
     pub(crate) fn begin(
-        &mut self,
+        this: Gd<Self>,
         got: PackedFloat64Array,
         minds: AnyArray,
         players: AnyArray,
         epoch: i64,
         make: Callable,
     ) -> bool {
-        self.begin_with(got, minds, players, epoch, |i| {
+        Self::begin_with(&this, got, minds, players, epoch, |i| {
             make.call(&[(i as i64).to_variant()]).booleanize()
         })
     }
@@ -373,8 +373,9 @@ fn pair(minds: &AnyArray, players: &AnyArray, i: usize) -> Option<(Gd<Object>, G
 }
 
 impl GSSimRosterSetup {
+    /// [method begin] with `make` in Rust: nothing is held while it runs, as it builds a brain with the game's scripts.
     pub(crate) fn begin_with(
-        &mut self,
+        this: &Gd<Self>,
         got: PackedFloat64Array,
         minds: AnyArray,
         players: AnyArray,
@@ -382,10 +383,14 @@ impl GSSimRosterSetup {
         mut make: impl FnMut(usize) -> bool,
     ) -> bool {
         crate::calls::hit("GSSimRosterSetup.begin");
-        self.coasting.clear();
-        self.firing.clear();
-        self.thinking.clear();
-        self.standing.clear();
+        let mut this = this.clone();
+        {
+            let mut this = this.bind_mut();
+            this.coasting.clear();
+            this.firing.clear();
+            this.thinking.clear();
+            this.standing.clear();
+        }
         let got = got.as_slice();
         if got.len() < 2 {
             return false;
@@ -395,21 +400,25 @@ impl GSSimRosterSetup {
             return false;
         };
         let listed = &got[2..2 + coasts + fires];
-        self.coasting
-            .extend(listed[..coasts].iter().map(|i| *i as i32));
-        self.firing
-            .extend(listed[coasts..].iter().map(|i| *i as i32));
+        {
+            let mut this = this.bind_mut();
+            this.coasting
+                .extend(listed[..coasts].iter().map(|i| *i as i32));
+            this.firing
+                .extend(listed[coasts..].iter().map(|i| *i as i32));
+        }
         for row in rows.as_chunks::<THINKS>().0 {
             let i = row[0] as usize;
-            let ready = match self.kept(&minds, &players, i, row, epoch) {
+            let kept = this.bind().kept(&minds, &players, i, row, epoch);
+            let ready = match kept {
                 Some(true) => true,
                 Some(false) => make(i),
                 None => false,
             };
             if ready {
-                self.thinking.push(i as i64);
+                this.bind_mut().thinking.push(i as i64);
             } else {
-                self.standing.push(i as i32);
+                this.bind_mut().standing.push(i as i32);
             }
         }
         true

@@ -402,7 +402,7 @@ impl GSSimFcBotTick {
         tick_rate: f64,
     ) -> Option<Gd<GSSimRosterSetup>> {
         let mut setup = self.script("roster_setup");
-        let mut native = bot_world::made(&mut setup)?
+        let native = bot_world::made(&mut setup)?
             .try_cast::<GSSimRosterSetup>()
             .ok()?;
         let head = got.as_slice();
@@ -418,7 +418,8 @@ impl GSSimFcBotTick {
         let players = players.try_to::<AnyArray>().ok()?;
         let minds = minds.try_to::<AnyArray>().ok()?;
         let mut bots = self.script("bots");
-        let began = native.bind_mut().begin_with(
+        let began = GSSimRosterSetup::begin_with(
+            &native,
             got.clone(),
             minds.clone(),
             players.clone(),

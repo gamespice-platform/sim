@@ -119,8 +119,8 @@ mod held {
         fn process(&mut self, delta: f64) {
             let node = self.to_gd().upcast::<Node>();
             let _free = self.base_mut();
-            if let Ok(mut core) = node.get("core").try_to::<Gd<GSSimWorldReload>>() {
-                core.bind_mut().step(delta);
+            if let Ok(core) = node.get("core").try_to::<Gd<GSSimWorldReload>>() {
+                GSSimWorldReload::step(core, delta);
             }
         }
     }

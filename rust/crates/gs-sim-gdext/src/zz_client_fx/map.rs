@@ -241,8 +241,8 @@ impl INode for GSSimZzMapTicker {
                 }
             }
             Work::Flight => {
-                if let Ok(mut native) = owner.get("_flight").try_to::<Gd<GSSimZzSkyFlight>>() {
-                    native.bind_mut().advance(owner.clone(), delta);
+                if let Ok(native) = owner.get("_flight").try_to::<Gd<GSSimZzSkyFlight>>() {
+                    GSSimZzSkyFlight::advance(native, owner.clone(), delta);
                 }
             }
             Work::Worn(side) => {

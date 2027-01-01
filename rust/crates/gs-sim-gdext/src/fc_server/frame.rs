@@ -172,8 +172,8 @@ impl GSSimFcServerFrame {
             let parts = self.parts.borrow();
             (parts.retier.clone()?, parts.budget.clone()?)
         };
-        let native = native.bind();
-        native.note_map(object(&game, "map").map_or(0, |map| map.instance_id().to_i64()));
+        let map = object(&game, "map").map_or(0, |map| map.instance_id().to_i64());
+        native.bind().note_map(map);
         let config = object(&game, "config")?;
         let now = int(&game.get("tick_rate"));
         let players = int(&game.get("_players").call("size", &[])) + i64::from(remote(server) == 0);
@@ -185,10 +185,10 @@ impl GSSimFcServerFrame {
             int(&config.get("tick_rate")) as f64,
             f64::from(u8::from(over)),
             sec,
-            native.cost_sec(now, quantile),
+            native.bind().cost_sec(now, quantile),
         ]);
-        let to = native.step(script.clone(), config.get("solo_tick_tiers"), asked);
-        drop(native);
+        let spec = config.get("solo_tick_tiers");
+        let to = native.bind().step(script.clone(), spec, asked);
         if to > 0 {
             script.call(
                 "apply",

@@ -132,13 +132,15 @@ impl GSSimZzSkyFlight {
     }
 
     /// One frame, including the sound and particles of each arrival.
-    #[func]
-    pub(super) fn advance(&mut self, mut view: Gd<Node3D>, delta: f64) {
+    #[func(gd_self)]
+    pub(super) fn advance(mut this: Gd<Self>, mut view: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimZzSkyFlight.advance");
-        for i in (0..self.live.len()).rev() {
-            let it = &mut self.live[i];
+        // Out of this object while the view's own hooks run: one may launch the next flight.
+        let mut live = std::mem::take(&mut this.bind_mut().live);
+        for i in (0..live.len()).rev() {
+            let it = &mut live[i];
             if !it.node.is_instance_valid() {
-                self.live.remove(i);
+                live.remove(i);
                 continue;
             }
             it.age += delta;
@@ -167,7 +169,7 @@ impl GSSimZzSkyFlight {
                     }
                 }
                 free(&mut it.node);
-                self.live.remove(i);
+                live.remove(i);
                 continue;
             }
 
@@ -187,6 +189,12 @@ impl GSSimZzSkyFlight {
                 it.node.look_at(target);
             }
         }
+        let mut this = this.bind_mut();
+        live.append(&mut this.live);
+        while live.len() > MAX_LIVE {
+            free(&mut live.remove(0).node);
+        }
+        this.live = live;
     }
 
     #[func]
