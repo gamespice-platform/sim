@@ -128,7 +128,12 @@ fn counter(io: &mut Obj, node: &mut Obj, name: &str, param: f64, actor: &Variant
     let lo = number(node, "_min");
     let hi = number(node, "_max");
     let bounded = lo != 0.0 || hi != 0.0;
-    let value = if bounded { raw.max(lo).min(hi) } else { raw };
+    // The engine's clampf asks the low bound first, which counts when only it is set.
+    let value = match bounded {
+        true if raw < lo => lo,
+        true if raw > hi => hi,
+        _ => raw,
+    };
     node.set("value", &value.to_variant());
     report(io, node, "value", value.to_variant());
     if name == "setvaluenofire" {
@@ -322,7 +327,7 @@ fn blend(io: &mut Obj, node: &mut Obj, value: f64, actor: &Variant) {
         }
     };
     let color = rgb("colormin", "0 0 0").lerp(rgb("colormax", "255 255 255"), t);
-    let component = |x: f32| (x * 255.0).round() as i32;
+    let component = |x: f32| (f64::from(x) * 255.0).round() as i64;
     let text = GString::from(&format!(
         "{} {} {}",
         component(color.r),
