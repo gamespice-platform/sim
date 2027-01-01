@@ -109,7 +109,7 @@ fn kind_of(marker: &VarDictionary) -> String {
 }
 
 fn mark(doc: &Obj, kind: &str, (x, y): steps::Cell, room: Option<usize>) {
-    let mut marker = vdict! { "kind": &StringName::from(kind), "cell": Vector2i::new(x, y) };
+    let mut marker = vdict! { "kind": kind, "cell": Vector2i::new(x, y) };
     if let Some(room) = room {
         marker.set("room", room as i64);
     }
