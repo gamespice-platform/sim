@@ -99,7 +99,7 @@ pub(super) fn live(nav: &Nav) -> bool {
     if !map.is_valid() || read::<f64>(nav, &"_total_area".into()) <= 0.0 {
         return false;
     }
-    let server = NavigationServer3D::singleton();
+    let mut server = NavigationServer3D::singleton();
     if server.map_get_iteration_id(map) == 0 || mesh.get_polygon_count() == 0 {
         return false;
     }
@@ -111,7 +111,12 @@ pub(super) fn live(nav: &Nav) -> bool {
     };
     let synced = server.map_get_closest_point_owner(map, at).to_variant() == nav.get("_region");
     if synced {
-        write(&mut nav.clone(), &"_synced".into(), true)
+        write(&mut nav.clone(), &"_synced".into(), true);
+        // a bake taken in on the server's threads goes back to synchronous updates once it is in
+        server.map_set_use_async_iterations(map, false);
+        if let Ok(region) = nav.get("_region").try_to::<Rid>() {
+            server.region_set_use_async_iterations(region, false);
+        }
     }
     synced
 }
@@ -198,6 +203,11 @@ pub(super) fn snap(nav: &Nav, at: Vector3) -> Vector3 {
 }
 
 pub(super) fn island(nav: &Nav, at: Vector3) -> i64 {
+    island_of(nav, snap(nav, at), at)
+}
+
+/// The island under `near`; an overriding script is asked about `at`, the point before it was snapped.
+fn island_of(nav: &Nav, near: Vector3, at: Vector3) -> i64 {
     if custom(nav, 384) || POLYS.own(nav) & 4 != 0 {
         return nav
             .clone()
@@ -205,7 +215,7 @@ pub(super) fn island(nav: &Nav, at: Vector3) -> i64 {
             .try_to_relaxed()
             .unwrap_or(-1);
     }
-    let at = snap(nav, at);
+    let at = near;
     let Some(index) = index(nav) else {
         return nav
             .clone()
@@ -243,8 +253,14 @@ pub(crate) fn joined(nav: &Nav, from: Vector3, to: Vector3) -> bool {
     {
         return routes.bind().joined(from, to);
     }
-    let a = island(nav, from);
-    let b = island(nav, to);
+    // snapped only when ready: a map still held answers for the points as they are
+    let ends = if ready(nav) {
+        [snap(nav, from), snap(nav, to)]
+    } else {
+        [from, to]
+    };
+    let a = island_of(nav, ends[0], from);
+    let b = island_of(nav, ends[1], to);
     if a < 0 || b < 0 {
         return false;
     }

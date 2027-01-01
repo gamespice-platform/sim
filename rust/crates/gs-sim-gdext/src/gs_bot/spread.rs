@@ -40,6 +40,14 @@ pub(super) fn spread(
         return out;
     }
     let vertices = mesh.get_vertices();
+    // the main island is the only one drawn from, so the islands are found first when no join has yet
+    if nav
+        .get("_island_of")
+        .try_to::<PackedInt32Array>()
+        .is_ok_and(|islands| islands.is_empty())
+    {
+        nav.clone().call("islands", &[]);
+    }
     let index = navigation::index(nav);
     let islands = nav
         .get("_island_of")
@@ -56,11 +64,8 @@ pub(super) fn spread(
         if poly.len() < 3 {
             continue;
         }
-        let fan = if poly.len() == 3 {
-            1
-        } else {
-            1 + (draw() * (poly.len() - 2) as f64) as usize
-        };
+        // drawn for a triangle too: the script's stream moves on whatever the range
+        let fan = 1 + (draw() * (poly.len() - 2) as f64) as usize;
         let a = vertices[poly[0] as usize];
         let b = vertices[poly[fan] as usize];
         let c = vertices[poly[fan + 1] as usize];
