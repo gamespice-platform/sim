@@ -20,6 +20,7 @@ pub(super) type Begun = Cell<Option<(i64, InstanceId, InstanceId)>>;
 const CARRIED: i64 = 1;
 
 static CTF: Stock = Stock::new("gs_objective_ctf.gd", &[]);
+static SETTINGS: Stock = Stock::new("gs_bot_settings.gd", &[]);
 
 names!(Names {
     aim,
@@ -71,6 +72,7 @@ names!(Names {
     scan_budget,
     scan_every,
     set_flag,
+    settings_meta = "gs_bot_settings",
     sight = "_sight",
     sight_far,
     sight_far_reuse,
@@ -228,7 +230,15 @@ impl GSSimFcBotTick {
 
     pub(super) fn base_of(&self, world: &mut Gd<Object>, game: &Gd<Object>) -> Option<Gd<Object>> {
         NAMES.with(|k| {
-            let base = as_object(&self.script("settings").call(&k.of, &[game.to_variant()]));
+            // `GSBotSettings.of`: asked only to make the settings of a game that has none yet.
+            let kept = game
+                .has_meta(&k.settings_meta)
+                .then(|| as_object(&game.get_meta(&k.settings_meta)))
+                .flatten()
+                .filter(|kept| SETTINGS.extends(kept));
+            let base = kept.or_else(|| {
+                as_object(&self.script("settings").call(&k.of, &[game.to_variant()]))
+            });
             if base != held::<Object>(world, &k.plan_base) {
                 write(world, &k.plan_base, base.clone());
                 let mut bots = self.script("bots");
