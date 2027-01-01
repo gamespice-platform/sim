@@ -89,7 +89,7 @@ fn fade_meshes(view: &mut Obj, alpha: f64) {
         .type_("MeshInstance3D")
         .owned(false)
         .done();
-    if crate::zz_own::says_again(view, &["_fade_meshes"]) {
+    if view.has_method("_fade_meshes") {
         view.call("_fade_meshes", vslice![meshes]);
         return;
     }

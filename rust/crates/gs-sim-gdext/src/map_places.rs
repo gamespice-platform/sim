@@ -4,6 +4,7 @@
 use crate::motor::GSSimFpsBody;
 use crate::motor_places::{Ask, at, read_places};
 use crate::names::{held, names, read, write};
+use godot::builtin::VariantType;
 use godot::prelude::*;
 use gs_sim_motor::cols;
 use gs_sim_motor::crouch;
@@ -22,7 +23,7 @@ const HULLS_WORLD: i64 = 3;
 
 names!(Keys {
     body, inner, hull_world, collision_mask, exclude, pass_out_mask,
-    stuck_ticks, position, velocity, mode, _in_tick, _gathered, _sent, _hull_list,
+    stuck_ticks, position, velocity, mode, _in_tick, _gathered, _sent, hulls_fn,
      columns = "_f",
 });
 
@@ -131,7 +132,7 @@ impl GSSimMapPlaces {
         let tun = crate::fps_rows::full(motor, head);
         let mut body: Gd<Object> = held(motor, &k.body)?;
         // The game's hull body wraps the map's and adds the other players' boxes.
-        let wraps = body.has_method(&k._hull_list);
+        let wraps = body.get(&k.hulls_fn).get_type() == VariantType::CALLABLE;
         let mut asked = body.clone();
         let mut mode = HULLS_NONE;
         let mut hulls = VarArray::new();

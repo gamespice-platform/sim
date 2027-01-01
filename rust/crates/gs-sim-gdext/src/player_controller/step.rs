@@ -372,12 +372,27 @@ pub(crate) fn effects(m: &mut Obj, s: &Obj) {
     if on(m, "perf_caches") && on(m, "_effects_clean") && held.is_empty() {
         return;
     }
-    if MOTOR.own(m) & 3072 != 0 {
-        m.call("_expire_modifiers", &[s.to_variant()]);
+    let hooks = MOTOR.own(m);
+    if hooks & 3072 != 0 {
+        // `_rebuild_effects` is still the script's; the expiry is only there when overridden.
+        if hooks & 1024 != 0 {
+            m.call("_expire_modifiers", &[s.to_variant()]);
+        } else {
+            expire(s, held);
+        }
         m.call("_rebuild_effects", &[s.to_variant()]);
         return;
     }
     stock_effects(m, s);
+}
+
+fn expire(s: &Obj, mut held: Array<Vector2i>) {
+    let tick = crate::fps_state::value::<i64>(s, "tick");
+    for i in (0..held.len()).rev() {
+        if held.at(i).y >= 0 && tick >= i64::from(held.at(i).y) {
+            held.remove(i);
+        }
+    }
 }
 
 fn stock_effects(m: &mut Obj, s: &Obj) {

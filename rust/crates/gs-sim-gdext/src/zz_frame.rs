@@ -403,7 +403,7 @@ impl GSSimZzFrame {
             return;
         }
         if crate::zz_survivor::is_alive(&player) && !self.is_placed(client) {
-            if crate::zz_own::says_again(&c, &["_hold_for_placement"]) {
+            if c.has_method("_hold_for_placement") {
                 c.call("_hold_for_placement", &[]);
             } else if let Some(mut gate) = obj(&c, "gate") {
                 let placed = if crate::zz_own::says_again(&c, &["_is_placed"]) {

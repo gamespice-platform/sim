@@ -653,7 +653,9 @@ impl GSSimGameFrame {
                 #[cfg(feature="audio")]
                 slides::bind(&mut node,now,bind=="_bind_link");
                 #[cfg(not(feature="audio"))]
-                node.call(bind, &[now.to_variant()]);
+                if node.has_method(bind) {
+                    node.call(bind, &[now.to_variant()]);
+                }
             }
         }
         let on = node.get("enabled");
@@ -668,7 +670,9 @@ impl GSSimGameFrame {
             #[cfg(feature="audio")]
             slides::keep(&mut node,&mut slide);
             #[cfg(not(feature="audio"))]
-            node.call("_keep_followed", &[]);
+            if node.has_method("_keep_followed") {
+                node.call("_keep_followed", &[]);
+            }
         }
     }
 }

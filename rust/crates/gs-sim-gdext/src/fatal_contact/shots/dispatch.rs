@@ -523,7 +523,8 @@ fn loading(shots: &mut Obj, loading: &Callable, changed: &Callable) -> bool {
 pub(crate) fn hear(shots: &Obj, effects: Option<Obj>, guard: Option<Obj>, game: &Obj) {
     static SHOTS: Stock = Stock::new("fc_rust_shots.gd", &["hear_standings", "_hear_loading"]);
     let mut shots = shots.clone();
-    if !SHOTS.extends(&shots) || SHOTS.own(&shots) != 0 {
+    let own = SHOTS.own(&shots);
+    if !SHOTS.extends(&shots) || own & 1 != 0 {
         shots.call("hear_standings", &[]);
         return;
     }
@@ -534,7 +535,11 @@ pub(crate) fn hear(shots: &Obj, effects: Option<Obj>, guard: Option<Obj>, game: 
         .get("loading_fn")
         .try_to::<Callable>()
         .unwrap_or_else(|_| Callable::invalid());
-    let tells = loading(&mut shots, &loading_fn, &rust.callable("loading_changed"));
+    let tells = if own & 2 != 0 {
+        shots.call("_hear_loading", &[]).booleanize()
+    } else {
+        loading(&mut shots, &loading_fn, &rust.callable("loading_changed"))
+    };
     shots.set("_rate_seen", &game.get("tick_rate"));
     if effects != obj(&shots, "_effects_heard") {
         listen(

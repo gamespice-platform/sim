@@ -180,7 +180,8 @@ impl GSSimFcWorldBits {
     fn lead(&self, world: &mut Gd<Object>, def: &Gd<Object>) -> bool {
         static LEAD: crate::stock::Stock =
             crate::stock::Stock::new("fc_bots_world_nav.gd", &["_make_lead", "_on_bullet_rules"]);
-        if LEAD.own(world) != 0 {
+        let hooks = LEAD.own(world);
+        if hooks & 1 != 0 {
             return world.call("_make_lead", vslice![*def]).booleanize();
         }
         let Some(tuning) = object(def, "tuning").filter(|t| is_script(t, "GSWeaponBallistics"))
@@ -196,10 +197,14 @@ impl GSSimFcWorldBits {
         else {
             return false;
         };
-        let update = self
-            .to_gd()
-            .callable("lead_rules")
-            .bind(&[world.instance_id().to_i64().to_variant()]);
+        // A script's own answer to a rules change takes the place of `lead_rules`.
+        let update = if hooks & 2 != 0 {
+            world.callable("_on_bullet_rules")
+        } else {
+            self.to_gd()
+                .callable("lead_rules")
+                .bind(&[world.instance_id().to_i64().to_variant()])
+        };
         if !rules.is_connected("changed", &update) {
             rules.connect("changed", &update);
         }
@@ -208,7 +213,11 @@ impl GSSimFcWorldBits {
         };
         let made = class.call("new", &[]);
         world.get("_leads").call("set", &[def.to_variant(), made]);
-        self.lead_rules(world.instance_id().to_i64());
+        if hooks & 2 != 0 {
+            world.call("_on_bullet_rules", &[]);
+        } else {
+            self.lead_rules(world.instance_id().to_i64());
+        }
         true
     }
 

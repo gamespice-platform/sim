@@ -208,7 +208,7 @@ pub(super) fn island(nav: &Nav, at: Vector3) -> i64 {
 
 /// The island under `near`; an overriding script is asked about `at`, the point before it was snapped.
 fn island_of(nav: &Nav, near: Vector3, at: Vector3) -> i64 {
-    if custom(nav, 384) || POLYS.own(nav) & 4 != 0 {
+    if custom(nav, 128) && nav.has_method("_island_near") {
         return nav
             .clone()
             .call("_island_near", &[at.to_variant()])
@@ -216,7 +216,9 @@ fn island_of(nav: &Nav, near: Vector3, at: Vector3) -> i64 {
             .unwrap_or(-1);
     }
     let at = near;
-    let Some(index) = index(nav) else {
+    // An overridden `island_at` or `polygon_at` answers through the script's `island_at`.
+    let overridden = custom(nav, 256) || POLYS.own(nav) & 4 != 0;
+    let Some(index) = index(nav).filter(|_| !overridden) else {
         return nav
             .clone()
             .call("island_at", &[at.to_variant(), 1.0f64.to_variant()])

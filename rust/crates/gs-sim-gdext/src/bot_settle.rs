@@ -43,7 +43,7 @@ names! {
     _heard_pos, _chase_sound, _last_seen_at, _last_seen_pos, _lost_at, _peeking, _chase_lost, _grenade_ready, _known_enemy,
     // Its aim, stream, unstick, style, tricks and pick-up.
     yaw, pitch, react_at, engaged_at, seen_at, first_shot_at, first_shot_error, last_seen_at, _counter, level, total,
-    entered, told, counts, cancel,
+    entered, counts, cancel,
     // Its thinks, as the script counts them.
     senses_native, bodies_native, styles_native, fights_native, fights_going, calms_native, calms_acted, recalls_native,
     roams_native, fetches_native, looks_native, routes_native, corners_native,
@@ -182,7 +182,7 @@ fn write_memory(brain: &mut Gd<Object>, aim: &mut Gd<Object>, n: &Names, m: &[f6
 #[godot_api(secondary)]
 impl GSSimBotMind {
     /// `row_settle` with all it points to (`row_marks`, `row_road`, the unstick's part), written onto `brain`, the
-    /// GSBotBrain of this mind, and the parts it holds. The style's `told` and the pick-up's `cancel` are called, as a
+    /// GSBotBrain of this mind, and the parts it holds. The style is told natively; the pick-up's `cancel` is called, as a
     /// game may replace them; nothing here is borrowed meanwhile, so they may ask this mind.
     #[func(gd_self)]
     pub(crate) fn row_settle_into(mut this: Gd<Self>, mut brain: Gd<Object>) {
@@ -220,8 +220,7 @@ impl GSSimBotMind {
                 write_marks(&mut brain, &mut aim, &style, n, &m);
             }
             if r[7] as i64 & STYLED != 0 {
-                let (counter, phase) = (r[8].to_variant(), r[9].to_variant());
-                style.call(&n.told, &[counter, phase, 0.0.to_variant()]);
+                crate::gs_bot::style_told(&mut style, r[8], r[9], 0.0);
             }
             if r[20] != 0.0
                 && let Some(mut pickup) = part(&brain, &n.pickup)

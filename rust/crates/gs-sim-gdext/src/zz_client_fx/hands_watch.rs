@@ -348,7 +348,7 @@ fn heard(node: &mut Obj, who: &Obj, was_hit: bool, point: Vector3) {
 }
 
 fn change(node: &mut Obj, players: &AnyDictionary, id: Variant, held: StringName, what: i64) {
-    if says_again(node, &["_on_change"]) {
+    if node.has_method("_on_change") {
         node.call("_on_change", vslice![id, held, what]);
         return;
     }

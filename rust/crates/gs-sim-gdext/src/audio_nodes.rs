@@ -109,8 +109,6 @@ fn steps(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &VarDic
     let keys = bodies.keys_array();
     let mut state = PackedFloat64Array::new();
     let mut grounded = VarArray::new();
-    let mut wet = PackedByteArray::new();
-    let water = owner.get("_wet").to::<godot::builtin::AnyDictionary>();
     for key in keys.iter_shared() {
         let row = bodies.at(&key).to::<VarDictionary>();
         let last = row.at("last").to::<Vector3>();
@@ -130,16 +128,23 @@ fn steps(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &VarDic
         }
         let opts = row.at("opts").to::<VarDictionary>();
         grounded.push(&opts.get("grounded").unwrap_or_default());
+    }
+    owner.set("_native_keys", &keys.to_variant());
+    native.bind_mut().steps_load(keys, state, grounded);
+}
+
+/// Who is in water, in the order of the keys the load kept.
+fn wet_steps(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>) {
+    let water = owner.get("_wet").to::<godot::builtin::AnyDictionary>();
+    let mut wet = PackedByteArray::new();
+    for key in owner.get("_native_keys").to::<VarArray>().iter_shared() {
         wet.push(
             water
                 .get(&key)
                 .map_or(0, |v| if v.booleanize() { 2 } else { 1 }),
         );
     }
-    owner.set("_native_keys", &keys.to_variant());
-    let mut bound = native.bind_mut();
-    bound.steps_load(keys, state, grounded);
-    bound.splash_load(wet);
+    native.bind_mut().splash_load(wet);
 }
 
 fn slides(owner: &mut Gd<Node>, native: &mut Gd<GSSimAudioSteps>, bodies: &mut VarDictionary) {
@@ -234,11 +239,16 @@ fn body_frame(mut node: Gd<Node>, delta: f64) {
     let walking = STEPS.extends(&node);
     if !node.get("_native_owns").booleanize() {
         if walking {
-            if STEPS.own(&node) != 0 {
+            let hooks = STEPS.own(&node);
+            if hooks & 1 != 0 {
                 node.call("_native_load", &[]);
-                node.call("_native_load_wet", &[]);
             } else {
                 steps(&mut node, &mut native, &bodies);
+            }
+            if hooks & 2 != 0 {
+                node.call("_native_load_wet", &[]);
+            } else {
+                wet_steps(&mut node, &mut native);
             }
         } else if SLIDE.own(&node) != 0 {
             node.call("_native_load", &[]);

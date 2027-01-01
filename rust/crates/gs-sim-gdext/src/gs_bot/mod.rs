@@ -63,6 +63,8 @@ pub(crate) mod think;
 mod unstick;
 #[cfg(feature = "brain")]
 mod walked;
+#[cfg(feature = "brain")]
+pub(crate) use walked::style_told;
 
 pub(crate) mod goal;
 pub(crate) mod quota;
