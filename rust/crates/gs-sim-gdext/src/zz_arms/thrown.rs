@@ -7,10 +7,7 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 
 fn definition(game: &Obj, spawn: &Obj) -> Option<Obj> {
-    let mut weapons = game
-        .get_script()?
-        .get_script_constant_map()
-        .get("ZzWeapons")
+    let mut weapons = crate::stock::constant(game, "ZzWeapons")
         .and_then(|v| v.try_to::<Gd<Script>>().ok())
         .or_else(|| godot::tools::try_load::<Script>("res://game/zz_weapons.gd").ok())?;
     let mut rows = weapons.get("_by_id").to::<VarDictionary>();

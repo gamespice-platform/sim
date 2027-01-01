@@ -131,9 +131,7 @@ fn dress(owner: &mut Gd<Object>) {
         });
         if changed {
             if figure.is_none()
-                && let Some(mut script) = owner
-                    .get_script()
-                    .and_then(|s| s.get_script_constant_map().get("ZzFigure"))
+                && let Some(mut script) = crate::stock::constant(owner, "ZzFigure")
                     .and_then(|v| v.try_to::<Gd<Object>>().ok())
             {
                 figure = script.call("new", &[]).try_to().ok();

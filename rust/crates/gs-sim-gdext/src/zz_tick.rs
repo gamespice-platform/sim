@@ -705,10 +705,7 @@ fn carry(game: &mut Obj) {
 
 /// Whether the carry rules `carry` drop what is over the limit.
 fn drops(carry: &Obj) -> bool {
-    let named = carry
-        .get_script()
-        .map(|s| s.get_script_constant_map())
-        .and_then(|all| all.get(OVER_LIMIT))
+    let named = crate::stock::constant(carry, OVER_LIMIT)
         .and_then(|modes| modes.try_to::<VarDictionary>().ok())
         .and_then(|modes| modes.get("DROP"));
     named.is_some_and(|drop| float(&drop) == num(carry, "over_limit"))

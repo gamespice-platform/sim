@@ -214,9 +214,7 @@ pub(super) fn row_of(defs: &mut Obj, def: &Obj, arsenal: &Obj) -> VarDictionary 
         .ok()
         .filter(|b| BALLISTICS.extends(b));
     let params = def.get("params").to::<VarDictionary>();
-    let stock = defs
-        .get_script()
-        .and_then(|script| script.get_script_constant_map().get("STOCK"))
+    let stock = crate::stock::constant(defs, "STOCK")
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         .unwrap_or_default();
     let kind = stock

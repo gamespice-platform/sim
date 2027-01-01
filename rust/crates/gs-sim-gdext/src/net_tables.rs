@@ -230,10 +230,7 @@ pub(crate) fn peer_supports(messages: &Gd<Object>, peer: &Variant, feature: i64)
 
 /// A peer's first record, of the class `GSNetBudget` declares for it.
 fn new_record(budget: &Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
-    let mut class = budget
-        .get_script()?
-        .get_script_constant_map()
-        .get("PeerBudget")?
+    let mut class = crate::stock::constant(budget, "PeerBudget")?
         .try_to::<Gd<Object>>()
         .ok()?;
     let row = class.call("new", std::slice::from_ref(peer));

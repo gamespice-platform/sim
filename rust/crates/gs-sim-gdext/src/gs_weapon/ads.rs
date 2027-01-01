@@ -114,9 +114,7 @@ pub(super) fn stock_set_row(rules: &Obj, id: &StringName, row: &Variant) {
             source.set(&key, &row.duplicate_deep())
         }
         let specs = if zee {
-            rules
-                .get_script()
-                .and_then(|s| s.get_script_constant_map().get("SPECS"))
+            crate::stock::constant(rules, "SPECS")
                 .and_then(|v| v.try_to::<VarDictionary>().ok())
                 .unwrap_or_default()
         } else {
@@ -284,9 +282,7 @@ fn base(rules: &mut Obj, id: &StringName, key: &GString) -> Variant {
         return v;
     }
     let specs = if zee {
-        rules
-            .get_script()
-            .and_then(|s| s.get_script_constant_map().get("SPECS"))
+        crate::stock::constant(rules, "SPECS")
             .and_then(|v| v.try_to::<VarDictionary>().ok())
             .unwrap_or_default()
     } else {

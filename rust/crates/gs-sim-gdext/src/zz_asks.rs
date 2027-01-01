@@ -11,6 +11,7 @@ use godot::prelude::*;
 use crate::game_frame::{float, num, obj};
 use crate::gs_npc_ai::npc;
 use crate::stock::Stock;
+pub(crate) use crate::stock::constant;
 use crate::zz::horde::can_be_harmed;
 use crate::zz_survivor;
 use crate::zz_tick::{Obj, as_obj, flag, int, name};
@@ -30,17 +31,6 @@ pub(crate) fn dict(of: &Obj, field: &str) -> AnyDictionary {
     of.get(field)
         .try_to()
         .unwrap_or_else(|_| crate::any_dict::no_dict())
-}
-
-/// The constant `name` of `of`'s script or of a script it extends: a script's own map leaves out what it inherits.
-pub(crate) fn constant(of: &Obj, name: &str) -> Option<Variant> {
-    let mut script = of.get_script()?;
-    loop {
-        if let Some(value) = script.get_script_constant_map().get(name) {
-            return Some(value);
-        }
-        script = script.get_base_script()?;
-    }
 }
 
 pub(crate) fn default_class() -> Option<Obj> {

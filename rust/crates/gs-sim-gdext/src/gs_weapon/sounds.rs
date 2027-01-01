@@ -45,9 +45,7 @@ fn script(path: &str) -> Option<Gd<Script>> {
     try_load::<Script>(path).ok()
 }
 fn table(class: &Gd<Script>, name: &str) -> VarDictionary {
-    class
-        .get_script_constant_map()
-        .get(name)
+    crate::stock::script_constant(class, name)
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default()
 }

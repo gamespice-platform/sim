@@ -441,12 +441,10 @@ fn give_back(drops: &Gd<Object>, entry: &VarDictionary) {
     let Some(script) = drops.get_script() else {
         return;
     };
-    let constants = script.get_script_constant_map();
-    let pool = constants
-        .get("FcHitchCvars")
+    let pool = crate::stock::script_constant(&script, "FcHitchCvars")
         .and_then(|cvars| as_object(&cvars))
         .is_some_and(|cvars| cvars.get("drop_pool").booleanize());
-    let keep = constants.get("SPARES_KEEP").map_or(0, |keep| int(&keep));
+    let keep = crate::stock::script_constant(&script, "SPARES_KEEP").map_or(0, |keep| int(&keep));
     let ours = node
         .get_parent()
         .is_some_and(|parent| parent.instance_id() == drops.instance_id());
@@ -488,9 +486,7 @@ pub(crate) fn taken(drops: &mut Gd<Object>, id: i64, taker: i64) {
     }
 }
 fn model(drops: &mut Gd<Object>, kind: i64) -> Option<Gd<Node3D>> {
-    let pooled = drops
-        .get_script()
-        .and_then(|script| script.get_script_constant_map().get("FcHitchCvars"))
+    let pooled = crate::stock::constant(drops, "FcHitchCvars")
         .and_then(|v| as_object(&v))
         .is_some_and(|cvars| cvars.get("drop_pool").booleanize());
     if pooled && DROPS.own(drops) & 4 == 0 {

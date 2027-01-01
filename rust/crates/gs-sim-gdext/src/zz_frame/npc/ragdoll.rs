@@ -14,9 +14,7 @@ pub(super) fn hidden(rules: &Obj) -> bool {
         return rules.get("style").to::<i64>() == 3;
     }
     let style = rules.clone().call("effective_style", &[]).to::<i64>();
-    let hide = rules
-        .get_script()
-        .and_then(|s| s.get_script_constant_map().get("Style"))
+    let hide = crate::stock::constant(rules, "Style")
         .and_then(|v| v.to::<VarDictionary>().get("HIDE"))
         .map_or(-1, |v| v.to::<i64>());
     style == hide

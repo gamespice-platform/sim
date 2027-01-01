@@ -459,8 +459,7 @@ fn rid(value: &Variant) -> Rid {
 
 /// The script the layer names `name` in its constants.
 fn class(host: &Obj, name: &str) -> Option<Obj> {
-    let constants = host.get_script()?.get_script_constant_map();
-    object(&constants.get(name)?)
+    object(&crate::stock::constant(host, name)?)
 }
 
 /// A new object of the class the layer names `name`.

@@ -325,7 +325,7 @@ fn limbs(horde: &Obj, body: &mut Obj, def: &Obj) {
         .clone()
         .try_cast::<godot::classes::Script>()
         .ok()
-        .and_then(|s| s.get_script_constant_map().get("ZzZombieView"))
+        .and_then(|s| crate::stock::script_constant(&s, "ZzZombieView"))
         .and_then(|v| as_obj(&v));
     #[cfg(feature = "npc_limbs")]
     if let Some(view) = view {

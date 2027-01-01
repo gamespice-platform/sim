@@ -114,9 +114,7 @@ fn make(
     let Some(script) = pass.layer.get_script() else {
         return 0;
     };
-    let mut class = script
-        .get_script_constant_map()
-        .get("Knife")
+    let mut class = crate::stock::script_constant(&script, "Knife")
         .and_then(|v| v.try_to::<Obj>().ok())
         .or_else(|| {
             let script = godot::tools::try_load::<godot::classes::Script>(

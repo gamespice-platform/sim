@@ -115,9 +115,7 @@ pub(crate) fn sound(
     owner: StringName,
     extent: f64,
 ) -> i64 {
-    let class = sounds
-        .get_script()
-        .and_then(|s| s.get_script_constant_map().get("Sound"))
+    let class = crate::stock::constant(sounds, "Sound")
         .and_then(|v| v.try_to::<Gd<Object>>().ok());
     let Some(class) = class.filter(|_| SOUNDS.extends(sounds) && SOUNDS.own(sounds) == 0) else {
         return sounds

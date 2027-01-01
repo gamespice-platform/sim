@@ -46,9 +46,7 @@ fn log(host: &Obj, message: &str, fields: VarDictionary) {
 }
 fn wire(response: &Obj, head_only: bool) -> PackedByteArray {
     let code = number(response, "status");
-    let reason = response
-        .get_script()
-        .and_then(|script| script.get_script_constant_map().get("REASONS"))
+    let reason = crate::stock::constant(response, "REASONS")
         .and_then(|value| value.try_to::<VarDictionary>().ok())
         .and_then(|table| table.get(code))
         .map_or_else(|| "Status".to_owned(), |value| value.to_string());

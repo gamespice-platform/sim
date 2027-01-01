@@ -133,9 +133,8 @@ fn place(turrets: &mut Obj, player: &Obj, params: &VarDictionary) -> Result<i64,
         )
     })
     .ok_or_else(|| GString::from("A turret cannot stand there."))?;
-    let mut sentry_type = turrets
-        .get_script()
-        .and_then(|script| as_obj(&script.get_script_constant_map().get("_SENTRY")?))
+    let mut sentry_type = crate::stock::constant(turrets, "_SENTRY")
+        .and_then(|value| as_obj(&value))
         .ok_or_else(missing)?;
     let mut sentry =
         as_obj(&sentry_type.call("new", vslice![at, now(&game), yaw])).ok_or_else(missing)?;

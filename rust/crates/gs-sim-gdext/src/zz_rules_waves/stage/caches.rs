@@ -1,6 +1,6 @@
 //! A cache gets one draw from its tier and one med item. Keep the wave's
 //! generator order even when a shop rule bars the weapon from the floor.
-use super::{Obj, as_obj, constants, flag, num, obj, whole, zz_asks};
+use super::{Obj, as_obj, flag, num, obj, whole, zz_asks};
 use crate::{stock::Stock, zz::loot, zz_tick::rows};
 use godot::classes::RandomNumberGenerator;
 use godot::prelude::*;
@@ -38,9 +38,8 @@ struct Weapons {
 
 impl Weapons {
     fn read(survival: &Obj) -> Option<Self> {
-        let constants = constants(survival);
-        let weapons = as_obj(&constants.get("ZzWeapons")?)?;
-        let packs = as_obj(&constants.get("ZzPackList")?)?;
+        let weapons = as_obj(&crate::stock::constant(survival, "ZzWeapons")?)?;
+        let packs = as_obj(&crate::stock::constant(survival, "ZzPackList")?)?;
         let rules = inner(&packs.get("config").to(), "weapons");
         let legacy = weapons
             .clone()

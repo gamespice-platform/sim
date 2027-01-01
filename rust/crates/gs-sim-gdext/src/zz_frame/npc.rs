@@ -113,7 +113,7 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
                     .clone()
                     .try_cast::<godot::classes::Script>()
                     .ok()
-                    .and_then(|s| s.get_script_constant_map().get("ZombieLimbs"))
+                    .and_then(|s| crate::stock::script_constant(&s, "ZombieLimbs"))
                     .and_then(|v| v.try_to::<Obj>().ok())
             {
                 crate::npc_limbs::attach(

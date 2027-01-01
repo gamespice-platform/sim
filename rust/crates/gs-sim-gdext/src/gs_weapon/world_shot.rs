@@ -296,7 +296,6 @@ fn world_action(model: &mut Gd<Node3D>, throwing: bool, k: &Keys) {
     let Some(script) = model.get_script() else {
         return;
     };
-    let constants = script.get_script_constant_map();
     let lob = throwing
         && held::<Object>(model, &k._art)
             .is_some_and(|art| art.get("pose").stringify().to_string() == "thrown");
@@ -307,14 +306,15 @@ fn world_action(model: &mut Gd<Node3D>, throwing: bool, k: &Keys) {
     } else {
         ("SWING_KEYS", "SWING_SECONDS")
     };
-    let Some(keys) = constants
-        .get(table)
+    let Some(keys) = crate::stock::script_constant(&script, table)
         .and_then(|v| v.try_to::<VarArray>().ok())
     else {
         model.call(method, &[]);
         return;
     };
-    let seconds = constants.at(seconds).to::<f64>();
+    let seconds = crate::stock::script_constant(&script, seconds)
+        .and_then(|v| v.try_to_relaxed::<f64>().ok())
+        .unwrap_or_default();
     let mut rows = Vec::with_capacity(keys.len() * 7);
     for row in keys.iter_shared() {
         let row = row.to::<VarArray>();

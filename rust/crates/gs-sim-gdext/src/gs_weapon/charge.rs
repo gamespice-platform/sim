@@ -122,9 +122,7 @@ fn build_stock(fx: &mut Fx) {
     fx.set("_light", &light.to_variant());
     fx.add_child(&light);
     if let Ok(mut core) = fx.get("_drawn").try_to::<Gd<GSSimChargeFx>>() {
-        let row = fx
-            .get_script()
-            .and_then(|s| s.get_script_constant_map().get("LOOK"))
+        let row = crate::stock::constant(fx, "LOOK")
             .map(|v| {
                 v.to::<Array<f64>>()
                     .iter_shared()

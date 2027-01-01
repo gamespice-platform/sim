@@ -52,10 +52,7 @@ fn index(seed: u32, slot: u32, count: usize) -> usize {
 }
 
 fn stock(view: &Obj, id: i64, avatar: &Obj) -> Option<bool> {
-    let constants = view
-        .get_script()?
-        .get_script_constant_map()
-        .get("FcAvatars")?
+    let constants = crate::stock::constant(view, "FcAvatars")?
         .try_to::<Gd<godot::classes::Script>>()
         .ok()?
         .get_script_constant_map();
@@ -89,10 +86,7 @@ pub(crate) fn stock_avatar(constants: &VarDictionary, id: i64, avatar: &Obj) -> 
 }
 
 fn team_body(view: &Obj, game: &mut Obj, player: &Obj, avatar: Option<&Obj>) -> Option<StringName> {
-    let script = view
-        .get_script()?
-        .get_script_constant_map()
-        .get("FcTeamBodies")?
+    let script = crate::stock::constant(view, "FcTeamBodies")?
         .try_to::<Obj>()
         .ok()?;
     if !script.get("forced").booleanize() {

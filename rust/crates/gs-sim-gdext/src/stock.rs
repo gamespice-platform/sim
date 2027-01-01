@@ -8,6 +8,23 @@ use godot::builtin::AnyDictionary;
 use godot::classes::Script;
 use godot::prelude::*;
 
+/// The constant `name` of `script` or of a script it extends: a script's own map leaves out what it inherits.
+pub(crate) fn script_constant(script: &Gd<Script>, name: &str) -> Option<Variant> {
+    let mut script = script.clone();
+    loop {
+        if let Some(value) = script.get_script_constant_map().get(name) {
+            return Some(value);
+        }
+        script = script.get_base_script()?;
+    }
+}
+
+/// [`script_constant`], asked of `of`'s script.
+#[allow(dead_code)]
+pub(crate) fn constant(of: &Gd<impl Inherits<Object>>, name: &str) -> Option<Variant> {
+    script_constant(&of.upcast_ref().get_script()?, name)
+}
+
 /// The hooks of one stock script. `file` is its file name: a class that extends it further is compared with it.
 pub(crate) struct Stock {
     file: &'static str,

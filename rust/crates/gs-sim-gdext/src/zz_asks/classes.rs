@@ -199,9 +199,7 @@ fn tune(player: &mut Obj) {
     let Some(mut t) = as_obj(&script.call("new", &[])) else {
         return;
     };
-    if let Some(profiles) = script
-        .get_script_constant_map()
-        .get("_PROFILES")
+    if let Some(profiles) = crate::stock::script_constant(&script, "_PROFILES")
         .and_then(|v| v.try_to::<VarDictionary>().ok())
         && let Some(legacy) = profiles
             .get("legacy")

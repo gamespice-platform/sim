@@ -69,16 +69,8 @@ fn silent(game: &mut Obj) -> bool {
     owner.call("announcer_off", &[]).booleanize()
 }
 
-fn constants(survival: &Obj) -> VarDictionary {
-    survival
-        .get_script()
-        .map(|s| s.get_script_constant_map())
-        .unwrap_or_default()
-}
-
 fn twists(survival: &Obj) -> VarDictionary {
-    constants(survival)
-        .get("TWISTS")
+    crate::stock::constant(survival, "TWISTS")
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default()
 }
@@ -130,8 +122,7 @@ fn begin(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, clock: &mut Obj, i
         survival.call("_begin_wave", vslice![index]);
         return;
     }
-    if let Some(mut weapons) = constants(survival)
-        .get("ZzWeapons")
+    if let Some(mut weapons) = crate::stock::constant(survival, "ZzWeapons")
         .and_then(|v| as_obj(&v))
     {
         weapons.set("wave", &index.to_variant());

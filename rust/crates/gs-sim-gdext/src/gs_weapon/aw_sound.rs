@@ -13,9 +13,7 @@ const CUES: &str = "res://addons/fc_weapons/view/aw_modern_cues.gd";
 pub(super) const SOUND: &str = "res://addons/fc_weapons/view/aw_weapon_sound.gd";
 
 pub(super) fn table(script: &Gd<Script>, key: &str) -> VarDictionary {
-    script
-        .get_script_constant_map()
-        .get(key)
+    crate::stock::script_constant(script, key)
         .map_or_else(VarDictionary::new, |v| crate::any_dict::element(&v))
 }
 

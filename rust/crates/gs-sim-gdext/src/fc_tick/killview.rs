@@ -233,9 +233,7 @@ pub(super) fn marks(kill_pov: &mut Gd<Object>, of: &Gd<Object>, maker: &str) -> 
         return as_object(&of.get_meta("kill_pov_marks"));
     }
     let script = kill_pov.clone().try_cast::<godot::classes::Script>().ok()?;
-    let mut class = script
-        .get_script_constant_map()
-        .get("Marks")?
+    let mut class = crate::stock::script_constant(&script, "Marks")?
         .try_to::<Gd<Object>>()
         .ok()?;
     let marks = as_object(&class.call("new", &[]))?;

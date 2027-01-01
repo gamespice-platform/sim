@@ -229,9 +229,7 @@ pub(crate) fn sync(watch: &GSSimZzCarryWatch, layer: &mut Obj, config: &Obj, eff
             fallback.clone()
         }
     } else {
-        layer
-            .get_script()
-            .and_then(|script| script.get_script_constant_map().get("ZzClasses"))
+        crate::stock::constant(layer, "ZzClasses")
             .and_then(|class| class.try_to::<Obj>().ok())
             .map_or_else(
                 || fallback.clone(),

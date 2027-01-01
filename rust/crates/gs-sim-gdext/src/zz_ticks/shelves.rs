@@ -131,10 +131,7 @@ pub(crate) fn clean(spawners: &mut Obj, price: &Variant) -> i64 {
 }
 
 pub(crate) fn weapon_table(spawners: &Obj) -> Option<Gd<godot::classes::Script>> {
-    spawners
-        .get_script()?
-        .get_script_constant_map()
-        .get("ZzWeapons")?
+    crate::stock::constant(spawners, "ZzWeapons")?
         .try_to()
         .ok()
 }
