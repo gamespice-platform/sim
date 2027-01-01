@@ -299,7 +299,8 @@ pub(super) fn apply(
         if mount == "muzzle" && covered {
             continue;
         }
-        let mut data = entry(&id);
+        // A copy: a registered source may hand out its own stored row, and this gun's `replaces` is added below.
+        let mut data = entry(&id).duplicate_shallow();
         if mount == "canted" && !data.is_empty() {
             state.set(
                 "canted",
