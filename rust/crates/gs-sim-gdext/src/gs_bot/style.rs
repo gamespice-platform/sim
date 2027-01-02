@@ -4,7 +4,6 @@ use crate::brain::GSSimBotMind;
 use crate::random::next_unit;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
-use godot::classes::Script;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -162,7 +161,7 @@ fn stock_home(style: &mut Obj, mind: &mut Mind) -> bool {
 /// A script constant. A subclass's constant map lists only its own, so the bases are walked.
 fn constant(style: &Obj, name: &str) -> VarDictionary {
     let mut next = style.get_script();
-    while let Some(mut script) = next {
+    while let Some(script) = next {
         if let Some(value) = script.get_script_constant_map().get(name) {
             return value.to();
         }
