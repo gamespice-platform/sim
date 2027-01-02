@@ -15,12 +15,16 @@ const CHANNEL: &str = "transport";
 const LOOPBACK: &str = "127.0.0.1";
 /// A relay nothing has crossed for this long is closed.
 const RELAY_IDLE_MS: u64 = 45_000;
+/// A relay whose ENet peer has not connected by this age is closed.
+const HANDSHAKE_MS: u64 = 10_000;
 
 struct Relay {
     socket: Gd<PacketPeerUdp>,
     ip: GString,
     port: i32,
     local: i32,
+    /// When it was opened, until its ENet peer connects.
+    pending_since: Option<u64>,
     seen: u64,
 }
 
@@ -31,6 +35,10 @@ pub struct GSSimUdpDemux {
     #[var]
     #[init(val = 128)]
     max_relays: i64,
+    /// Most relays one address may hold before their ENet peers connect; 0 is no limit.
+    #[var]
+    #[init(val = 8)]
+    max_pending_per_ip: i64,
     /// `GSLog.warn` and `GSLog.debug`, for rare events.
     #[var]
     #[init(val = Callable::invalid())]
@@ -48,6 +56,15 @@ pub struct GSSimUdpDemux {
     handled: i64,
     dropped: i64,
     _base: Base<RefCounted>,
+}
+
+fn pending_full(pending: usize, most: i64) -> bool {
+    most > 0 && pending as i64 >= most
+}
+
+fn live(pending_since: Option<u64>, seen: u64, now: u64) -> bool {
+    pending_since.is_none_or(|since| now.saturating_sub(since) <= HANDSHAKE_MS)
+        && now.saturating_sub(seen) <= RELAY_IDLE_MS
 }
 
 fn now() -> u64 {
@@ -216,14 +233,13 @@ impl GSSimUdpDemux {
         let now = now();
         let mut sent = 0;
         self.relays.retain(|_, relay| {
-            if relay.socket.get_available_packet_count() <= 0 {
-                let live = now.saturating_sub(relay.seen) <= RELAY_IDLE_MS;
-                if !live {
-                    relay.socket.close();
-                }
-                return live;
+            if relay.socket.get_available_packet_count() > 0 {
+                relay.seen = now;
             }
-            relay.seen = now;
+            if !live(relay.pending_since, relay.seen, now) {
+                relay.socket.close();
+                return false;
+            }
             public.set_dest_address(&relay.ip, relay.port);
             while relay.socket.get_available_packet_count() > 0 {
                 public.put_packet(&relay.socket.get_packet());
@@ -255,6 +271,21 @@ impl GSSimUdpDemux {
             tell(&self.warn, CHANNEL, "udp relay limit reached", &fields);
             return None;
         }
+        let pending = self
+            .relays
+            .iter()
+            .filter(|((from, _), r)| r.pending_since.is_some() && *from == ip.to_string())
+            .count();
+        if pending_full(pending, self.max_pending_per_ip) {
+            fields.set("limit", self.max_pending_per_ip);
+            tell(
+                &self.debug,
+                CHANNEL,
+                "udp relay refused: too many unconnected from one address",
+                &fields,
+            );
+            return None;
+        }
         let mut socket = PacketPeerUdp::new_gd();
         if socket.bind_ex(0).bind_address(LOOPBACK).done() != Error::OK {
             tell(
@@ -273,6 +304,7 @@ impl GSSimUdpDemux {
             socket,
             ip: ip.clone(),
             port,
+            pending_since: Some(now()),
             seen: now(),
         })
     }
@@ -282,6 +314,15 @@ impl GSSimUdpDemux {
             .values()
             .find(|r| r.local == relay_port)
             .map(|r| (r.ip.clone(), r.port))
+    }
+
+    /// The ENet peer behind a loopback port has connected.
+    pub(super) fn confirm(&mut self, relay_port: i32) {
+        for relay in self.relays.values_mut() {
+            if relay.local == relay_port {
+                relay.pending_since = None;
+            }
+        }
     }
 
     /// Closes the relay standing for a loopback port: its ENet peer has gone.
@@ -316,5 +357,25 @@ impl GSSimUdpDemux {
         out.set("handled", self.handled);
         out.set("dropped", self.dropped);
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unconnected_relay_expires_even_while_traffic_crosses_it() {
+        assert!(live(Some(0), HANDSHAKE_MS, HANDSHAKE_MS));
+        assert!(!live(Some(0), HANDSHAKE_MS + 1, HANDSHAKE_MS + 1));
+        assert!(live(None, HANDSHAKE_MS + 1, HANDSHAKE_MS + 1));
+        assert!(!live(None, 0, RELAY_IDLE_MS + 1));
+    }
+
+    #[test]
+    fn one_address_holds_a_bounded_number_of_unconnected_relays() {
+        assert!(!pending_full(7, 8));
+        assert!(pending_full(8, 8));
+        assert!(!pending_full(1000, 0));
     }
 }

@@ -281,6 +281,9 @@ impl GSSimDualPeer {
             Backend::Enet if self.demux.is_some() => {
                 let port = link(&mut inner, id).map(|mut p| whole(&mut p, "get_remote_port", &[]));
                 relay = Some(port.unwrap_or(0));
+                if let Some(demux) = &mut self.demux {
+                    demux.bind_mut().confirm(port.unwrap_or(0));
+                }
             }
             Backend::WebSocket => {
                 if let Some(screen) = &self.screen {
