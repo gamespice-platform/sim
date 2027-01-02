@@ -494,6 +494,7 @@ mod load_frames;
     feature = "weapon"
 ))]
 mod local_eye;
+mod log_line;
 #[cfg(feature = "pvs")]
 mod map_vis;
 #[cfg(feature = "present")]
@@ -667,6 +668,7 @@ mod rounds;
 mod run_rows;
 #[cfg(feature = "runs")]
 mod runs;
+mod save_keys;
 mod server_frame;
 mod session_list;
 mod shell_flight;

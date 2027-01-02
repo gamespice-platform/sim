@@ -130,7 +130,7 @@ fn refuse(rcon: &mut Obj, address: &GString, what: &GString) {
     if missed > 0 {
         fields.set("also_refused", missed);
     }
-    rcon.call("_rcon_log", vslice!["warn", *what, fields]);
+    crate::log_line::line("warn", "rcon", &what.to_string(), &fields);
 }
 /// [param text] in pieces of at most [param limit] encoded bytes, never splitting a character. A limit of 0 never cuts.
 fn cut(text: &str, limit: i64) -> Vec<&str> {
@@ -227,7 +227,12 @@ fn accept(rcon: &mut Obj, mut listener: Gd<TcpServer>, web: bool) {
             let mut peer = WebSocketPeer::new_gd();
             let error = peer.accept_stream(&tcp);
             if error != Error::OK {
-                rcon.call("_rcon_log",vslice!["warn","WebSocket upgrade failed",vdict!{"from"=>&address,"detail"=>&godot::global::error_string(i64::from(error.ord()))}]);
+                crate::log_line::line(
+                    "warn",
+                    "rcon",
+                    "WebSocket upgrade failed",
+                    &vdict! {"from"=>&address,"detail"=>&godot::global::error_string(i64::from(error.ord()))},
+                );
                 tcp.disconnect_from_host();
                 continue;
             }
@@ -247,13 +252,11 @@ fn accept(rcon: &mut Obj, mut listener: Gd<TcpServer>, web: bool) {
         let id = whole(rcon, "_next_client_id");
         clients.push(&vdict!{"id"=>id,"tcp"=>&tcp,"ws"=>&ws.to_variant(),"is_websocket"=>web,"authed"=>false,"address"=>&address,"buffer"=>&PackedByteArray::new(),"out"=>&out,"connected_at"=>ms()});
         rcon.set("_next_client_id", &(id + 1).to_variant());
-        rcon.call(
-            "_rcon_log",
-            vslice![
-                "debug",
-                "RCON client connected",
-                vdict! {"from"=>&address,"websocket"=>web}
-            ],
+        crate::log_line::line(
+            "debug",
+            "rcon",
+            "RCON client connected",
+            &vdict! {"from"=>&address,"websocket"=>web},
         );
     }
 }
@@ -341,13 +344,11 @@ fn packet(rcon: &mut Obj, client: &VarDictionary, id: i64, kind: i64, body: &GSt
         }
         2 => send(rcon, client, -1, 2, &GString::new()),
         _ => {
-            rcon.call(
-                "_rcon_log",
-                vslice![
-                    "debug",
-                    "ignoring an unknown RCON packet type",
-                    vdict! {"from"=>&client.at("address"),"type"=>kind}
-                ],
+            crate::log_line::line(
+                "debug",
+                "rcon",
+                "ignoring an unknown RCON packet type",
+                &vdict! {"from"=>&client.at("address"),"type"=>kind},
             );
         }
     }
@@ -387,15 +388,11 @@ fn consume(rcon: &mut Obj, client: &VarDictionary, buffer: PackedByteArray) -> P
         let size = at(0);
         let max = packet_limit(rcon);
         if size < 10 || (max > 0 && size > max) {
-            rcon.call(
-                "_rcon_log",
-                vslice![
-                    "warn",
-                    GString::from(&format!(
-                        "malformed RCON packet size (sv_rcon_max_packet_bytes {max})"
-                    )),
-                    vdict! {"from"=>&client.at("address"),"size"=>size}
-                ],
+            crate::log_line::line(
+                "warn",
+                "rcon",
+                &format!("malformed RCON packet size (sv_rcon_max_packet_bytes {max})"),
+                &vdict! {"from"=>&client.at("address"),"size"=>size},
             );
             return PackedByteArray::new();
         }
@@ -418,7 +415,12 @@ fn too_large(rcon: &mut Obj, client: &VarDictionary, len: usize, scale: i64) -> 
     if cap <= 0 || len as i64 <= cap {
         return false;
     }
-    rcon.call("_rcon_log",vslice!["warn","dropping an RCON client that sent too much data",vdict!{"from"=>&client.at("address"),"bytes"=>len as i64,"setting"=>"sv_rcon_max_packet_bytes","limit"=>cap}]);
+    crate::log_line::line(
+        "warn",
+        "rcon",
+        "dropping an RCON client that sent too much data",
+        &vdict! {"from"=>&client.at("address"),"bytes"=>len as i64,"setting"=>"sv_rcon_max_packet_bytes","limit"=>cap},
+    );
     true
 }
 fn poll(rcon: &mut Obj, mut client: VarDictionary, now: i64) -> bool {
@@ -426,13 +428,11 @@ fn poll(rcon: &mut Obj, mut client: VarDictionary, now: i64) -> bool {
         return rcon.call("_poll_client", vslice![client]).booleanize();
     }
     if !client.at("authed").booleanize() && now - client.at("connected_at").to::<i64>() > 30000 {
-        rcon.call(
-            "_rcon_log",
-            vslice![
-                "debug",
-                "dropping an RCON client that never authenticated",
-                vdict! {"from"=>&client.at("address")}
-            ],
+        crate::log_line::line(
+            "debug",
+            "rcon",
+            "dropping an RCON client that never authenticated",
+            &vdict! {"from"=>&client.at("address")},
         );
         return false;
     }

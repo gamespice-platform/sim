@@ -182,7 +182,12 @@ impl GSSimChatRelay {
             if result.get("ok").booleanize() {
                 relay.emit_signal("site_line", vslice![author, uid, text]);
             } else if let Some(error) = obj(&result, "error") {
-                relay.call("_log_relay_failure", vslice![error.get("message")]);
+                crate::log_line::line(
+                    "warn",
+                    "chat.relay",
+                    "a relayed line could not be announced",
+                    &vdict! {"why"=>&error.get("message")},
+                );
             }
         }
     }

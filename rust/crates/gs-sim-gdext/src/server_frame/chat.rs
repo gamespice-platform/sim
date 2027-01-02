@@ -160,10 +160,7 @@ fn all(chat: &mut Obj, text: &GString) {
     for session in sessions::sessions(&mut server, true) {
         deliver(chat, &mut server, &session, &line);
     }
-    chat.call(
-        "_log_chat",
-        vslice!["system message", vdict! {"text"=>text}],
-    );
+    crate::log_line::line("info", "chat", "system message", &vdict! {"text"=>text});
 }
 fn publish(chat: &mut Obj, session: &Obj, text: &GString, team_only: bool) {
     let Some(mut server) = obj(chat, "server") else {
@@ -214,7 +211,8 @@ fn submit(chat: &mut Obj, mut session: Obj, raw: GString, team_only: bool) -> Va
     if let Some(mut limiter) = obj(chat, "_limiter")
         && !crate::gs_combat::resolve::allow_peer(&mut limiter, userid)
     {
-        chat.call("_log_throttle", vslice![session]);
+        let who = session.call("label", &[]);
+        crate::log_line::line("debug", "chat", "chat rate limited", &vdict! {"user"=>&who});
         send_one(
             chat,
             &session,
@@ -283,12 +281,11 @@ fn submit(chat: &mut Obj, mut session: Obj, raw: GString, team_only: bool) -> Va
         publish(chat, &session, &text, team_only)
     }
     let label = session.call("label", &[]);
-    chat.call(
-        "_log_chat",
-        vslice![
-            "chat",
-            vdict! {"user"=>&label,"team"=>team_only,"text"=>&text}
-        ],
+    crate::log_line::line(
+        "info",
+        "chat",
+        "chat",
+        &vdict! {"user"=>&label,"team"=>team_only,"text"=>&text},
     );
     chat.emit_signal("message_sent", vslice![session, text, team_only]);
     let Some(mut result) = RESULT.with(make) else {
@@ -412,7 +409,7 @@ impl GSSimServerChat {
         for session in sessions::sessions(&mut server, true) {
             deliver(&mut chat, &mut server, &session, &payload);
         }
-        chat.call("_log_chat", vslice!["chat state", payload]);
+        crate::log_line::line("info", "chat", "chat state", &payload);
     }
     #[func(gd_self)]
     fn broadcast_admin(this: Gd<Self>, from: GString, text: GString) {
@@ -438,12 +435,11 @@ impl GSSimServerChat {
                 recipients += 1
             }
         }
-        chat.call(
-            "_log_chat",
-            vslice![
-                "admin chat",
-                vdict! {"from"=>&from,"text"=>&text,"recipients"=>recipients}
-            ],
+        crate::log_line::line(
+            "info",
+            "chat",
+            "admin chat",
+            &vdict! {"from"=>&from,"text"=>&text,"recipients"=>recipients},
         );
     }
 }

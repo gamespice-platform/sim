@@ -60,7 +60,12 @@ fn publish(server: &mut Obj, mut c: Obj) {
             sent += 1
         }
     }
-    server.call("_log_replication", vslice![name, value, sent]);
+    crate::log_line::line(
+        "debug",
+        "server",
+        "replicated cvar sent",
+        &vdict! {"cvar"=>name.to_string(),"value"=>value.to_string(),"clients"=>sent},
+    );
 }
 fn change(server: &mut Obj, c: Obj) {
     if WIRE.own(server) & 1 != 0 {

@@ -99,13 +99,11 @@ fn refuse(router: &mut Obj, peer: i64, code: &str, reason: &str, detail: &str) -
             .try_to()
             .ok();
     }
-    router.call(
-        "_log_chat_problem",
-        vslice![
-            "debug",
-            "chat refused",
-            vdict! {"peer"=>peer,"code"=>code,"reason"=>reason}
-        ],
+    crate::log_line::line(
+        "debug",
+        "chat",
+        "chat refused",
+        &vdict! {"peer"=>peer,"code"=>code,"reason"=>reason},
     );
     router.emit_signal("message_refused", vslice![peer, code, reason]);
     moderation::fail(code, reason, detail)
@@ -124,13 +122,11 @@ fn gag(router: &mut Obj, peer: i64) -> bool {
         }
         if !router.get("_warned_about_mute_source").booleanize() {
             router.set("_warned_about_mute_source", &true.to_variant());
-            router.call(
-                "_log_chat_problem",
-                vslice![
-                    "warn",
-                    "something is registered as a mute source but cannot answer is_chat_muted",
-                    vdict! {"service"=>&service,"class"=>&source.get_class()}
-                ],
+            crate::log_line::line(
+                "warn",
+                "chat",
+                "something is registered as a mute source but cannot answer is_chat_muted",
+                &vdict! {"service"=>&service,"class"=>&source.get_class()},
             );
         }
     }
@@ -204,13 +200,11 @@ fn send(
     if let Some(cb) = callable(router, "send_fn") {
         callback(&cb, vslice![chat_runtime::wire(message), recipients]);
     } else {
-        router.call(
-            "_log_chat_problem",
-            vslice![
-                "warn",
-                "a chat message was accepted with no send_fn to carry it",
-                vdict! {"channel"=>&message.get("channel").stringify(),"seq"=>&message.get("seq")}
-            ],
+        crate::log_line::line(
+            "warn",
+            "chat",
+            "a chat message was accepted with no send_fn to carry it",
+            &vdict! {"channel"=>&message.get("channel").stringify(),"seq"=>&message.get("seq")},
         );
     }
     if announce {

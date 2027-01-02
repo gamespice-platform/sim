@@ -175,13 +175,11 @@ fn insert(client: &mut Obj, message: Obj, backlog: bool) -> bool {
         return false;
     }
     if !backlog && last > 0 && seq > last + 1 {
-        client.call(
-            "_log_incoming",
-            vslice![
-                "debug",
-                "chat sequence gap",
-                vdict! {"from"=>last+1,"to"=>seq}
-            ],
+        crate::log_line::line(
+            "debug",
+            "chat",
+            "chat sequence gap",
+            &vdict! {"from"=>last+1,"to"=>seq},
         );
         client.emit_signal("gap_detected", vslice![last + 1, seq]);
     }
@@ -226,13 +224,11 @@ pub(super) fn read(client: &mut Obj, wire: VarDictionary, backlog: bool) -> Opti
             let why = obj(&result, "error")
                 .map(|e| e.get("message"))
                 .unwrap_or_default();
-            client.call(
-                "_log_incoming",
-                vslice![
-                    "warn",
-                    "a chat line from the server could not be read",
-                    vdict! {"why"=>&why}
-                ],
+            crate::log_line::line(
+                "warn",
+                "chat",
+                "a chat line from the server could not be read",
+                &vdict! {"why"=>&why},
             );
         }
         return Some((result, false));
@@ -293,13 +289,11 @@ impl GSSimChatClient {
             }
         }
         if unreadable > 0 {
-            client.call(
-                "_log_incoming",
-                vslice![
-                    "warn",
-                    "some backlog chat lines could not be read",
-                    vdict! {"unreadable"=>unreadable,"filed"=>filed}
-                ],
+            crate::log_line::line(
+                "warn",
+                "chat",
+                "some backlog chat lines could not be read",
+                &vdict! {"unreadable"=>unreadable,"filed"=>filed},
             );
         }
         filed

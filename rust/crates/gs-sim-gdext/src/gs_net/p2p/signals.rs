@@ -3,9 +3,10 @@
 use super::*;
 static LOOPBACK: Stock = Stock::new("gs_p2p_signaller_loopback.gd", &["send", "leave"]);
 fn board(host: &Obj) -> Option<VarDictionary> {
-    let rooms = host.get("_rooms").try_to::<VarDictionary>().ok()?;
-    let board = rooms
-        .get(&host.get("_code"))?
+    // Called on the Variant: the script's room table is a typed Dictionary.
+    let board = host
+        .get("_rooms")
+        .call("get", &[host.get("_code")])
         .try_to::<VarDictionary>()
         .ok()?;
     board.get("peers")?.try_to().ok()

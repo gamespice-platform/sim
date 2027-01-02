@@ -29,13 +29,23 @@ fn run(bus: &mut Obj, name: &GString, data: VarDictionary) -> Option<Obj> {
         let last = whole(bus, "_flood_warned_ms");
         if last < 0 || now - last >= 10000 {
             bus.set("_flood_warned_ms", &now.to_variant());
-            bus.call("_log_event", vslice![*name, "flood"]);
+            crate::log_line::line(
+                "error",
+                "events",
+                "event flood: events dropped past max_events_per_frame (a hook firing the event it handles?)",
+                &vdict! {"event"=>name.to_string(),"this_frame"=>count,"max_events_per_frame"=>cap,"dropped_since_last_error"=>whole(bus, "_flood_unreported"),"dropped_total"=>whole(bus, "dropped_events")},
+            );
             bus.set("_flood_unreported", &0i64.to_variant());
         }
         return Some(event);
     }
     if bus.get("trace_events").booleanize() {
-        bus.call("_log_event", vslice![*name, "trace"]);
+        crate::log_line::line(
+            "trace",
+            "events",
+            "fire",
+            &vdict! {"event"=>name.to_string()},
+        );
     }
     for key in ["_pre_hooks", "_post_hooks"] {
         let Some(hooks) = bus.get(key).to::<VarDictionary>().get(name) else {
@@ -48,7 +58,12 @@ fn run(bus: &mut Obj, name: &GString, data: VarDictionary) -> Option<Obj> {
             {
                 callback.call(vslice![event]);
                 if key == "_pre_hooks" && event.get("cancelled").booleanize() {
-                    bus.call("_log_event", vslice![*name, event.get("cancel_reason")]);
+                    crate::log_line::line(
+                        "debug",
+                        "events",
+                        "event cancelled",
+                        &vdict! {"event"=>name.to_string(),"reason"=>&event.get("cancel_reason")},
+                    );
                     bus.emit_signal("event_fired", vslice![event]);
                     return Some(event);
                 }

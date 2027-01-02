@@ -13,6 +13,7 @@ pub(crate) mod notice;
 pub(crate) mod packets;
 mod rcon;
 mod replicated;
+pub(crate) mod scoreboard_want;
 mod services;
 mod session_api;
 pub(crate) mod sessions;
