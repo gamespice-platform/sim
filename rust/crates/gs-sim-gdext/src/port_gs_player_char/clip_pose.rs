@@ -62,11 +62,7 @@ fn body_track_of(animation: &Gd<Animation>) -> i32 {
     (0..animation.get_track_count())
         .find(|&t| {
             animation.track_get_type(t) == TrackType::POSITION_3D
-                && animation
-                    .track_get_path(t)
-                    .get_concatenated_subnames()
-                    .to_string()
-                    == "Body"
+                && animation.track_get_path(t).get_concatenated_subnames() == "Body"
         })
         .unwrap_or(-1)
 }
