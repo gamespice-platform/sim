@@ -1,7 +1,7 @@
 //! WebSocket queries share DQP's requested sections and admission rules. Their connections
-//! carry an idle deadline and a bounded upgrade buffer before becoming packet peers.
+//! carry an idle deadline and are capped in total and per remote address.
 use super::*;
-use godot::classes::{Json, StreamPeerTcp, TcpServer, WebSocketPeer, stream_peer_socket::Status};
+use godot::classes::{Json, StreamPeerTcp, TcpServer, WebSocketPeer};
 use godot::global::Error;
 
 const MAX_CLIENTS: usize = 32;
@@ -82,44 +82,7 @@ pub(super) fn step(host: &mut Obj, mut client: VarDictionary) -> bool {
         }
         return true;
     }
-    let Some(mut tcp) = tcp(&client) else {
-        return false;
-    };
-    tcp.poll();
-    match tcp.get_status() {
-        Status::NONE | Status::ERROR => return false,
-        Status::CONNECTED => {}
-        _ => return true,
-    }
-    let available = tcp.get_available_bytes();
-    if available <= 0 {
-        return true;
-    }
-    let mut data = client.at("buffer").to::<PackedByteArray>();
-    if available as usize + data.len() > MAX_REQUEST {
-        return false;
-    }
-    let result = tcp.get_data(available);
-    if result.at(0).try_to::<Error>().ok() != Some(Error::OK) {
-        return false;
-    }
-    data.extend_array(&result.at(1).to());
-    client.set("buffer", &data.clone());
-    let text = data.get_string_from_utf8().to_string();
-    if !text.contains("\r\n\r\n") {
-        return true;
-    }
-    if !text.to_ascii_lowercase().contains("upgrade: websocket") {
-        return false;
-    }
-    let mut ws = WebSocketPeer::new_gd();
-    if ws.accept_stream(&tcp) != Error::OK {
-        return false;
-    }
-    client.set("ws", &ws);
-    client.set("buffer", &PackedByteArray::new());
-    client.set("last_seen", millis());
-    true
+    false
 }
 pub(super) fn poll(host: &mut Obj) {
     let Some(mut listener) = obj(host, "_tcp").and_then(|node| node.try_cast::<TcpServer>().ok())
@@ -136,7 +99,21 @@ pub(super) fn poll(host: &mut Obj) {
             continue;
         }
         let address = peer.get_connected_host();
-        clients.push(&vdict!{"tcp"=>&peer,"ws"=>&Variant::nil(),"address"=>&address,"buffer"=>&PackedByteArray::new(),"last_seen"=>millis()});
+        let held = clients
+            .iter_shared()
+            .map(|client| client.at("address").to::<GString>().to_string());
+        let limit = number(host, "websocket_per_address");
+        if admission::crowded(held, &address.to_string(), limit) {
+            peer.disconnect_from_host();
+            continue;
+        }
+        // The upgrade request is the WebSocket peer's to read, so nothing reads it first.
+        let mut ws = WebSocketPeer::new_gd();
+        if ws.accept_stream(&peer) != Error::OK {
+            peer.disconnect_from_host();
+            continue;
+        }
+        clients.push(&vdict! {"tcp"=>&peer,"ws"=>&ws,"address"=>&address,"last_seen"=>millis()});
     }
     let mut active = Array::<VarDictionary>::new();
     for client in clients.iter_shared() {

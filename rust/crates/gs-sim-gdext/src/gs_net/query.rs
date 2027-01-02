@@ -32,11 +32,16 @@ fn answering(host: &Obj, key: &str) -> bool {
     };
     console.call("get_bool", vslice![key, true]).booleanize()
 }
+const MAX_PACKETS_PER_POLL: usize = 128;
 fn poll(host: &mut Obj, dispatch: fn(&mut Obj, PackedByteArray, GString, i64) -> Packets) {
     let Some(mut udp) = obj(host, "_udp").and_then(|o| o.try_cast::<PacketPeerUdp>().ok()) else {
         return;
     };
-    while udp.get_available_packet_count() > 0 {
+    // What is left waits for the next frame, so a flood cannot hold this one.
+    for _ in 0..MAX_PACKETS_PER_POLL {
+        if udp.get_available_packet_count() <= 0 {
+            break;
+        }
         let frame = udp.get_packet();
         let address = udp.get_packet_ip();
         let port = udp.get_packet_port();

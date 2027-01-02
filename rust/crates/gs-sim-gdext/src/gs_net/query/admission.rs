@@ -1,13 +1,45 @@
-//! The limiter owns the same per-key buckets as GSRateLimiter, with a shared overflow
-//! bucket. Challenges keep the established HMAC and constant-time equality implementation.
+//! The limiter owns the same per-key buckets as GSRateLimiter. IPv6 addresses share one
+//! bucket per /64, and a full table drops its oldest entry for a newcomer. Challenges keep the established HMAC and constant-time equality implementation.
 use super::*;
 use godot::classes::ClassDb;
+use std::net::IpAddr;
 
 static LIMITER: Stock = Stock::new("gs_query_limiter.gd", &["allow"]);
 static CHALLENGE: Stock = Stock::new(
     "gs_query_challenge.gd",
     &["issue", "verify", "issue_a2s", "verify_a2s"],
 );
+/// The key an address is counted under: an IPv6 /64 is one allocation, so it is one key.
+/// IPv4, mapped IPv4 and anything that is not an address are kept as they are.
+pub(super) fn network(address: &str) -> String {
+    let bare = address.split_once('%').map_or(address, |(name, _)| name);
+    match bare.parse::<IpAddr>() {
+        Ok(IpAddr::V6(ip)) if ip.to_ipv4_mapped().is_none() => {
+            let s = ip.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+        _ => address.to_string(),
+    }
+}
+/// Loopback and private addresses, which are usually a proxy standing in for many callers.
+pub(super) fn local(address: &str) -> bool {
+    let Ok(ip) = address.parse::<IpAddr>() else {
+        return false;
+    };
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => ip.is_loopback() || ip.is_private(),
+        IpAddr::V6(ip) => ip.is_loopback() || ip.segments()[0] & 0xfe00 == 0xfc00,
+    }
+}
+/// Whether this address already holds its share of the connections held. 0 turns the
+/// limit off.
+pub(super) fn crowded(held: impl Iterator<Item = String>, address: &str, limit: i64) -> bool {
+    if limit <= 0 || local(address) {
+        return false;
+    }
+    let key = network(address);
+    held.filter(|other| network(other) == key).count() as i64 >= limit
+}
 fn bucket(entry: &Variant, now: i64, rate: f64, burst: f64) -> (f64, i64) {
     let row = entry.to::<VarArray>();
     let stamp = row.at(1).to::<i64>();
@@ -31,14 +63,20 @@ fn spend(host: &mut Obj, mut key: Variant, cost: f64) -> bool {
     let now = millis();
     let (rate, burst) = (num(host, "rate"), num(host, "burst"));
     let cap = number(host, "max_tracked");
-    if !table.contains_key(&key) && table.len() as i64 >= cap {
+    if key.get_type() == VariantType::STRING {
+        key = network(&key.stringify().to_string()).to_variant();
+    }
+    if cap > 0 && !table.contains_key(&key) && table.len() as i64 >= cap {
         if now - number(host, "_last_full_sweep_ms") >= 1000 {
             host.set("_last_full_sweep_ms", &now.to_variant());
             sweep(&mut table, now, rate, burst, i64::MAX);
         }
         if table.len() as i64 >= cap {
             bump(host, "_overflowed");
-            key = (-1i64).to_variant();
+            let oldest = table.iter_shared().next().map(|(key, _)| key);
+            if let Some(oldest) = oldest {
+                table.remove(&oldest);
+            }
         }
     }
     if now - number(host, "_last_sweep_ms") >= number(host, "sweep_interval_ms") {
@@ -207,5 +245,52 @@ impl GSSimQueryChallenge {
     #[func(gd_self)]
     fn verify_a2s(this: Gd<Self>, address: GString, port: i64, value: i64) -> bool {
         verify(&this.upcast(), &address, port, value, 4)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::{crowded, local, network};
+
+    #[test]
+    fn one_network_holds_only_its_share_of_connections() {
+        let held = || {
+            [
+                "2001:db8:0:1::1",
+                "2001:db8:0:1::2",
+                "127.0.0.1",
+                "127.0.0.1",
+            ]
+            .into_iter()
+            .map(String::from)
+        };
+        assert!(crowded(held(), "2001:db8:0:1::3", 2));
+        assert!(!crowded(held(), "2001:db8:0:2::1", 2));
+        assert!(!crowded(held(), "2001:db8:0:1::3", 0));
+        assert!(!crowded(held(), "127.0.0.1", 2));
+    }
+
+    #[test]
+    fn an_ipv6_slash_64_is_one_key() {
+        assert_eq!(network("2001:db8:0:1::2"), network("2001:0db8:0:1:0:0:0:1"));
+        assert_ne!(network("2001:db8:0:1::2"), network("2001:db8:0:2::2"));
+        assert_eq!(network("203.0.113.7"), "203.0.113.7");
+        assert_eq!(network("::ffff:203.0.113.7"), "::ffff:203.0.113.7");
+    }
+
+    #[test]
+    fn only_loopback_and_private_addresses_are_local() {
+        for ip in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.20.0.1",
+            "192.168.1.1",
+            "::1",
+            "::ffff:10.0.0.1",
+        ] {
+            assert!(local(ip), "{ip}");
+        }
+        for ip in ["203.0.113.7", "172.32.0.1", "2001:db8::1", "not an address"] {
+            assert!(!local(ip), "{ip}");
+        }
     }
 }
