@@ -327,8 +327,19 @@ mod tests {
         let pool = Pool::new(3, "t", 0);
         let mut items: Vec<(u64, u64)> = (0..64u64).map(|i| (i, 0)).collect();
         pool.each(&mut items, square);
-        std::thread::sleep(Duration::from_millis(50));
-        let before = pool.stats();
+        // A worker that started late parks after `each` has returned: wait for a quiet stretch before measuring
+        // (bounded; a pool that keeps waking never gets one and fails below).
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut before = pool.stats();
+        while Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+            let now = pool.stats();
+            let quiet = now.parks == before.parks;
+            before = now;
+            if quiet {
+                break;
+            }
+        }
         std::thread::sleep(Duration::from_millis(100));
         // Parked workers do not wake on their own (a spurious wakeup is allowed but rare).
         assert!(pool.stats().parks - before.parks <= 3);
