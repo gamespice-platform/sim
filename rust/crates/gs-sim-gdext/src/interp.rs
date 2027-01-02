@@ -123,7 +123,7 @@ fn to_variant(v: &Value<Var>) -> Variant {
     }
 }
 
-/// `GSNetVar.Type.ANGLE`; interp_selftest streams one, so a reordered enum fails there.
+/// `GSNetVar.Type.ANGLE`.
 const TYPE_ANGLE: i64 = 11;
 
 fn net_vars(behaviour: &Gd<Object>) -> Option<AnyArray> {
