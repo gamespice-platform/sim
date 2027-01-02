@@ -67,6 +67,8 @@ fn gone(session: &mut Obj, id: StringName) {
         session.emit_signal("ended", &[why]);
         return;
     }
+    // The new host's silence is counted from now, not from when this session began.
+    seen(session, &next);
     session.emit_signal("host_changed", vslice![previous, next]);
     if next.to_variant() == session.get("local_id")
         && let Some(mut signaller) = obj(session, "signaller")
