@@ -308,8 +308,9 @@ impl Match {
         self.say(Event::ClearRespawns, tick);
         self.say(Event::RoundEnded(self.round_number, winner, outcome), tick);
         if self.match_is_over() {
+            self.last_winner = self.match_winner(winner);
             self.transition(State::MatchEnd, tick);
-            self.say(Event::MatchEnded(winner, outcome), tick);
+            self.say(Event::MatchEnded(self.last_winner, outcome), tick);
         } else {
             self.transition(State::Intermission, tick);
         }
@@ -325,7 +326,22 @@ impl Match {
         {
             return true;
         }
-        let played: i64 = self.rounds_won.iter().map(|&(_, n)| n).sum();
-        self.round_number >= rules.rounds_to_win * 2 - 1 && played > 0
+        self.round_number >= rules.rounds_to_win * 2 - 1
+    }
+
+    /// The series' winner: the team with the most rounds, 0 when level or free-for-all.
+    fn match_winner(&self, round_winner: i64) -> i64 {
+        if self.rules.rounds_to_win <= 1 {
+            return round_winner;
+        }
+        let (mut best, mut top) = (0, 0);
+        for &(team, won) in &self.rounds_won {
+            if won > top {
+                (best, top) = (team, won);
+            } else if won == top {
+                best = 0;
+            }
+        }
+        best
     }
 }
