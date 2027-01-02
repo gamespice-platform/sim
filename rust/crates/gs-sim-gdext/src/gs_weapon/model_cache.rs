@@ -110,7 +110,7 @@ pub(crate) fn scene(cache: &mut Gd<Script>, path: &GString, zee: bool) -> Option
     let pending = reading.remove(path);
     let mut loader = ResourceLoader::singleton();
     let mut scene = pending
-        .and_then(|real| loader.load_threaded_get(&real.stringify()))
+        .and_then(|real| crate::threaded_load::get(&mut loader, &real.stringify()))
         .and_then(|res| res.try_cast::<PackedScene>().ok());
     if scene.is_none() {
         let real = locate(cache, &path.to_string(), zee);

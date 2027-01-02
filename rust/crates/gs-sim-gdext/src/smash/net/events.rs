@@ -44,7 +44,8 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             5 => {
                 bridge.call("_spectate_roam", vslice![peer]);
             }
-            6 if let Some(mut game) = game => {
+            6 => {
+                let Some(mut game) = game else { return false };
                 let session = io::session(&bridge, peer);
                 let key = StringName::from(format!("u{session}").as_str());
                 let alive = game

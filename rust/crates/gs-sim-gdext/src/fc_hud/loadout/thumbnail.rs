@@ -73,14 +73,14 @@ fn reading(path: &GString) -> bool {
         let actual = model_cache::locate(&cache, &path.to_string(), false);
         if !loader.exists(&actual)
             || !model_cache::imported(&actual, false)
-            || loader.load_threaded_request(&actual) != Error::OK
+            || crate::threaded_load::request(&mut loader, &actual, "") != Error::OK
         {
             return false;
         }
         reading.set(path, actual.as_str());
         GString::from(&actual)
     };
-    let status = loader.load_threaded_get_status(&actual);
+    let status = crate::threaded_load::status(&mut loader, &actual);
     if status == ThreadLoadStatus::INVALID_RESOURCE {
         reading.remove(path);
     }

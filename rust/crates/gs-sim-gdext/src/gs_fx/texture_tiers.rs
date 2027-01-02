@@ -257,7 +257,7 @@ impl GSSimTextureTiers {
         let unfinished = {
             let mut me = this.bind_mut();
             for path in std::mem::take(&mut me.loading) {
-                ResourceLoader::singleton().load_threaded_get(&path);
+                crate::threaded_load::get(&mut ResourceLoader::singleton(), &path);
             }
             me.queue.clear();
             me.waiting.clear();
@@ -426,13 +426,13 @@ impl GSSimTextureTiers {
         let mut loader = ResourceLoader::singleton();
         let mut jobs = Vec::new();
         for at in (0..self.loading.len()).rev() {
-            let status = loader.load_threaded_get_status(&self.loading[at]);
+            let status = crate::threaded_load::status(&mut loader, &self.loading[at]);
             if status == ThreadLoadStatus::IN_PROGRESS {
                 continue;
             }
             let path = self.loading.remove(at);
             let texture = (status == ThreadLoadStatus::LOADED)
-                .then(|| loader.load_threaded_get(&path))
+                .then(|| crate::threaded_load::get(&mut loader, &path))
                 .flatten()
                 .and_then(|made| made.try_cast::<Texture2D>().ok());
             self.hand_out(&path, texture, &mut jobs);
@@ -441,7 +441,7 @@ impl GSSimTextureTiers {
             let Some(next) = self.queue.pop_front() else {
                 break;
             };
-            if loader.load_threaded_request(&next) == Error::OK {
+            if crate::threaded_load::request(&mut loader, &next, "") == Error::OK {
                 self.loading.push(next);
             } else {
                 self.hand_out(&next, None, &mut jobs);

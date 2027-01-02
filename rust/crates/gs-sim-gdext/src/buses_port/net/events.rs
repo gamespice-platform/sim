@@ -57,7 +57,8 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
                     }
                 }
             }
-            3 if let Some(mut game) = game => {
+            3 => {
+                let Some(mut game) = game else { return false };
                 let session = io::session(&bridge, peer);
                 let key = StringName::from(format!("u{session}").as_str());
                 let alive = game

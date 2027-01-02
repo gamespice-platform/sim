@@ -71,7 +71,7 @@ fn finish(this: &Gd<GSSimZeeWarm>, warm: &mut Warm) {
     let mut pending = warm.get("_pending").to::<VarDictionary>();
     let mut loader = ResourceLoader::singleton();
     for path in pending.keys_array().iter_shared() {
-        loader.load_threaded_get(&path.to::<GString>());
+        crate::threaded_load::get(&mut loader, &path.to::<GString>());
     }
     pending.clear();
     for name in ["_held", "_jobs", "_redo"] {

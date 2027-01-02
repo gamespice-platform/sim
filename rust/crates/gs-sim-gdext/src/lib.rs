@@ -698,6 +698,7 @@ mod strike_bolts;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
+mod threaded_load;
 mod tick_stamps;
 mod wall_run_pose;
 #[cfg(feature = "weather")]

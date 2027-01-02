@@ -88,12 +88,7 @@ fn request(host: &mut Obj, path: GString) {
     if !loader.exists(&path) {
         return;
     }
-    if loader
-        .load_threaded_request_ex(&path)
-        .type_hint("PackedScene")
-        .done()
-        == Error::OK
-    {
+    if crate::threaded_load::request(&mut loader, &path, "PackedScene") == Error::OK {
         pending.push(&path);
         host.set("_pending", &pending.to_variant());
     } else {
@@ -110,7 +105,7 @@ fn turn(host: &mut Obj) {
     let mut found = PackedStringArray::new();
     for index in (0..pending.len()).rev() {
         let path = pending[index].clone();
-        let status = loader.load_threaded_get_status(&path);
+        let status = crate::threaded_load::status(&mut loader, &path);
         if status == ThreadLoadStatus::IN_PROGRESS {
             continue;
         }
@@ -119,8 +114,7 @@ fn turn(host: &mut Obj) {
             warn(host, "scene failed to load", vdict! {"path"=>&path});
             continue;
         }
-        let Some(scene) = loader
-            .load_threaded_get(&path)
+        let Some(scene) = crate::threaded_load::get(&mut loader, &path)
             .and_then(|v| v.try_cast::<PackedScene>().ok())
         else {
             warn(host, "scene failed to load", vdict! {"path"=>&path});

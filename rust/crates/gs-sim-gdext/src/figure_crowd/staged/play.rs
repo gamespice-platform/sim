@@ -333,7 +333,7 @@ pub(super) fn walk(
         animation: animation.instance_id(),
         prefix: prefix.to_owned(),
         steps,
-        length: animation.get_length().to_bits(),
+        length: (f64::from(animation.get_length()) as f32).to_bits(),
         tracks: animation.get_track_count(),
         chain: chains
             .iter()

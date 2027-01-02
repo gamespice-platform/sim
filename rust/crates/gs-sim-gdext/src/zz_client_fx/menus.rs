@@ -43,12 +43,15 @@ impl INode for GSSimZzPicturesNode {
         let path = worker.get("_loading").stringify();
         if !path.is_empty() {
             let mut loader = ResourceLoader::singleton();
-            let status = loader.load_threaded_get_status(&path);
+            let status = crate::threaded_load::status(&mut loader, &path);
             if status == ThreadLoadStatus::IN_PROGRESS {
                 return;
             }
             if status == ThreadLoadStatus::LOADED {
-                worker.set("_held", &loader.load_threaded_get(&path).to_variant());
+                worker.set(
+                    "_held",
+                    &crate::threaded_load::get(&mut loader, &path).to_variant(),
+                );
             }
             worker.set("_loading", &GString::new().to_variant());
         }
@@ -102,7 +105,7 @@ fn show(
             ));
             let mut loader = ResourceLoader::singleton();
             if loader.exists(&path)
-                && loader.load_threaded_request(&path) == godot::global::Error::OK
+                && crate::threaded_load::request(&mut loader, &path, "") == godot::global::Error::OK
             {
                 owner.set("_loading", &path.to_variant());
                 return;
@@ -235,8 +238,8 @@ impl IHBoxContainer for GSSimZzInventoryPreviewNode {
         let path = owner.get("_loading").stringify();
         if !path.is_empty() {
             let mut loader = ResourceLoader::singleton();
-            if loader.load_threaded_get_status(&path) != ThreadLoadStatus::IN_PROGRESS {
-                loader.load_threaded_get(&path);
+            if crate::threaded_load::status(&mut loader, &path) != ThreadLoadStatus::IN_PROGRESS {
+                crate::threaded_load::get(&mut loader, &path);
                 owner.set("_loading", &GString::new().to_variant());
                 #[cfg(feature = "world_hold")]
                 dress(&mut owner);

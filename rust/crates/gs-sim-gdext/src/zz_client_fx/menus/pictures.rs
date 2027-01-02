@@ -85,7 +85,9 @@ pub(super) fn request(worker: &mut Gd<Node>) {
     };
     let path = model_cache::locate(&cache, &art.get("model_path").stringify().to_string(), true);
     let mut loader = ResourceLoader::singleton();
-    if loader.exists(&path) && loader.load_threaded_request(&path) == godot::global::Error::OK {
+    if loader.exists(&path)
+        && crate::threaded_load::request(&mut loader, &path, "") == godot::global::Error::OK
+    {
         worker.set("_loading", &path.to_variant());
     }
 }

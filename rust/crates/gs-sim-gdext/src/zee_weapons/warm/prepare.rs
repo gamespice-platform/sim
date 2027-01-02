@@ -52,13 +52,13 @@ pub(super) fn ready(warm: &Warm, art: &Obj) -> bool {
         if !pending.contains_key(&real) {
             continue;
         }
-        let status = loader.load_threaded_get_status(&real);
+        let status = crate::threaded_load::status(&mut loader, &real);
         if status == ThreadLoadStatus::IN_PROGRESS {
             return false;
         }
         pending.remove(&real);
         if status == ThreadLoadStatus::LOADED {
-            let held = loader.load_threaded_get(&real);
+            let held = crate::threaded_load::get(&mut loader, &real);
             warm.get("_held").call("append", vslice![held]);
         }
     }
