@@ -484,7 +484,12 @@ fn poll(rcon: &mut Obj, mut client: VarDictionary, now: i64) -> bool {
     client.set("buffer", &tail);
     flush(rcon, &client, &mut tcp)
 }
-fn close(client: &VarDictionary) {
+fn close(rcon: &mut Obj, client: &VarDictionary) {
+    if client.at("ws").is_nil()
+        && let Ok(mut tcp) = client.at("tcp").try_to::<Gd<StreamPeerTcp>>()
+    {
+        flush(rcon, client, &mut tcp); // the last reply still goes out
+    }
     if let Ok(mut ws) = client.at("ws").try_to::<Gd<WebSocketPeer>>() {
         ws.close();
     }
@@ -506,7 +511,7 @@ fn clients(rcon: &mut Obj) {
         } else if hooks & 8 != 0 {
             rcon.call("_close_client", vslice![client]);
         } else {
-            close(&client)
+            close(rcon, &client)
         }
     }
     rcon.set("_clients", &open.to_variant());
@@ -565,9 +570,9 @@ impl GSSimServerFrameNode {
         let _entered = crate::stock::entered(&this, "_poll_client");
         poll(&mut this.upcast(), client, ms())
     }
-    #[func]
-    fn _close_client(&self, client: VarDictionary) {
-        close(&client)
+    #[func(gd_self)]
+    fn _close_client(this: Gd<Self>, client: VarDictionary) {
+        close(&mut this.upcast(), &client)
     }
     #[func(gd_self)]
     fn _flush(this: Gd<Self>, client: VarDictionary) -> bool {

@@ -227,6 +227,9 @@ pub(crate) fn muted(manager: &mut Obj, peer: i64, voice: bool) -> Option<bool> {
     }
     Some(blocked(manager, peer, voice))
 }
+/// The immunity an automatic guard issues with (GSModerationManager.SYSTEM_IMMUNITY). It
+/// passes every rank and is recorded as 0, so a moderator or the console can lift what it did.
+const SYSTEM_IMMUNITY: i64 = 0x7FFF_FFFF;
 fn immunity(manager: &Obj, actor: i64, target: i64) -> bool {
     actor > target || (actor == target && manager.get("equal_immunity_may_act").booleanize())
 }
@@ -240,6 +243,7 @@ fn protection(manager: &mut Obj, key: &GString, actor: i64) -> Option<Obj> {
     active(manager, key).into_iter().find(|item| {
         let target = field(item, "issuer_immunity");
         target > 0
+            && target < SYSTEM_IMMUNITY
             && !(if MANAGER.own(manager) & 4096 != 0 {
                 manager
                     .call("_may_act_on", vslice![actor, target])
@@ -445,7 +449,12 @@ impl GSSimModerationManager {
             )
             .try_to::<Obj>()
             .ok()?;
-        record.set("issuer_immunity", &issuer_immunity.to_variant());
+        let recorded = if issuer_immunity < SYSTEM_IMMUNITY {
+            issuer_immunity
+        } else {
+            0
+        };
+        record.set("issuer_immunity", &recorded.to_variant());
         record.set("evidence", &evidence.duplicate_deep().to_variant());
         success(record.to_variant())
     }

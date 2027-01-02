@@ -77,10 +77,10 @@ fn count(window: &mut Obj, list: &mut VarArray, now: i64) -> f64 {
     }
     sum(window, list, now)
 }
-pub(super) fn add(window: &mut Obj, subject: &GString, weight: f64) -> f64 {
+pub(super) fn add(window: &mut Obj, subject: &GString, weight: f64, threshold: i64) -> f64 {
     let hooks = WINDOW.own(window);
     if hooks & 1 != 0 {
-        return window.call("add", vslice![*subject, weight]).to();
+        return window.call("add", vslice![*subject, weight, threshold]).to();
     }
     let now = ticks();
     if hooks & 4 != 0 {
@@ -101,10 +101,12 @@ pub(super) fn add(window: &mut Obj, subject: &GString, weight: f64) -> f64 {
         }
     }
     list.push(&varray![now, weight].to_variant());
-    if list.len() > 256 {
+    // The cap rises with a higher threshold, which could otherwise never trip.
+    let cap = threshold.max(256) as usize;
+    if list.len() > cap {
         list = list
             .to_variant()
-            .call("slice", vslice![list.len() as i64 - 256])
+            .call("slice", vslice![(list.len() - cap) as i64])
             .to();
         increment(window, "_dropped");
     }
@@ -120,9 +122,14 @@ pub struct GSSimSecurityWindow {
 #[godot_api]
 impl GSSimSecurityWindow {
     #[func(gd_self)]
-    fn add(this: Gd<Self>, subject: GString, #[opt(default = 1.0)] weight: f64) -> f64 {
+    fn add(
+        this: Gd<Self>,
+        subject: GString,
+        #[opt(default = 1.0)] weight: f64,
+        #[opt(default = 0)] threshold: i64,
+    ) -> f64 {
         let _entered = crate::stock::entered(&this, "add");
-        add(&mut this.upcast(), &subject, weight)
+        add(&mut this.upcast(), &subject, weight, threshold)
     }
     #[func(gd_self)]
     fn peek(this: Gd<Self>, subject: GString) -> f64 {

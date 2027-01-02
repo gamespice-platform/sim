@@ -280,6 +280,7 @@ pub(super) fn kick(
         vdict! {"user"=>&label,"reason"=>reason},
     );
     notify(server, peer, reason, why);
+    server.call("_remember_silence", vslice![*session]);
     admission::transition(session, 6);
     close(server, peer);
     forget(server, peer);

@@ -114,7 +114,17 @@ fn frame(node: &mut Obj) {
         let Some(peer) = server.take_connection() else {
             break;
         };
-        if connections.len() as i64 >= whole(node, "max_connections") {
+        // The per-address limit is a GDScript rule asked once per accepted connection.
+        let crowded = connections.len() as i64 >= whole(node, "max_connections")
+            || obj(node, "_addresses").is_some_and(|mut limits| {
+                !limits
+                    .call(
+                        "has_room",
+                        vslice![connections, peer.get_connected_host()],
+                    )
+                    .booleanize()
+            });
+        if crowded {
             reject(node, &peer, 503, "Too many connections.");
             continue;
         }
