@@ -42,6 +42,6 @@ fn a_series_of_draws_ends_at_the_cap_for_the_round_leader() {
     m.round_number = 3;
     m.state = State::Live;
     m.rounds_won = vec![(1, 1)];
-    m.end_round(&mut Standard, &Board::default(), 1, Outcome::Time);
+    m.end_round(&Board::default(), &mut Standard, 1, Outcome::Time);
     assert_eq!((m.state, m.last_winner), (State::MatchEnd, 1));
 }
