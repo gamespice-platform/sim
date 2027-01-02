@@ -38,7 +38,7 @@ jobs:
         name: native ${{ matrix.platform }}
         runs-on: ${{ matrix.runner }}
         # A cold macOS build alone takes about 25 minutes; with the unit tests before it, 40 was too short.
-        timeout-minutes: 75
+        timeout-minutes: 180
         strategy:
             fail-fast: false
             matrix:
@@ -160,7 +160,7 @@ jobs:
         needs: validate
         name: native ${{ matrix.platform }}
         runs-on: ubuntu-22.04
-        timeout-minutes: 75
+        timeout-minutes: 180
         strategy:
             fail-fast: false
             matrix:
