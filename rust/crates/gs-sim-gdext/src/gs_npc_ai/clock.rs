@@ -1,5 +1,7 @@
 //! Each service owns a child that runs in the engine's physics order.
 //! Keep the parent service's priority and its current auto-advance switch.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::Node;
 use godot::prelude::*;
 

@@ -1,6 +1,8 @@
 //! `GSSimMapTrail`, `GSSimTracers` and `GSSimKnifeTrail`: camera-facing ribbons (`gs_sim_present::ribbon`). Each owns
 //! its samples, clock and geometry and writes the `ImmediateMesh` it was given; the script makes the mesh, its material
 //! and its node and pushes the look when it changes.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::mesh::PrimitiveType;
 use godot::classes::{GeometryInstance3D, ImmediateMesh, Material, VisualInstance3D};

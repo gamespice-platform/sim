@@ -1,6 +1,8 @@
 //! `GSSimAirdriftKillerScreen`: the killer's own screen over a replay camera, drawn once a frame of a kill view. The
 //! script builds the crosshair and label when a view starts (`_start`), frees them when it ends (`_end`) and holds the
 //! weapon table (`weapons`).
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::{AnyDictionary, PackedFloat32Array};
 use godot::classes::CanvasLayer;

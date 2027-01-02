@@ -407,6 +407,7 @@ fn lamp(row: &mut VarDictionary, light: &Gd<OmniLight3D>) {
     row.set("has_light", true);
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn pack(
     fx: &mut Fx,
     at: Transform3D,

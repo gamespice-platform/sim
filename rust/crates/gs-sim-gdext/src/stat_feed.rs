@@ -212,29 +212,26 @@ impl Filing {
                 .copied()
                 .zip(feed.tally.clone())
         };
-        match known {
-            Some((kind, mut tally)) => {
-                let why = tally.bind_mut().offer_now(self.who.slot, kind, value, now);
-                match why {
-                    Offer::Held => {
-                        self.owe();
-                        return true;
-                    }
-                    Offer::Ask => {}
-                    refused => {
-                        self.tracker.emit_signal(
-                            &k(|k| k.refused.clone()),
-                            &[
-                                self.who.key.to_variant(),
-                                stat.to_variant(),
-                                refused.why().to_variant(),
-                            ],
-                        );
-                        return false;
-                    }
+        if let Some((kind, mut tally)) = known {
+            let why = tally.bind_mut().offer_now(self.who.slot, kind, value, now);
+            match why {
+                Offer::Held => {
+                    self.owe();
+                    return true;
+                }
+                Offer::Ask => {}
+                refused => {
+                    self.tracker.emit_signal(
+                        &k(|k| k.refused.clone()),
+                        &[
+                            self.who.key.to_variant(),
+                            stat.to_variant(),
+                            refused.why().to_variant(),
+                        ],
+                    );
+                    return false;
                 }
             }
-            None => {}
         }
         self.cold(cell, stat, value)
     }

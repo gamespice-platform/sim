@@ -95,7 +95,7 @@ fn turn(infection: &mut Obj, player: &mut Obj) {
         )
     };
     let Some(mut npc) = spawn(kind.clone()).or_else(|| {
-        if kind.to_string() != "common" {
+        if kind != "common" {
             spawn(StringName::from("common"))
         } else {
             None

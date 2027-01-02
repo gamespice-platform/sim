@@ -77,8 +77,8 @@ pub(crate) fn mark_stock(
         let Ok(native) = data.get("_native_points").try_to::<Gd<GSSimNavPoints>>() else {
             return -1;
         };
-        let index = native.bind().nearest(at, radius);
-        index
+
+        native.bind().nearest(at, radius)
     } else {
         data.call("nearest_point", vslice![at, radius]).to()
     };

@@ -1,4 +1,6 @@
 //! HUD layout editing. The target supplies the live geometry and movement hooks.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::obj;
 use crate::stock::Stock;
 use godot::classes::{

@@ -1,4 +1,6 @@
 //! Snapshot revision and section selection are shared between DQP, WebSocket and A2S.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 static SOURCE: Stock = Stock::new(
     "gs_query_source.gd",

@@ -35,14 +35,14 @@ fn size(info: &AnyDictionary, name: &str, default: f32) -> f32 {
 
 fn parts(model: &Gd<Node3D>) -> Array<Aabb> {
     let mut out = Array::new();
-    let mut model = model.clone();
+    let model = model.clone();
     let bodies = model
         .find_children_ex("*")
         .type_("AnimatableBody3D")
         .recursive(false)
         .owned(false)
         .done();
-    for mut body in bodies
+    for body in bodies
         .iter_shared()
         .filter_map(|b| b.try_cast::<Node3D>().ok())
     {

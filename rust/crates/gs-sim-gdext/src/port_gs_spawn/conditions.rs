@@ -25,7 +25,7 @@ pub(super) enum Kind {
     MetaMatches,
     MaxAlive,
     Phase,
-    SpawnKind,
+    Spawn,
     DistanceBand,
     Sight,
     Weight,
@@ -40,7 +40,7 @@ fn named(name: &str) -> Option<Kind> {
         "meta_matches_request" => Kind::MetaMatches,
         "max_alive" => Kind::MaxAlive,
         "phase_is" => Kind::Phase,
-        "kind_is" => Kind::SpawnKind,
+        "kind_is" => Kind::Spawn,
         "distance_band" => Kind::DistanceBand,
         "sight_rule" => Kind::Sight,
         "weight_bonus" => Kind::Weight,
@@ -222,7 +222,7 @@ fn allows(kind: Kind, of: &Obj, site: &Obj, scene: &Scene) -> bool {
             phases.is_empty()
                 || now.is_none_or(|now| phases.contains(&Some(now.stringify().to_string())))
         }
-        Kind::SpawnKind => {
+        Kind::Spawn => {
             let of = meta(site, "pd_kind").map_or_else(|| "both".into(), |v| v.stringify());
             let asked = scene.extra.get("kind").map(|v| v.stringify());
             match of.to_string().as_str() {
@@ -242,11 +242,11 @@ fn allows(kind: Kind, of: &Obj, site: &Obj, scene: &Scene) -> bool {
         }
         Kind::Sight => {
             let rule = meta(site, "pd_sight").map_or_else(|| "any".into(), |v| v.stringify());
-            if rule == GString::from("any") || !scene.sighted() {
+            if rule == "any" || !scene.sighted() {
                 return true;
             }
             let seen = scene.seen_by_players(place(site));
-            seen != (rule == GString::from("hidden_from_players"))
+            seen != (rule == "hidden_from_players")
         }
         Kind::Weight => num(site, "weight") > 0.0,
     }

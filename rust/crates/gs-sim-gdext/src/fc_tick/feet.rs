@@ -49,8 +49,6 @@ names!(Names {
     solid_trace,
     behaviours = "_behaviours",
     game,
-    net,
-    config,
     is_server,
     world_extent,
     position_step,

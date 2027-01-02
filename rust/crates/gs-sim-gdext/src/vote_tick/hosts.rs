@@ -73,7 +73,7 @@ pub(super) fn racers(game: &Obj) -> Option<i64> {
         return Some(0);
     };
     let held = players.iter_shared().filter(|(id, player)| {
-        id.stringify() != GString::from(GHOST)
+        id.stringify() != GHOST
             && !player
                 .try_to::<Option<Obj>>()
                 .ok()

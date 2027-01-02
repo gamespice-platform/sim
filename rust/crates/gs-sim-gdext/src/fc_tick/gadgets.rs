@@ -1,4 +1,6 @@
 //! Vehicle lock acquisition, guidance handoff and the mine and flare messages.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::AnyArray;
 use godot::classes::{Control, Engine, IControl, Node3D, Time};

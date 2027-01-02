@@ -1,5 +1,7 @@
 //! Fatal Contact's kill drops and map packs, one tick: who sweeps, what they take, and which drops have lain too long.
 //! The pickup field's own prefilter and sweep are gs-loadout's.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::AnyArray;
 use godot::classes::{INode, Node, Node3D};
@@ -495,7 +497,7 @@ fn model(drops: &mut Gd<Object>, kind: i64) -> Option<Gd<Node3D>> {
             AMMO => "_spare_ammo",
             _ => "_spare_points",
         };
-        let mut spares = drops.get(key);
+        let spares = drops.get(key);
         while !spares.call("is_empty", &[]).booleanize() {
             if let Ok(mut node) = spares.call("pop_back", &[]).try_to::<Gd<Node3D>>()
                 && node.is_instance_valid()

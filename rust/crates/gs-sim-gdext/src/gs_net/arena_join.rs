@@ -105,15 +105,9 @@ pub(super) fn register(bridge: &mut Obj, player: &Obj, owner: i64, id: i64) -> b
         .is_some_and(|r| r.try_to::<Obj>().is_ok_and(|v| flag(&v, "ok")))
 }
 pub(super) fn register_body(bridge: &Obj, identity: Obj, id: i64) -> Option<Variant> {
-    let Some(net) = obj(bridge, "net") else {
-        return None;
-    };
-    let Some(mut registry) = obj(&net, "registry") else {
-        return None;
-    };
-    let Some(clock) = obj(&net, "clock") else {
-        return None;
-    };
+    let net = obj(bridge, "net")?;
+    let mut registry = obj(&net, "registry")?;
+    let clock = obj(&net, "clock")?;
     let tick = whole(&clock, "tick");
     let config = net.get("config");
     let result = if REGISTRY.own(&registry) & 2 != 0 {

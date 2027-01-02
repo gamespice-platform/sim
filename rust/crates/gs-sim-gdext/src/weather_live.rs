@@ -1,6 +1,8 @@
 //! `GSSimWeather`: a frame of GameSpice Weather's `GSWeather.advance`: the clock and wind, the precipitation handover,
 //! the lightning and thunder of the frame, the flash and its bolt, and the fog of a new document (`fog`). The state stays
 //! in the node's own variables.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::VarDictionary;
 use godot::classes::{Camera3D, Environment, MeshInstance3D};

@@ -156,7 +156,7 @@ pub(crate) fn admit(bridge: &mut Obj, peer: i64) {
         bridge.call("_admit", vslice![peer]);
         return;
     }
-    let (Some(mut game), Some(clock_node)) = (
+    let (Some(game), Some(clock_node)) = (
         obj(bridge, "game"),
         obj(bridge, "net").and_then(|n| obj(&n, "clock")),
     ) else {

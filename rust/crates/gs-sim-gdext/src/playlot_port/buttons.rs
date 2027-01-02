@@ -97,7 +97,7 @@ fn sight(player: &Obj) -> Option<Sight> {
         .try_cast::<Node3D>()
         .ok()
         .and_then(|body| body.get_world_3d())
-        .and_then(|mut world| world.get_direct_space_state());
+        .and_then(|world| world.get_direct_space_state());
     Some(Sight { space, eye, aim })
 }
 

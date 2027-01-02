@@ -174,9 +174,7 @@ pub(crate) fn push_row(
     table: &Gd<crate::player_state::GSSimPlayerState>,
     slot: i64,
 ) {
-    if call
-        .method_name()
-        .is_some_and(|name| name == StringName::from("lane_push"))
+    if call.method_name().is_some_and(|name| name == "lane_push")
         && let Some(mut arsenal) = call.object()
         && ARSENAL.extends(&arsenal)
     {

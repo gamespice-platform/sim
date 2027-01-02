@@ -16,6 +16,7 @@ impl GSSimFcRecoil {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn add_kill(
         feed: Obj,
         killer: GString,
@@ -117,6 +118,7 @@ fn show_stock(hud: &mut Obj, entry: Obj) {
     add(feed, name, by, cause, text, target, of, head, involved);
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn add(
     feed: Obj,
     name: GString,

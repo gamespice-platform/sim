@@ -26,7 +26,6 @@ names!(SpawnerKeys {
     now = "_now",
     stepping = "_stepping",
     deferred = "_deferred",
-    run_deferred = "_run_deferred",
     vehicles = "_vehicles",
     fleet = "_fleet",
     chassis,
@@ -312,10 +311,10 @@ impl GSSimVehicleFleet {
             let loose = on
                 && held::<Object>(chassis, &k.tunables)
                     .is_some_and(|t| number(&t, &k.handbrake_grip_fraction) < 1.0);
-            if loose != was {
-                if let Some(tunables) = held::<Object>(chassis, &k.tunables) {
-                    crate::vehicle::wheeled::rear(&mut chassis.clone().upcast(), &tunables, loose);
-                }
+            if loose != was
+                && let Some(tunables) = held::<Object>(chassis, &k.tunables)
+            {
+                crate::vehicle::wheeled::rear(&mut chassis.clone().upcast(), &tunables, loose);
             }
         }
         let turned = rig.drive(&self.names, &inputs, step, delta);

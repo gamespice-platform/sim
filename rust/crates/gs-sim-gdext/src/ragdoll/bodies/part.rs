@@ -36,8 +36,8 @@ pub(super) fn copies(body: &Body, part: &Obj, meshes: &Array<Mesh>, frame: Trans
     let mut holder = part.get("body").to::<Body>();
     let inverse = frame.affine_inverse();
     let roles = body.get("_source_roles").to::<VarDictionary>();
-    let mut copies = part.get("copies").to::<AnyArray>();
-    let mut rest = part.get("copy_rest").to::<AnyArray>();
+    let copies = part.get("copies").to::<AnyArray>();
+    let rest = part.get("copy_rest").to::<AnyArray>();
     let mut bounds: Option<Aabb> = None;
     for source in meshes.iter_shared() {
         let Some(mesh) = source.get_mesh() else {

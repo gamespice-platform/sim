@@ -87,10 +87,12 @@ fn wear(player: &mut Obj, id: &StringName) {
         player.call("_wear_gear", vslice![*id]);
         return;
     }
-    if *id == StringName::from("parachute") {
+    let parachute = StringName::from("parachute");
+    if *id == parachute {
         player.set("chute_worn", &true.to_variant());
     }
-    if *id == StringName::from("armour")
+    let armour = StringName::from("armour");
+    if *id == armour
         && let Some(mut health) = obj(player, "health")
     {
         static HEALTH: Stock = Stock::new("gs_health.gd", &["add_armour"]);
@@ -454,9 +456,7 @@ fn kit_entries(game: &mut Obj, player: &Obj) -> Option<(Obj, AnyArray)> {
             .ok()?;
         return Some((obj(&drawn, "kit")?, drawn.get("entries").to()));
     }
-    if obj(&manager, "schema").is_none() {
-        return None;
-    }
+    obj(&manager, "schema")?;
     let kit = if own & 2 != 0 {
         kits.call("draw_kit", vslice![id, difficulty])
             .try_to::<Obj>()

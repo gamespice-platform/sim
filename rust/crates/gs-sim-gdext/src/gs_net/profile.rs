@@ -1,5 +1,7 @@
 //! Profile messages use a bounded native-data JSON envelope. Validate the
 //! variant tree before handing it to Godot's native-data decoder.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::obj;
 use crate::net_bits::stream::write_text;
 use crate::net_glue::{fail, fail_with, flag, success, whole};

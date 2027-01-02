@@ -1,5 +1,7 @@
 //! Engine callbacks for the client and its presentation. Each runs on its original node so
 //! process priority, pause mode and the client's loading and shutdown switches still apply.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::rc::Rc;
 

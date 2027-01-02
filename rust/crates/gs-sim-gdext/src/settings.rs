@@ -1,4 +1,6 @@
 //! Game and shell settings reads for the input and presentation paths.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{float, obj};
 use crate::net_glue::{flag, int, whole};
 use crate::stock::Stock;

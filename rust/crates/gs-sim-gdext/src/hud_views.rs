@@ -1,4 +1,6 @@
 //! Drawing and animation for the standalone GameSpice HUD views.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
@@ -321,7 +323,7 @@ impl IControl for GSSimHudNumbersViewNode {
         expire(&mut view, false);
     }
     fn draw(&mut self) {
-        let mut view = self.to_gd().upcast::<Control>();
+        let view = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
         let Some(mut numbers) = child(&view, "numbers") else {
             return;
@@ -394,7 +396,7 @@ impl IControl for GSSimHudFeedViewNode {
         expire(&mut view, true);
     }
     fn draw(&mut self) {
-        let mut view = self.to_gd().upcast::<Control>();
+        let view = self.to_gd().upcast::<Control>();
         let _free = self.base_mut();
         let Some(mut feed) = child(&view, "feed") else {
             return;
@@ -488,7 +490,10 @@ fn blips(set: &mut Obj, team: i64, time: f64) -> VarArray {
         } else {
             ((ttl - age) / fade).clamp(0., 1.)
         };
-        out.push(&vdict! {"id":&id,"team":owner,"pos":&b.at("pos"),"alpha":alpha}.to_variant());
+        out.push(
+            &vdict! {"id" => &id,"team" => owner,"pos" => &b.at("pos"),"alpha" => alpha}
+                .to_variant(),
+        );
     }
     out
 }
@@ -523,7 +528,7 @@ fn layout(view: &View, cfg: &Obj) -> VarArray {
         } else {
             flat / range * radius
         };
-        out.push(&vdict!{"pos":pos,"own":data.at("team").to::<i64>()==team,"alpha":&data.at("alpha"),"pinned":pinned}.to_variant());
+        out.push(&vdict!{"pos" => pos,"own" => data.at("team").to::<i64>()==team,"alpha" => &data.at("alpha"),"pinned" => pinned}.to_variant());
     }
     out
 }

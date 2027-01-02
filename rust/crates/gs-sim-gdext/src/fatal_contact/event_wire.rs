@@ -48,6 +48,7 @@ fn row(reader: &mut Reader, fields: impl FnOnce(&mut Reader, &mut VarDictionary)
 #[godot_api]
 impl GSSimFcEventWire {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     pub(crate) fn write_hello(
         tick_rate: i64,
         session_id: i64,
@@ -158,6 +159,7 @@ impl GSSimFcEventWire {
         })
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     pub(crate) fn write_weapon_drop(
         id: i64,
         weapon_index: i64,

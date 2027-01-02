@@ -1,5 +1,5 @@
 //! The body and its weapon on a break, ragdoll fall and subsequent respawn.
-use super::{GSSimFcRecoil, Obj, Stock, global, obj, who};
+use super::{GSSimFcRecoil, Obj, Stock, obj, who};
 use crate::any_dict::AnyPush as _;
 use godot::builtin::AnyArray;
 use godot::classes::{Node, Node3D, Time};
@@ -179,7 +179,7 @@ fn break_stock(
         down(player);
         let severed = (!player.get("figure").is_nil()).to_variant();
         player.set("_severed", &severed);
-        let mut broken = player.get("_broken").to::<AnyArray>();
+        let broken = player.get("_broken").to::<AnyArray>();
         for mesh in before.iter_shared() {
             if let Ok(node) = mesh.try_to::<Gd<Node3D>>()
                 && !node.is_visible()

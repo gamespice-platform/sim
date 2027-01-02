@@ -87,7 +87,7 @@ pub(crate) fn change(controller: &mut Obj, id: &StringName, add: bool) -> bool {
 }
 fn unknown(id: &StringName) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
-        let more = vdict! { "id": id.to_string() };
+        let more = vdict! { "id" => id.to_string() };
         log.call("warn", vslice!["fps.motor", "unknown modifier", more]);
     }
 }

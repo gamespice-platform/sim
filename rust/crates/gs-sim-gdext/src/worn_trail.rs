@@ -1,5 +1,7 @@
 //! `GSSimWornTrail`: the ribbon one player wears (`gs_sim_present::worn`), for gs-trail's 3D and 2D emitters. It owns
 //! the points, their times and the clock, and reads the emitter's trail, config, figure and camera itself.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 mod client;
 mod preview;

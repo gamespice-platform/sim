@@ -1,4 +1,6 @@
 //! Continue the shell's media lookup and cover timer from a native canvas callback.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use godot::classes::{InputEvent, InputEventKey, Ip, Script, Texture2D, WorkerThreadPool};
 use godot::global::Key;

@@ -1,5 +1,7 @@
 //! The physics solver takes balloon lift and rope impulses before it steps.
 //! Shot room sampling follows the active camera once the first shot has played.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{child, flag, object};
 use godot::builtin::AnyDictionary;
 use godot::classes::{ClassDb, Node, RigidBody3D};

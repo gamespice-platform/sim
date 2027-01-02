@@ -50,8 +50,8 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     request(&mut bridge, &message)
 }
 pub(super) fn request(bridge: &mut Obj, message: &Obj) -> bool {
-    let peer = whole(&message, "sender_peer_id");
-    let kind = whole(&message, "kind");
+    let peer = whole(message, "sender_peer_id");
+    let kind = whole(message, "kind");
     if kind == 0 {
         super::joins::admit(bridge, peer);
         return true;
@@ -63,7 +63,7 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) -> bool {
         return true;
     }
     let id = key(session);
-    let Some(mut game) = obj(&bridge, "game") else {
+    let Some(mut game) = obj(bridge, "game") else {
         return true;
     };
     let Ok(body) = message.get("body").try_to::<PackedByteArray>() else {
@@ -117,7 +117,7 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) -> bool {
             super::transfer::spectate(bridge, &game, peer, session, id.to(), r.read_varint());
         }
         10 => {
-            if let Some(mut view) = obj(&bridge, "killview") {
+            if let Some(mut view) = obj(bridge, "killview") {
                 view.call("skip", &[id]);
             }
         }
@@ -134,7 +134,7 @@ pub(super) fn request(bridge: &mut Obj, message: &Obj) -> bool {
             }
         }
         13 => {
-            if let Some(mut zones) = obj(&bridge, "zone_host") {
+            if let Some(mut zones) = obj(bridge, "zone_host") {
                 zones.call("receive", &[peer.to_variant(), body.to_variant()]);
             }
         }

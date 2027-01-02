@@ -460,7 +460,8 @@ fn ordered(
     command.set("exit_requested", &false.to_variant());
     if !flag(spawner, "_stepping") {
         let mut deferred = spawner.get("_deferred").to::<Array<VarDictionary>>();
-        deferred.push(&vdict! {"kind":&StringName::from("exit"),"id":instance,"rider":rider});
+        deferred
+            .push(&vdict! {"kind" => &StringName::from("exit"),"id" => instance,"rider" => rider});
         return Ok(Variant::nil());
     }
     match obj(spawner, "ride") {

@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::game_frame::num;
 use godot::classes::{Button, IButton, IControl, INode, StyleBoxFlat};
@@ -78,7 +80,7 @@ fn sync(stats: &mut Obj) {
             .to::<VarDictionary>()
             .get("stat_columns")
             .and_then(|v| v.try_to::<godot::builtin::AnyArray>().ok())
-            .unwrap_or_else(|| crate::any_dict::no_array())
+            .unwrap_or_else(crate::any_dict::no_array)
     } else {
         crate::any_dict::no_array()
     };
@@ -108,7 +110,7 @@ fn sync(stats: &mut Obj) {
         let title = entry
             .get("title")
             .map_or_else(|| GString::from(&name), |v| v.stringify());
-        let col = vdict! {"key":&name,"title":&title,"kind":&StringName::from("text"),"hidden":mode!="default"};
+        let col = vdict! {"key" => &name,"title" => &title,"kind" => &StringName::from("text"),"hidden" => mode!="default"};
         let existing = cols.iter_shared().position(|c| key(&c) == name);
         if let Some(i) = existing {
             cols.set(i, &col);

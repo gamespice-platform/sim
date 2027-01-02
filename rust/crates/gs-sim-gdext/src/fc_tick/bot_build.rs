@@ -157,7 +157,7 @@ impl GSSimFcBotTick {
         let Ok(players) = players.try_to::<AnyArray>() else {
             return;
         };
-        let mut by_id = read_dict(world, &StringName::from("_by_id"));
+        let by_id = read_dict(world, &StringName::from("_by_id"));
         let mut by_player = read_dict(of, &StringName::from("_g_by_player"));
         let mut contacts = VarArray::new();
         let mut list = VarArray::new();

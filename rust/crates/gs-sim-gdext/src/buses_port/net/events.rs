@@ -102,7 +102,7 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
             game.set("remote_playable", &playable.to_variant());
             game.set(
                 "remote_rounds",
-                &vdict! {1i64:drivers,2i64:runners}.to_variant(),
+                &vdict! {1i64 => drivers,2i64 => runners}.to_variant(),
             );
         }
         8 if own & 8 == 0 => {

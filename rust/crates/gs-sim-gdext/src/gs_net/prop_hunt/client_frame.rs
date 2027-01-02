@@ -1,5 +1,7 @@
 //! One input sample per physics frame. Reconcile before advancing the clock,
 //! then send every due tick and step the view weapon once.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{BRIDGE, Obj, flag, num, obj, whole};
 use crate::stock::Stock;
 mod death;
@@ -163,7 +165,7 @@ fn input(host: &mut Obj, delta: f64) {
     let Some(clock) = obj(&net, "clock") else {
         return;
     };
-    let sampled = if let Some(mut sampler) = obj(host, "_sampler")
+    let sampled = if let Some(sampler) = obj(host, "_sampler")
         && !covered(host)
     {
         #[cfg(all(
@@ -308,7 +310,7 @@ fn camera(host: &mut Obj, delta: f64) {
             drawn.get("position").to::<Vector3>() + Vector3::UP * num(host, "_rig_height") as f32,
         );
     }
-    if let Some(mut weapons) = weapons {
+    if let Some(weapons) = weapons {
         let velocity = state.get("velocity").to::<Vector3>();
         let speed = Vector2::new(velocity.x, velocity.z).length();
         let angles = Vector2::new(
@@ -388,7 +390,7 @@ impl INode for GSSimPhClient {
             obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
             obj(&host, "game").and_then(|game| obj(&game, "physics")),
         ) && camera.is_inside_tree()
-            && let Some(mut world) = camera.get_world_3d()
+            && let Some(world) = camera.get_world_3d()
         {
             crate::audio_ear::follow_roof(
                 &ambient,

@@ -1,5 +1,7 @@
 //! Thermal is a screen-space effect. The white material stays on visible
 //! geometry, never a second pass through walls or smoke.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use godot::classes::{
     ColorRect, GeometryInstance3D, IColorRect, Node, Shader, ShaderMaterial, Timer,

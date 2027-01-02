@@ -1,4 +1,6 @@
 //! What a thrown item does to somebody, through gs-combat's rules. `HungryCombat` keeps the damage types and the setup.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, actions, flag, num, obj};
 use crate::stock::Stock;
 use godot::{builtin::AnyDictionary, prelude::*};
@@ -117,12 +119,12 @@ pub(super) fn decide(
             "a throw landed"
         },
         &vdict! {
-            "thrower": thrower,
-            "victim": victim,
-            "item": &GString::from(item),
-            "distance": snapped(distance, 0.1),
-            "amount": snapped(num(&damage, "amount"), 0.01),
-            "pieces": made,
+            "thrower" => thrower,
+            "victim" => victim,
+            "item" => &GString::from(item),
+            "distance" => snapped(distance, 0.1),
+            "amount" => snapped(num(&damage, "amount"), 0.01),
+            "pieces" => made,
         },
     );
     combat.emit_signal("landed", vslice![damage, made]);
@@ -165,6 +167,6 @@ impl GSSimHungryCombat {
         distance: f64,
     ) -> VarDictionary {
         let (allowed, pieces) = decide(&mut this.upcast(), thrower_id, victim_id, &item, distance);
-        vdict! {"allowed": allowed, "pieces": pieces}
+        vdict! {"allowed" => allowed, "pieces" => pieces}
     }
 }

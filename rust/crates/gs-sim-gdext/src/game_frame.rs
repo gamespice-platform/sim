@@ -1,5 +1,7 @@
 //! `GSSimGameFrame`: what GameSpice Game's own nodes do every frame or tick, whole in one call each. The state stays the
 //! scripts' fields, and a script method runs only when something changed, fell due or is overridden.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{Camera3D, Engine, INode, Input, InputMap, Node, Time};
 use godot::global::Key;

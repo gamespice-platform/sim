@@ -25,7 +25,7 @@ names! {
         specials = "_specials", budget, denied, spawned, npcs = "_npcs", by_kind = "_by_kind", two_dimensional,
         spawn_score = "_spawn_score", nearest = "_distance_to_nearest_player", visible = "_is_visible_to_any_player",
         spawn_min_distance, spawn_out_of_sight,
-        tick, go_to = "_go_to", spawn, spawn_2d, remove, wave_spawned, director, reclaimed,
+        tick, go_to = "_go_to", wave_spawned, director, reclaimed,
         flow_of, has_route,
         spawn_interval, reclaim_interval, stress_threat_radius, stress_per_damage, stress_per_threat, stress_decay,
         stress_from_worst_player, skill_enabled, specials_enabled, special_cooldown_seconds, special_budget_cap,

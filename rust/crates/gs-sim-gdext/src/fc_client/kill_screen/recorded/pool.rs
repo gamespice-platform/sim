@@ -116,7 +116,7 @@ pub(super) fn begin(screen: &mut Script, key: GString, look: Script) {
     build::begin(&mut rig, Some(look.clone()), 1.8);
     screen.set("_building_arms", &rig.to_variant());
     screen.set("_building_key", &key.to_variant());
-    let mut bodies = screen.get("_built_bodies");
+    let bodies = screen.get("_built_bodies");
     bodies.call("set", vslice![look.get("body"), true]);
 }
 pub(super) fn prepare(screen: &mut Script, id: i64) {

@@ -71,7 +71,7 @@ fn ignite(game: &Obj, npc: &Obj, damage: &Obj) {
     if !npc::is_alive(npc) {
         return;
     }
-    let mut burning = dict(&hazards, "_burning");
+    let burning = dict(&hazards, "_burning");
     let id = int(npc, "instance_id");
     let until = zz_asks::now(game) + num(&config, "hazard_afterburn_seconds");
     let before = burning.get(id).map_or(0., |v| crate::game_frame::float(&v));

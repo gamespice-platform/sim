@@ -5,6 +5,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn rise(
     node: &mut Gd<Node3D>,
     radius: f32,

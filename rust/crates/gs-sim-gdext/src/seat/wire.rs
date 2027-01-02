@@ -61,7 +61,7 @@ names! {
     // A body.
     global_position,
     // What only some games replicate, and a gun's fitted parts.
-    net_stamina, net_fire_mode, net_fitted, attachments, fitting, catalogue, get_def, id, code_bits, encode,
+    net_stamina, net_fire_mode, net_fitted, attachments, fitting,
 }
 
 /// One table set, made once per bridge. Nothing here is written after `setup`, so a hook that comes back in finds it

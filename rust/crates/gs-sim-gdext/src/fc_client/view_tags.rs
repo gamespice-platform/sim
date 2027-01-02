@@ -13,7 +13,7 @@ names!(Names {
     // The client.
     player, tag_rules = "TagRules",
     // The game, its mode and its spectators.
-    _players, vehicles, displayed_mode, team_count, spectate, manager, _views, mode,
+    _players, vehicles, displayed_mode, team_count, spectate, _views,
     // The players and the tags' rules.
     player_id, health, alive, viewer_id, viewer_team, occluder_mask,
     // The sky, and the effects of a gun.

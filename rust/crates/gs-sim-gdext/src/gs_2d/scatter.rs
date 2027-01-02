@@ -1,5 +1,7 @@
 //! Deterministic 2D slots share the same hash, placement and variant as the
 //! native field renderer and collision pass.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::classes::RefCounted;
 use godot::prelude::*;
@@ -62,7 +64,7 @@ impl GSSim2DScatter {
     #[func(gd_self)]
     fn position_of(this: Gd<Self>, index: i64) -> Vector2 {
         let p = scatter(&this.upcast()).position(index);
-        Vector2::new(p.x as f32, p.y as f32)
+        Vector2::new(p.x, p.y)
     }
     #[func(gd_self)]
     fn variant_of(this: Gd<Self>, index: i64) -> f64 {

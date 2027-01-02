@@ -23,7 +23,6 @@ static HOOKS: Stock = Stock::new(
 );
 
 names!(Names {
-    advance,
     ahead_ok = "_ahead_ok",
     ahead_sim = "_ahead_sim",
     check_every,
@@ -37,7 +36,6 @@ names!(Names {
     entries,
     is_grounded,
     ride_end = "_ride_end",
-    duplicate_state,
     forecast_budget,
     future_score = "_future_score",
     hopeless,
@@ -48,7 +46,6 @@ names!(Names {
     lookahead_ticks,
     nearest,
     native_pilot,
-    pilot_turn,
     policy,
     reference_yaw,
     resyncs,
@@ -56,7 +53,6 @@ names!(Names {
     score,
     scripted = "_scripted",
     sim,
-    step,
     track_every,
     tracking,
     turns = "_turns",
@@ -475,7 +471,7 @@ fn run(
         if let [event, ran, ..] = told.as_slice() {
             if let Some(path) = path {
                 let ticks = told.as_slice().get(PATH..).unwrap_or_default();
-                path.extend(ticks.chunks_exact(6).map(|t| {
+                path.extend(ticks.as_chunks::<6>().0.iter().map(|t| {
                     let at = |i: usize| Vec3::new(t[i] as f32, t[i + 1] as f32, t[i + 2] as f32);
                     (at(0), at(3))
                 }));

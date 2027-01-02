@@ -93,7 +93,7 @@ fn set_flags(set: &Gd<Object>) -> Option<AnyArray> {
         }
     }
     let mut set = set.clone();
-    let mut typed = next.to_variant();
+    let typed = next.to_variant();
     typed.call("assign", vslice![selected]);
     set.set("_flags", &typed);
     set.set("_flags_of", &(all.len() as i64).to_variant());

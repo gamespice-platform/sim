@@ -1,4 +1,6 @@
 //! The public snapshot object carries full entity dictionaries and an explicit despawn list.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::RefCounted;
 use godot::prelude::*;
 type Obj = Gd<Object>;

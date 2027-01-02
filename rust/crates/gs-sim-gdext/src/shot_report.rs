@@ -328,7 +328,8 @@ impl GSSimShotFrame {
         let camera = fx.get_viewport().and_then(|v| v.get_camera_3d());
         let ear = camera.map_or(at, |c| c.get_global_position());
         manager.set("listener_position", &ear.to_variant());
-        let quiet = *class == StringName::from("suppressed");
+        let suppressed = StringName::from("suppressed");
+        let quiet = *class == suppressed;
         fire_layers(&player, &shot, at, quiet, num(&script, "report_scale"))
     }
 
@@ -385,8 +386,7 @@ impl GSSimShotFrame {
         if kind == "shot" && !id.is_empty() && !own.is_empty() {
             let quiet = own.get(&StringName::from(&format!("{id}/suppressed")));
             if let Some(quiet) = quiet.as_ref().and_then(stream)
-                && (flag(&script, "suppressed")
-                    || Self::class_of(this, id, kind) == StringName::from("suppressed"))
+                && (flag(&script, "suppressed") || Self::class_of(this, id, kind) == "suppressed")
             {
                 Self::voice(this.clone(), fx.clone(), Some(quiet), at, level, report);
                 return;

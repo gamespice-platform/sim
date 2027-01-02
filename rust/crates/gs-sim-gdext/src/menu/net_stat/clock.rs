@@ -204,11 +204,11 @@ impl GSSimMenuFrameClock {
         } else {
             n as f64 * 1e6 / wall as f64
         };
-        vdict! {"frames":n as i64,"fps":fps,"mean_ms":wall as f64/divisor,"worst_ms":ms(n.saturating_sub(1)),
-        "p50_ms":ms(n/2),"p95_ms":ms(((n as f64)*0.95) as usize),
-        "physics_ms":physics as f64/divisor,"script_ms":script as f64/divisor,
-        "render_ms":render as f64/divisor,"wait_ms":(wall-physics-script-render).max(0) as f64/divisor,
-        "steps":steps as f64/n.max(1) as f64,"hitches":self.hitches.len() as i64,"worst_hitch_ms":self.worst_hitch}
+        vdict! {"frames" => n as i64,"fps" => fps,"mean_ms" => wall as f64/divisor,"worst_ms" => ms(n.saturating_sub(1)),
+        "p50_ms" => ms(n/2),"p95_ms" => ms(((n as f64)*0.95) as usize),
+        "physics_ms" => physics as f64/divisor,"script_ms" => script as f64/divisor,
+        "render_ms" => render as f64/divisor,"wait_ms" => (wall-physics-script-render).max(0) as f64/divisor,
+        "steps" => steps as f64/n.max(1) as f64,"hitches" => self.hitches.len() as i64,"worst_hitch_ms" => self.worst_hitch}
     }
 
     #[func]

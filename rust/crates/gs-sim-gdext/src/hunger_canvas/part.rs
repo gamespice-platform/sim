@@ -1,5 +1,7 @@
 //! One avatar part's `_draw`. The part ships in content packs, so its shape is a string and a stranger's shape is a
 //! plain circle.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::Node2D;
 use godot::prelude::*;
 use std::f32::consts::TAU;

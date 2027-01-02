@@ -184,7 +184,7 @@ fn check_round(world: &mut Obj) {
 }
 
 fn advance_play(world: &mut Obj, delta: &Variant, grace: &mut Option<Obj>) {
-    let mut graced = || grace.as_mut().is_some_and(|g| active(g));
+    let mut graced = || grace.as_mut().is_some_and(active);
     if crate::zz_asks::is_survival(world) && flag(world, "authoritative") && !graced() {
         let states = world.get("objective_states").to::<Array<StringName>>();
         let ready = states.is_empty() || states.at(0) == "done";

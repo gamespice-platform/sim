@@ -1,5 +1,7 @@
 //! One bag per peer. A predicted operation keeps its sequence through the server's
 //! acknowledgement and document, and a missed reply asks for a fresh document.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, flag, obj, whole};
 mod approvals;
 mod bags;
@@ -436,15 +438,15 @@ fn answer(inventory: &mut Obj, peer_id: i64, seq: i64, accepted: bool, reason: &
         return;
     }
     let body = super::wire::ack(seq, accepted, &reason.to_string());
-    send(&inventory, peer_id, body);
+    send(inventory, peer_id, body);
     add(inventory, "acks_sent", 1);
 }
 
 fn predicted(inventory: &mut Obj, op_dict: &VarDictionary) {
-    if flag(&inventory, "_replaying") {
+    if flag(inventory, "_replaying") {
         return;
     }
-    let seq = whole(&inventory, "_seq") + 1;
+    let seq = whole(inventory, "_seq") + 1;
     inventory.set("_seq", &seq.to_variant());
     let mut row = VarDictionary::new();
     row.set("seq", seq);

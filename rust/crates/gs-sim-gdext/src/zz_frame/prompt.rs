@@ -19,12 +19,10 @@ fn line(c: &mut Obj, key: Vector2i, template: &str, a: &str, b: &str, n: i64) ->
     if let Some(words) = lines
         .get(key)
         .and_then(|v| v.try_to::<PackedStringArray>().ok())
+        && words.get(1).is_some_and(|w| w == a)
+        && words.get(2).is_some_and(|w| w == b)
     {
-        if words.get(1).is_some_and(|w| w == GString::from(a))
-            && words.get(2).is_some_and(|w| w == GString::from(b))
-        {
-            return words.get(0).unwrap_or_default();
-        }
+        return words.get(0).unwrap_or_default();
     }
     let text = GString::from(
         &template

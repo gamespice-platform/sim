@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use godot::classes::{
-    AudioStream, AudioStreamPlayer3D, CharacterBody3D, Material, MeshInstance3D,
-    PhysicsRayQueryParameters3D, Time,
+    AudioStream, AudioStreamPlayer3D, CharacterBody3D, MeshInstance3D, PhysicsRayQueryParameters3D,
+    Time,
 };
 use godot::global::randf_range;
 use godot::prelude::*;
@@ -369,7 +369,7 @@ impl GSSimShotFrame {
         fx.emit_signal("heard", &[stream.to_variant()]);
         let (played, make_up) = Self::played(&mut this, &mut fx, &stream);
         // The single-sound report of your own gun stands over the others too; voices are reused, so set both ways.
-        let own_db = if own && falloff == StringName::from("report") {
+        let own_db = if own && falloff == "report" {
             OWN_LIFT_DB
         } else {
             0.0

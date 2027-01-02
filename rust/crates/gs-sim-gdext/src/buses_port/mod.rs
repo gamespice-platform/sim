@@ -26,7 +26,7 @@ use crate::names::{held, names, read, write};
 
 names!(Keys {
     riding, is_bot, player_id, alive, node, chassis, command, controller, state, health, current_command,
-    yaw, pitch, throttle, steer, brake, handbrake, aim_yaw, aim_pitch, street_route, drive,
+    yaw, pitch, throttle, steer, brake, handbrake, aim_yaw, aim_pitch, street_route,
     walk = "move",
     is_pressed,
 });

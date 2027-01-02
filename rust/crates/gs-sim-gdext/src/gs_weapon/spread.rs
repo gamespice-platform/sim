@@ -26,7 +26,6 @@ names!(Names {
     id,
     use_interval_ticks,
     authored_tick_rate,
-    state,
     revision,
     accuracy_revision,
     accuracy_class,
@@ -304,7 +303,7 @@ static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 
 /// `spread_now()` of a weapon's behaviour, degrees: the cone the next shot is spread by.
 pub(crate) fn spread_now(behaviour: &Obj) -> f64 {
-    let k = cached();
+    let _k = cached();
     let hitscan = HITSCAN.extends(behaviour);
     if hitscan && HITSCAN.own(behaviour) == 0 {
         return stock_spread(behaviour);

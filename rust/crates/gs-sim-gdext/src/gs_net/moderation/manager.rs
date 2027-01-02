@@ -1,4 +1,6 @@
 //! Resolve the durable subject once, then look only at records indexed for it.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, Stock, fail, field, now, obj, record, subject, success, table};
 use godot::classes::Node;
 use godot::prelude::*;
@@ -312,7 +314,7 @@ impl GSSimModerationManager {
         let _entered = crate::stock::entered(&this, "active_for");
         let mut manager = this.upcast::<Object>();
         let rows = active(&mut manager, &subject);
-        let mut output = manager.get("_empty_records").call("duplicate", &[]);
+        let output = manager.get("_empty_records").call("duplicate", &[]);
         for item in rows {
             output.call("append", vslice![item]);
         }
@@ -383,6 +385,7 @@ impl GSSimModerationManager {
         admission(&mut this.upcast(), &uid, &address)
     }
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn _prepare_issue(
         this: Gd<Self>,
         kind: i64,

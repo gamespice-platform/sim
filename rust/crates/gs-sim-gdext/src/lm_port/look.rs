@@ -65,7 +65,7 @@ impl Nearest {
     }
 
     fn put(&mut self, kind: &str, id: &Variant, line: &str) {
-        self.found = vdict! { "kind": kind, "id": id, "text": line };
+        self.found = vdict! { "kind" => kind, "id" => id, "text" => line };
     }
 }
 

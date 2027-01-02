@@ -77,7 +77,6 @@ pub struct GSSimRocketJump {}
 impl GSSimRocketJump {
     /// `AwRocketJump.launch_velocity`: the shooter's velocity after their own blast.
     #[func]
-    #[expect(clippy::too_many_arguments, reason = "the script's own signature")]
     fn launch_velocity(
         def: Option<Obj>,
         rules: Obj,

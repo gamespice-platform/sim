@@ -1,5 +1,7 @@
 //! Hungario's bridge owns one world turn across all pieces and the match clock.
 //! Commands are shared by a monster's pieces, with five ticks of input redundancy.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     game_io,
     game_link::{Route, send},

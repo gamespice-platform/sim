@@ -71,17 +71,17 @@ fn movement(bridge: &mut Obj, game: &mut Obj, r: &mut Reader) {
     game.call("apply_movement", &[]);
     if let Some(mut tunables) = obj(game, "tunables") {
         let ours = tunables.call("fingerprint", &[]).stringify();
-        if ours != fingerprint {
-            if let Some(mut log) = obj(bridge, "_log_type") {
-                log.call(
-                    "warn",
-                    vslice![
-                        "g2g.net",
-                        "movement fingerprint disagrees with the server",
-                        vdict! {"ours"=>&ours,"theirs"=>&fingerprint}
-                    ],
-                );
-            }
+        if ours != fingerprint
+            && let Some(mut log) = obj(bridge, "_log_type")
+        {
+            log.call(
+                "warn",
+                vslice![
+                    "g2g.net",
+                    "movement fingerprint disagrees with the server",
+                    vdict! {"ours"=>&ours,"theirs"=>&fingerprint}
+                ],
+            );
         }
     }
 }

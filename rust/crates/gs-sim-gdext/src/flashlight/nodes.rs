@@ -1,4 +1,6 @@
 //! Switch state and crowd ranking run on the two native node bases.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::{INode, INode3D, InputEvent, InputMap, Node, Node3D, Os, SpotLight3D};
 use godot::prelude::*;
 

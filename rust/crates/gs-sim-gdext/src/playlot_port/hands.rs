@@ -35,7 +35,7 @@ const TOY_HELD: u32 = 4 | 8;
 
 names!(Keys {
     age, aim_direction, apply_command, arsenal, buttons, carried, config, controller, crouch_height,
-    current_tick, drop, eye_position, freeze_held, game, grav_gun, held, holds = "_holds", identity, last_aim, last_move,
+    drop, eye_position, freeze_held, game, grav_gun, held, holds = "_holds", identity, last_aim, last_move,
     motor, moves = "move", multi_fire, multi_spawn_repeat, place, since = "_since", on_grab_pressed = "_on_grab_pressed",
     on_held_changed = "_on_held_changed", owner_peer_id, phys_gun, phys_gun_release,
     pickup, pitch, player, player_id, prev_buttons = "_prev_buttons", primary, pull, punt, radius, reload,
@@ -219,7 +219,7 @@ impl Pass<'_> {
         let grav = self
             .tools
             .get(&session)
-            .is_some_and(|tool| tool.stringify() == GString::from("grav"));
+            .is_some_and(|tool| tool.stringify() == "grav");
         if grav {
             self.grav(&player, buttons);
         } else {
@@ -418,7 +418,7 @@ impl Pass<'_> {
             .ok()
             .filter(|body| body.is_inside_tree())
             .and_then(|body| body.get_world_3d())
-            .and_then(|mut world| world.get_direct_space_state());
+            .and_then(|world| world.get_direct_space_state());
         Some(Sight {
             space: space.to_variant(),
             from,

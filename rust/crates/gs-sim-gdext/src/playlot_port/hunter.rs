@@ -1,7 +1,7 @@
 //! `npc_hunter.gd`'s tick and the bodies of its machine's states. The script builds the machine once and names these as the
 //! states' callables; nothing of the hunter runs in script after that.
 
-use godot::builtin::{StringName, VarDictionary};
+use godot::builtin::VarDictionary;
 use godot::classes::Node3D;
 use godot::prelude::*;
 

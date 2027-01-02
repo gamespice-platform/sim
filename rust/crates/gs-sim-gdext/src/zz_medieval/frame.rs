@@ -1,4 +1,6 @@
 //! `GSSimMedievalFrame`: the drawn frame of a held weapon or a loosed arrow, from a node of its own under it.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::Node3D;
 use godot::prelude::*;

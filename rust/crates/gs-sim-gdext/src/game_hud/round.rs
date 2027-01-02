@@ -560,7 +560,7 @@ pub(crate) fn frame(mut hud: Obj, delta: f64) {
                 .get_cmdline_user_args()
                 .as_slice()
                 .iter()
-                .any(|v| v.to_string() == "--touch");
+                .any(|v| *v == "--touch");
     let mut frame = Frame {
         hud,
         game,

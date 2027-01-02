@@ -1,4 +1,6 @@
 //! Address checks run before a peer acquires a session. Account checks run once the identity is known.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     Obj, events,
     nodes::GSSimServerFrameNode,

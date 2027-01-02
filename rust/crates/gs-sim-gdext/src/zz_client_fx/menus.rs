@@ -1,4 +1,6 @@
 //! One model thumbnail at a time, and the inventory's live avatar.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 #[cfg(all(feature = "weapon", feature = "zombie"))]
 pub(crate) mod inventory;
 pub(crate) mod pictures;

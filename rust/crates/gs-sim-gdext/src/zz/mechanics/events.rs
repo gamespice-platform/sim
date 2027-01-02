@@ -468,7 +468,7 @@ pub(crate) fn map_copy(
     }
     if let Some(mut owner) = obj(map, "mechanics") {
         apply(&mut owner, id, model, offset, alive, "", index);
-    } else if let Ok(mut pending) = map
+    } else if let Ok(pending) = map
         .get("_pending_copies")
         .try_to::<godot::builtin::AnyArray>()
     {

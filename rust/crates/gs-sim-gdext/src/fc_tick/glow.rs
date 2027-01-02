@@ -51,7 +51,7 @@ impl GSSimFcGlow {
 
     /// One body judged now: its see-through flag, and its overlay when `drawn`.
     #[func]
-    fn sync(&self, glow: Gd<Object>, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
+    fn sync(&self, _glow: Gd<Object>, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
         crate::calls::hit("GSSimFcGlow.sync");
         judge(&rules, body, drawn);
     }
@@ -60,7 +60,7 @@ impl GSSimFcGlow {
     #[func]
     fn sync_team(
         &mut self,
-        glow: Gd<Object>,
+        _glow: Gd<Object>,
         rules: Gd<Object>,
         mut state: Gd<Object>,
         bodies: Variant,

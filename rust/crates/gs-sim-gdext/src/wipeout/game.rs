@@ -142,7 +142,7 @@ fn pickup(game: &mut Obj) {
     let mut pickups = pickups;
     let ids = pickups.keys_array();
     let mut armed = -1;
-    for row in found.as_slice().chunks_exact(2) {
+    for row in found.as_slice().as_chunks::<2>().0 {
         if armed == row[0] {
             continue;
         }
@@ -182,7 +182,7 @@ fn grabs(game: &mut Obj, delta: f64) {
     };
     let seats = members(game);
     let actions = hands.bind().grabs(seats.clone(), phase == FINALE, delta);
-    for row in actions.as_slice().chunks_exact(2) {
+    for row in actions.as_slice().as_chunks::<2>().0 {
         if let Some(player) = seats.get(row[0] as usize) {
             game.call("_on_hand_asked", &[player, row[1].to_variant()]);
         }
@@ -211,7 +211,8 @@ fn thrown(game: &mut Obj) {
         .at(1)
         .to::<PackedInt64Array>()
         .as_slice()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
     {
         let Some(info) = records
             .get(row[1])

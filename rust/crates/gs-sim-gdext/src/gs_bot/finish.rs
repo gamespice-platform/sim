@@ -58,7 +58,6 @@ const COUNTS: [&str; 6] = ["slide", "hop", "wall", "wall_jump", "crouch", "air_j
 
 names!(Names {
     active,
-    add,
     aim,
     apply,
     counts,
@@ -67,7 +66,6 @@ names!(Names {
     kind,
     dest,
     id,
-    lap,
     last,
     level,
     nudge_to,
@@ -89,7 +87,6 @@ names!(Names {
     tricks,
     urgent,
     goal,
-    walkable_near,
     warn,
     yaw,
     aim_mind = "_n",
@@ -131,7 +128,7 @@ fn num(of: &Obj, name: &StringName) -> f64 {
 /// `Vector2.limit_length(1.0)`.
 pub(super) fn limited(v: Vector2) -> Vector2 {
     let len = v.length();
-    if len > 0.0 && 1.0 < len { v / len } else { v }
+    if len > 1.0 { v / len } else { v }
 }
 
 /// What every step of a think's end is about.

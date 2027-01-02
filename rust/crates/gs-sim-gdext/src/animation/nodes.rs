@@ -1,5 +1,7 @@
 //! Native animation entry points. The graph and thresholds remain editable
 //! on the same resources as before.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{locomotion::GSSimLocomotion, machine::GSSimAnimMachine};
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
@@ -54,14 +56,14 @@ impl GSSimAnimationLocomotionNode {
     #[func]
     fn is_airborne(&self) -> bool {
         let state = self.state();
-        state == StringName::from("jump") || state == StringName::from("fall")
+        state == "jump" || state == "fall"
     }
     #[func]
     fn is_moving(&self) -> bool {
         let state = self.state();
         ["walk", "run", "crouch_walk"]
             .iter()
-            .any(|name| state == StringName::from(*name))
+            .any(|name| state == *name)
     }
     #[func]
     fn forget_state(&mut self) {

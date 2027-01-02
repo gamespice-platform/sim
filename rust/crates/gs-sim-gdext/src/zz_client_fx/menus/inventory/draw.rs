@@ -2,8 +2,8 @@
 //! drag targets, context menu and fitted preview.
 use super::{GSSimZzInventoryPreviewNode, Obj, catalogue, fit, int, obj, refresh, rows, weapons};
 use godot::classes::{
-    Button, ConfigFile, Control, HBoxContainer, HFlowContainer, Label, Node, PopupMenu,
-    ProgressBar, Script, StyleBoxFlat, TextureRect, VBoxContainer,
+    Button, ConfigFile, Control, HBoxContainer, HFlowContainer, Label, Node, ProgressBar, Script,
+    StyleBoxFlat, TextureRect, VBoxContainer,
 };
 use godot::prelude::*;
 mod actions;

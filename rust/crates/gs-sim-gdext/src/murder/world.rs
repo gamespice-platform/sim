@@ -1,5 +1,7 @@
 //! The match's one authority turn, including input edges, movement, unlag,
 //! gun pickups and the rules that may end a round.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::tick::GSSimMurderTick;
 use crate::game_frame::{num, obj, rows_ready};
 use crate::stock::Stock;
@@ -297,7 +299,7 @@ fn toys(game: &Obj, delta: f64) {
     crate::toy_box::advance(&mut toys, delta);
 }
 fn pickups(game: &mut Obj) {
-    let mut drops = game.get("gun_drops").to::<AnyDictionary>();
+    let drops = game.get("gun_drops").to::<AnyDictionary>();
     if drops.is_empty() {
         return;
     }
@@ -444,7 +446,7 @@ fn step(game: &mut Obj, delta: f64) {
         flag(game, "remote_playable")
     };
     if (playable || whole(game, "phase") != 0)
-        && let Some(mut matched) = obj(game, "match_node")
+        && let Some(matched) = obj(game, "match_node")
     {
         #[cfg(feature = "rank")]
         crate::match_tick::tick(&matched, tick);

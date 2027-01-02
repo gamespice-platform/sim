@@ -1,5 +1,7 @@
 //! `GSSimStatsBoard`: the base class of `GSGameStatsBoard`. It makes every seat's Tab board stats from the tracker's
 //! own tables. The script keeps the feed and the lifetime baselines, which arrive once per join.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::game_frame::{float, obj};
 use crate::net_glue::whole;
@@ -71,7 +73,7 @@ fn entry(table: &Variant, key: &Variant) -> Option<Variant> {
     if table.is_nil() {
         return None;
     }
-    let found = table.call("get", &[key.clone()]);
+    let found = table.call("get", std::slice::from_ref(key));
     (!found.is_nil()).then_some(found)
 }
 
@@ -163,7 +165,7 @@ impl Column {
     fn read(def: Obj) -> Option<Self> {
         let hidden = !def.get("visible").booleanize()
             || !def.get("derived").is_nil()
-            || def.get("column").stringify().to_string() == "hidden";
+            || def.get("column").stringify() == "hidden";
         if hidden {
             return None;
         }

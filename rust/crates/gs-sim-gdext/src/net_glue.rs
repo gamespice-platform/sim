@@ -782,7 +782,7 @@ impl GSSimNetGlue {
     pub(crate) fn encode(
         &self,
         mut registry: Gd<Object>,
-        mut message: Gd<Object>,
+        message: Gd<Object>,
         mut writer: Gd<Object>,
         mut writer_type: Gd<Object>,
         mut result: Gd<Object>,

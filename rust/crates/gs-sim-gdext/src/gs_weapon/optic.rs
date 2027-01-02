@@ -343,7 +343,7 @@ fn lamps(part: &Model, name: &str) {
     }
 }
 fn paint(mat: &Gd<BaseMaterial3D>) -> f64 {
-    let flat = mat.get("albedo_color").to::<Color>().luminance() as f64;
+    let flat = mat.get("albedo_color").to::<Color>().luminance();
     let Ok(tex) = mat.get("albedo_texture").try_to::<Gd<Texture2D>>() else {
         return flat;
     };

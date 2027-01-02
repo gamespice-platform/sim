@@ -3,6 +3,7 @@ use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter};
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn write(
     w: &mut Writer,
     id: i64,
@@ -56,6 +57,7 @@ pub struct GSSimWeaponKnifeWire {}
 #[godot_api]
 impl GSSimWeaponKnifeWire {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn write_knife(
         mut w: Gd<GSSimNetWriter>,
         id: i64,

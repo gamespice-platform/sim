@@ -1,4 +1,6 @@
 //! Console and profiler input, pointer capture, scroll restoration and slide animation.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;

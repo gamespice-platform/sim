@@ -31,7 +31,7 @@ pub(crate) fn is_loading(loading_fn: &Callable, seat: &Variant) -> bool {
         return stock(host, number)
             .unwrap_or_else(|| loading_fn.call(&[number.to_variant()]).booleanize());
     }
-    loading_fn.call(&[seat.clone()]).booleanize()
+    loading_fn.call(std::slice::from_ref(seat)).booleanize()
 }
 
 /// None when the script has its own answer.

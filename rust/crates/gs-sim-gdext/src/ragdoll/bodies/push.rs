@@ -131,6 +131,7 @@ fn plank(body: &mut Body, parts: &[Obj], forward: Vector3, velocity: Vector3) {
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn air(
     body: &Body,
     rules: &Obj,

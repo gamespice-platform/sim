@@ -1,4 +1,6 @@
 //! Input, local camera, interpolation and drawing for a Hide and Seek client.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
 use godot::classes::{INode, Node, Node3D};
@@ -162,7 +164,7 @@ impl INode for GSSimHsClient {
             obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
             obj(&host, "game").and_then(|game| obj(&game, "physics")),
         ) && camera.is_inside_tree()
-            && let Some(mut world) = camera.get_world_3d()
+            && let Some(world) = camera.get_world_3d()
         {
             crate::audio_ear::follow_roof(
                 &ambient,

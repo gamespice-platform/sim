@@ -1,4 +1,6 @@
 //! The six RPC declarations stay on the scripts for their wire names and channels.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod host_calls;
 use super::{Obj, nodes::GSSimServerFrameNode, whole};
 use crate::any_dict::Opt;

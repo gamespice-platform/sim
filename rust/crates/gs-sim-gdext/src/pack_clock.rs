@@ -1,5 +1,7 @@
 //! `GSSimPackClock`: the physics tick of npc-bugged-up's `BugRuntime` and zz-historical-monsters' `ZhmRuntime`, the
 //! NPC packs' own place to run without a game's spawner: this tick's prey, then the spawner's tick.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::Script;
 use godot::prelude::*;

@@ -1,5 +1,7 @@
 //! Zombie Zone's network bridge. The packet framing, send queue, command batch and
 //! snapshot decoder use gs-net's native entry points. The game keeps its own state.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{GSSimZzTicks, Obj, at, flag, int, num, obj, real, text};
 use crate::gs_net::game_link::{Route, send};
 use crate::gs_net::input_path;

@@ -2,6 +2,8 @@
 //!
 //! The game hands the function over as `material_fn`; [`told`] knows that callable and reads the node itself, and calls
 //! any other callable as before.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::cell::Cell;
 

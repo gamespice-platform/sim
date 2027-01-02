@@ -293,7 +293,7 @@ impl GSSimBotMind {
             let hit = if self.wall.method_name() == Some(StringName::from("wall_ahead"))
                 && let Some(mut world) = self.wall.object()
             {
-                crate::gs_bot::world::wall(&mut world, from.to(), args[1].to(), WALL_REACH as f64)
+                crate::gs_bot::world::wall(&mut world, from.to(), args[1].to(), WALL_REACH)
             } else {
                 any_dict::element(&self.wall.call(&args))
             };

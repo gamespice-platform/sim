@@ -73,7 +73,7 @@ fn take(screen: &mut Script, weapon: &StringName) -> Option<Model> {
     if VIEW.own(screen) & 4 != 0 {
         return screen.call("_take_rig", vslice![*weapon]).try_to().ok();
     }
-    let mut pool = screen.get("_rigs");
+    let pool = screen.get("_rigs");
     let models = pool.to::<godot::builtin::AnyArray>();
     let row = obj(screen, "_replay_art")
         .and_then(|table| table.get("_table").to::<VarDictionary>().get(weapon));

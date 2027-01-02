@@ -13,6 +13,7 @@ static VIEW: Stock = Stock::new(
 #[godot_api(secondary)]
 impl GSSimFcRecoil {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn local_stomp(
         &self,
         _attacker: i64,

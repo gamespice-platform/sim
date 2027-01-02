@@ -137,6 +137,7 @@ fn plan(f: &Script, animation: &Gd<Animation>, held: bool) -> Option<PackedFloat
     call(f, &"_clip_plan".into(), &[]).try_to().ok()
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn queue(
     this: &mut Gd<GSSimFigureSteps>,
     k: &Kit,
@@ -355,7 +356,7 @@ pub(super) fn draw(
     let sprint = real(f, &b._sprint) * (1.0 - real(carry, &b.weight));
     if seen
         && !yes(f, &b.downed)
-        && !matches!(state, Some(8 | 9 | 10))
+        && !matches!(state, Some(8..=10))
         && (pitch.abs() >= 0.00001 || sprint > 0.0)
         && let Some(plan) = plan
     {

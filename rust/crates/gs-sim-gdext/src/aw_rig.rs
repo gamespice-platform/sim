@@ -1,4 +1,6 @@
 //! First-person arm IK. Bind the rest pose once, then pose the skeleton directly.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 
@@ -77,6 +79,7 @@ impl GSSimAwRig {
     }
 
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     pub(crate) fn pose_arm(
         mut this: Gd<Self>,
         frame: Basis,

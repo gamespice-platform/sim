@@ -65,9 +65,6 @@ names!(Keys {
     recoil,
     recoil_signed,
     fire_interval,
-    swing,
-    throw,
-    rounds,
     _pose,
     _belt,
     _target,
@@ -212,10 +209,10 @@ fn stock_used(view: &mut Gd<Node3D>, outcome: &Gd<Object>, k: &Keys) {
 fn loaded_round(view: &mut Gd<Node3D>, k: &Keys) -> Option<Gd<Node3D>> {
     let weapon = alive::<Node3D>(view, &k._weapon);
     let kept = alive::<Node3D>(view, &k._loaded_round);
-    if let (Some(kept), Some(weapon)) = (&kept, &weapon) {
-        if kept.get_parent().map(|p| p.instance_id()) == Some(weapon.instance_id()) {
-            return Some(kept.clone());
-        }
+    if let (Some(kept), Some(weapon)) = (&kept, &weapon)
+        && kept.get_parent().map(|p| p.instance_id()) == Some(weapon.instance_id())
+    {
+        return Some(kept.clone());
     }
     let node = weapon.and_then(|w| w.get_node_or_null("LoadedRound"));
     let found = node.and_then(|n| n.try_cast::<Node3D>().ok());
@@ -633,7 +630,7 @@ fn measured_port(gun: &Gd<Node3D>, f: Vector3) -> Vector3 {
         let y = port.y - 0.004 * step as f32;
         let from = Vector3::new(right + 0.1, y, port.z);
         let mut wall = f32::NEG_INFINITY;
-        for triangle in faces.chunks_exact(3) {
+        for triangle in faces.as_chunks::<3>().0 {
             let hit = geometry.ray_intersects_triangle(
                 from,
                 Vector3::LEFT,

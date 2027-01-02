@@ -1,5 +1,7 @@
 //! The registry's live tables and the identity's own pose and authority reads.
 //! Spawn hooks and owner changes still reach a game that supplies its own methods.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::net_glue::{add, flag, whole};
 use crate::net_tables;

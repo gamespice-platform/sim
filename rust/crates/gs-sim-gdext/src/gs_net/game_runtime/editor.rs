@@ -1,4 +1,6 @@
 //! Editor viewport, free camera and one-at-a-time prop thumbnails.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::builtin::math::ApproxEq;
 use godot::classes::object::ConnectFlags;
@@ -145,11 +147,11 @@ impl ISubViewport for GSSimMapEditThumbs {
         if flag(&host, "_busy")
             || !flag(&host, "_running")
             || host.get("_camera").is_nil()
-            || DisplayServer::singleton().get_name().to_string() == "headless"
+            || DisplayServer::singleton().get_name() == "headless"
         {
             return;
         }
-        let mut queue = host.get("_queue");
+        let queue = host.get("_queue");
         if queue.call("is_empty", &[]).booleanize() {
             return;
         }

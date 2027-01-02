@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, bridge, game};
 use crate::{
     coin_grab_port::client::GSSimCoinClient, game_frame::obj, net_clock_frame as clock,

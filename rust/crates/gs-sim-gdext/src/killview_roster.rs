@@ -43,7 +43,7 @@ names! {
     // A player.
     health, controller, state_row, weapons, arsenal, mirrored, camera, aim_held, _view_owed, _posture_tick,
     // Its health, controller and row.
-    alive, state, motor, tunables, batch_dirty, yaw, pitch, slot, _table,
+    alive, state, motor, tunables, batch_dirty, pitch, slot, _table,
     // Its rig, arsenal, marks and sizes.
     fire_seq, fire_kind, _revision_box, _current, spread_rules, enabled, idle_lent, cooling_lent, rev, stand_height,
     crouch_height, radius,

@@ -20,7 +20,7 @@ fn lists(data: &Obj) -> Vec<Vec<i32>> {
     let count = data.get("points").to::<PackedVector3Array>().len();
     let edges = data.get("edges").to::<PackedInt32Array>();
     let mut out = vec![Vec::new(); count];
-    for pair in edges.as_slice().chunks_exact(2) {
+    for pair in edges.as_slice().as_chunks::<2>().0 {
         let (a, b) = (pair[0] as usize, pair[1] as usize);
         if a < count && b < count {
             out[a].push(pair[1]);

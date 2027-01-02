@@ -1,6 +1,6 @@
 //! Playlot's sequenced inventory protocol. A lost reply rewinds newer
 //! predictions before the confirmed operation is inserted and replayed.
-use super::{GSSimPlaylotInventory, Obj, Stock, answer, bags, flag, obj, resync, whole};
+use super::{GSSimPlaylotInventory, Obj, Stock, answer, bags, flag, obj, resync};
 use crate::{any_dict, gs_net::moderation, inventory_runtime, net_glue::add};
 use godot::prelude::*;
 static NET: Stock = Stock::new(

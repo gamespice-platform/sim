@@ -127,7 +127,7 @@ pub(in crate::zz_modern) fn profile(script: &mut Gd<Script>, id: &StringName) ->
         .map_or_else(VarDictionary::new, |v| {
             v.to::<VarDictionary>().duplicate_shallow()
         });
-    if motion(&entry) == StringName::from("gun")
+    if motion(&entry) == "gun"
         && entry
             .get("model")
             .is_some_and(|v| !v.stringify().is_empty())
@@ -180,8 +180,7 @@ pub(in crate::zz_modern) fn magazine(script: &mut Gd<Script>, id: &StringName) -
         let well = Vector3::new(0., box_.position.y + box_.size.y, box_.center().z);
         return vdict! {"well"=>well, "size"=>box_.size};
     }
-    let large =
-        motion(&entry) == StringName::from("gun") && style(&entry) != GString::from("pistol");
+    let large = motion(&entry) == "gun" && style(&entry) != "pistol";
     let size = spec.get("size").map_or_else(
         || {
             if large {
@@ -285,7 +284,7 @@ fn split(model: &View, entry: &VarDictionary) -> Option<VarDictionary> {
         .unwrap_or_default() as f32;
     let mut top = PackedInt32Array::new();
     let mut rest = PackedInt32Array::new();
-    for triangle in indices.as_slice().chunks_exact(3) {
+    for triangle in indices.as_slice().as_chunks::<3>().0 {
         let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(|n| n as usize);
         if a >= points.len() || b >= points.len() || c >= points.len() {
             return None;

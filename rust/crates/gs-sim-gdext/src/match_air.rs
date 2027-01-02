@@ -300,7 +300,6 @@ impl GSSimMatchAir {
 }
 
 names!(ViewKeys {
-    set_speed,
     shake_at,
     active_count,
 });

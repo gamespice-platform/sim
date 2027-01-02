@@ -117,10 +117,10 @@ fn make(fx: &mut Fx, mesh: Option<Gd<Mesh>>, mat: Option<Gd<Material>>) -> Optio
     if let Ok(mut pool) = fx.get("_meshes").try_to::<Gd<Node>>() {
         let mut node = if ACQUIRE.extends(&pool) && ACQUIRE.own(&pool) == 0 {
             let mut native = pool.get("_n").try_to::<Gd<GSSimFxMeshPool>>().ok()?;
-            let node = native
+
+            native
                 .bind_mut()
-                .acquire(pool, mesh, Transform3D::IDENTITY, mat);
-            node
+                .acquire(pool, mesh, Transform3D::IDENTITY, mat)
         } else {
             pool.call("acquire", vslice![mesh, Transform3D::IDENTITY, mat])
                 .try_to()

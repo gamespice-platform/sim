@@ -15,7 +15,6 @@ names!(Keys {
     _reloading,
     _switch_done_tick,
     attachments,
-    catalogue,
     // a slot and its weapon
     def,
     id,
@@ -568,11 +567,11 @@ impl GSSimWeaponPull {
             let Some((mut attachments, base, has)) = fitted(&arsenal, &slot, &def, k) else {
                 return;
             };
-            if code != has {
-                if let Some(fit) = super::fitting::decode(&mut attachments, &base.to(), code) {
-                    let current = read(&arsenal, &k._current);
-                    super::fitting::apply(&mut arsenal, current, &fit);
-                }
+            if code != has
+                && let Some(fit) = super::fitting::decode(&mut attachments, &base.to(), code)
+            {
+                let current = read(&arsenal, &k._current);
+                super::fitting::apply(&mut arsenal, current, &fit);
             }
         });
     }

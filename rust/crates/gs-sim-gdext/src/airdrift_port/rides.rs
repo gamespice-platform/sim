@@ -273,7 +273,7 @@ impl GSSimAirdriftRides {
                     .try_cast::<Node3D>()
                     .ok()
                     .and_then(|p| p.get_world_3d())
-                    .and_then(|mut w| w.get_direct_space_state());
+                    .and_then(|w| w.get_direct_space_state());
                 let tunables = held::<Object>(&row.controller, &k.tunables);
                 if space != batch.space || tunables != batch.tunables {
                     tick.flush(&mut batch);

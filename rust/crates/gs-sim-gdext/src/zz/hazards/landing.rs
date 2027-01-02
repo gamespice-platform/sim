@@ -414,6 +414,7 @@ impl GSSimZombieHazards {
         bile(&mut horde, at, seconds, radius);
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn add_area(
         mut hazards: Obj,
         kind: StringName,

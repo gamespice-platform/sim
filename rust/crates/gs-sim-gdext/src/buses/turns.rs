@@ -29,7 +29,6 @@ const OWN_BREAKS: u32 = 1 << 4;
 
 names!(Keys {
     alive,
-    break_now,
     break_props_under = "_break_props_under",
     bus_hit = "_bus_hit",
     bus_ids = "_bus_ids",
@@ -39,9 +38,7 @@ names!(Keys {
     driver_of,
     health,
     hit_runners = "_hit_runners",
-    impact,
     instance_id,
-    live_props,
     node,
     players,
     prop_damage,
@@ -252,7 +249,7 @@ fn bus_hit(game: &Gd<Object>, player: &Gd<Node3D>, by: &StringName, closing: f64
     hit.set("direction", &direction.to_variant());
     hit.set(
         "context",
-        &vdict! {"why":&StringName::from("bus")}.to_variant(),
+        &vdict! {"why" => &StringName::from("bus")}.to_variant(),
     );
     crate::gs_combat::direct::apply(&mut combat, hit);
     let down = obj(&body, "health").is_some_and(|health| !health.get("alive").booleanize());

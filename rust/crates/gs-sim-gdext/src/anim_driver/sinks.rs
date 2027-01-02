@@ -259,7 +259,7 @@ pub(super) fn draw(visual: &mut Script) {
         let anchor: Vector2 = read(&sheet, &"anchor".into());
         (
             Rect2i::new(Vector2i::new(x as i32 * size.x, y as i32 * size.y), size),
-            -size.cast_float() * anchor * scale as f32 / scale.max(1) as f32,
+            -size.to_vector2() * anchor * scale as f32 / scale.max(1) as f32,
         )
     };
     let layers: VarDictionary = read(visual, &"_layers".into());
@@ -285,7 +285,7 @@ pub(super) fn draw(visual: &mut Script) {
     if flip {
         offset.x += rect.size.x as f32;
     }
-    let region = Rect2::new(rect.position.cast_float(), rect.size.cast_float());
+    let region = Rect2::new(rect.position.to_vector2(), rect.size.to_vector2());
     for mut sprite in sprites {
         sprite.set_region_rect(region);
         sprite.set_flip_h(flip);

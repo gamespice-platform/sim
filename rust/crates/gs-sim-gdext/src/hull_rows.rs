@@ -29,7 +29,7 @@ macro_rules! names {
 }
 
 names! {
-    unsent, controller, state, _f, crouch_fraction, health, alive, tunables, radius, stand_height, crouch_height,
+    unsent, controller, state, _f, health, alive, tunables, radius, stand_height, crouch_height,
 }
 
 #[derive(GodotClass)]

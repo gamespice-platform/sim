@@ -1,4 +1,6 @@
 //! Slide edges and delayed aim changes affect the gun, independently of the camera.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, flag, obj, sight};
 use godot::classes::{Node3D, Tween, tween::TransitionType};
 use godot::prelude::*;

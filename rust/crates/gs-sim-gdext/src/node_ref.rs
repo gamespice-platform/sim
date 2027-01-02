@@ -1,4 +1,6 @@
 //! Node reference resolution, with the same per-context cache as the inspector resource.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::classes::{Node, Resource, Script};
 use godot::prelude::*;

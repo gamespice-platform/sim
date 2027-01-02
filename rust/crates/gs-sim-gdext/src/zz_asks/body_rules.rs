@@ -232,7 +232,7 @@ fn modifier(control: &mut Obj, speed: f64, wade: bool) {
     } else {
         "set_crawl_speed"
     };
-    let Some(mut motor) = obj(control, "motor") else {
+    let Some(motor) = obj(control, "motor") else {
         return;
     };
     let defs = dict(&motor, "modifier_defs");

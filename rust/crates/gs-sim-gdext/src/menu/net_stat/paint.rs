@@ -152,7 +152,7 @@ pub(super) fn draw(panel: &mut Gd<Control>) {
         gutter: num(&o, "_widen") as f32 * 50.,
         level: int(&o, "level"),
         header,
-        solid: o.get("style").stringify().to_string() == "solid",
+        solid: o.get("style").stringify() == "solid",
         graph,
         fig: dict(&o, "_fig"),
         channels,
@@ -170,6 +170,7 @@ impl Paint<'_> {
     fn width(&self, words: &str, size: i32) -> f32 {
         self.font.get_string_size_ex(words).font_size(size).done().x
     }
+    #[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
     fn label(
         &mut self,
         x: f32,
@@ -383,7 +384,7 @@ impl Paint<'_> {
         self.bars(
             rect,
             false,
-            self.fig.get_or_nil("transport").stringify().to_string() == "websocket",
+            self.fig.get_or_nil("transport").stringify() == "websocket",
         );
         let ping = value(&self.fig, "rtt");
         let color = if ping < 0. {

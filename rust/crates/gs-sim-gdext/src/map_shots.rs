@@ -46,6 +46,7 @@ fn model(world: &Obj, mut node: Gd<Node>) -> Option<i64> {
     None
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn shoot(
     world: &mut Obj,
     space: Gd<PhysicsDirectSpaceState3D>,
@@ -65,6 +66,7 @@ pub(crate) fn shoot(
     trace(world, space, from, to, amount, by, mask, limit)
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn trace(
     world: &Obj,
     mut space: Gd<PhysicsDirectSpaceState3D>,
@@ -168,7 +170,7 @@ fn shatter(io: &mut Obj, node: &mut Obj, actor: Variant, at: Vector3) {
         event(
             io,
             "spawn_object",
-            vdict! {"entity":&node.get("index"),"name":&node.get("targetname"),"object":drop,"at":at},
+            vdict! {"entity" => &node.get("index"),"name" => &node.get("targetname"),"object" => drop,"at" => at},
         );
     }
     report(io, node, "broken", true.to_variant());
@@ -378,6 +380,7 @@ pub(crate) fn stock_effect(io: &mut Obj, name: &str, node: &Obj, on: bool) {
 #[godot_api(secondary)]
 impl GSSimMapIo {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn shoot_map(
         &self,
         world: Obj,

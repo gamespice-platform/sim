@@ -55,12 +55,10 @@ struct Names {
     apply_input: StringName,
     simulate: StringName,
     predicts: StringName,
-    state_applied: StringName,
     read: StringName,
     write: StringName,
     matches: StringName,
     replaying: StringName,
-    world_position: StringName,
 }
 
 impl Default for Names {
@@ -69,12 +67,10 @@ impl Default for Names {
             apply_input: "_net_apply_input".into(),
             simulate: "_net_simulate".into(),
             predicts: "_net_predicts".into(),
-            state_applied: "_net_state_applied".into(),
             read: "_net_read_property".into(),
             write: "_net_write_property".into(),
             matches: "matches".into(),
             replaying: "net_replaying".into(),
-            world_position: "world_position".into(),
         }
     }
 }

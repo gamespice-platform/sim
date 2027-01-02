@@ -1,4 +1,6 @@
 //! Hunter identities remain stable through a death and the following broadcast.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, client::GSSimHungryClientNode, flag, monster, num, obj, whole};
 use crate::stock::Stock;
 use godot::{builtin::AnyArray, classes::Node2D, prelude::*};

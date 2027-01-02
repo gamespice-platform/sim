@@ -2543,7 +2543,7 @@ pub(crate) fn wall_probe(
         }
         hit.map_or_else(
             VarDictionary::new,
-            |h| vdict! {"normal":vector(h.normal),"distance":h.distance},
+            |h| vdict! {"normal" => vector(h.normal),"distance" => h.distance},
         )
     })
 }

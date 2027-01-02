@@ -1,6 +1,5 @@
 //! The reliable world record and its private owner-only followups.
 use super::{GSSimDeliveryTick, Obj, Stock, broadcast, dict, drivers, garage, obj, tell};
-use godot::classes::RigidBody3D;
 use godot::prelude::*;
 static WIRE: Stock = Stock::new(
     "dd_net_bridge.gd",

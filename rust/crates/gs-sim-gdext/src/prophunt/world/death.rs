@@ -62,7 +62,7 @@ fn progress(progress: &mut Obj, id: &StringName, by: &StringName, why: &StringNa
         return;
     }
     progress.call("record", vslice![*by, StringName::from("ph.props_found")]);
-    let mut found = progress.get("_round_found").to::<AnyDictionary>();
+    let found = progress.get("_round_found").to::<AnyDictionary>();
     let count = found.get(by).map_or(0, |v| v.to::<i64>());
     found.set(by, count + 1);
 }
@@ -88,10 +88,7 @@ fn died(game: &mut Obj, mut player: Obj, damage: Obj) {
             let deck = obj(game, "map")
                 .map_or(-30., |mut map| map.call("kill_height", &[]).to::<f64>())
                 + 8.;
-            spectate.call(
-                "on_died",
-                vslice![id, by, why == StringName::from("fell"), point, deck, tick],
-            );
+            spectate.call("on_died", vslice![id, by, why == "fell", point, deck, tick]);
         }
         let sides = sides(game);
         if !by.is_empty()

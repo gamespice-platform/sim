@@ -162,7 +162,7 @@ fn place(s: &mut Obj, point: Vector3) -> Option<Vector3> {
 }
 
 fn scene(s: &mut Obj, path: &GString) -> Option<Gd<PackedScene>> {
-    let mut held = table(s, "_held");
+    let held = table(s, "_held");
     if let Some(scene) = held.get(path) {
         return scene.try_to().ok();
     }
@@ -205,7 +205,7 @@ fn pacing(s: &Obj, npc: &Obj, attached: bool) {
 fn brainless(def: &Obj, why: &str) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
         let id = def.get("id").stringify().to_variant();
-        let fields = vdict! {"npc": &id, "why": &why.to_variant()};
+        let fields = vdict! {"npc" => &id, "why" => &why.to_variant()};
         log.call(
             "warn",
             &[
@@ -324,11 +324,11 @@ fn adopt(
     npc.set("seed", &chosen.to_variant());
     table(s, "_npcs").set(instance, &npc);
     pacing(s, &npc, false);
-    let mut kinds = table(s, "_by_kind");
+    let kinds = table(s, "_by_kind");
     let count = kinds.get(&id).map_or(0, |v| v.to::<i64>());
     kinds.set(&id, count + 1);
-    let mut owners = table(s, "_by_owner");
-    let mut list = owners
+    let owners = table(s, "_by_owner");
+    let list = owners
         .get(owner)
         .and_then(|v| v.try_to::<AnyArray>().ok())
         .unwrap_or_else(|| {

@@ -129,7 +129,7 @@ impl Inner {
 
     fn present(&self, client: &Script, delta: f64) {
         let k = &*self.k;
-        let me = client.to_variant();
+        let _me = client.to_variant();
         let bridge = alive::<Object>(client, &k.bridge);
         if !self.offline(client) {
             self.draw_net(client, bridge.as_ref());
@@ -310,10 +310,9 @@ impl Inner {
         if let Some(mut steps) = steps.clone()
             && let Some(slides) = alive::<Object>(client, &k.platform)
                 .and_then(|p| alive::<Object>(&p, &k.slide_sounds))
+            && steps.get(&k.surf_rules) != slides.get(&k.surf_rules)
         {
-            if steps.get(&k.surf_rules) != slides.get(&k.surf_rules) {
-                steps.set(&k.surf_rules, &slides.get(&k.surf_rules));
-            }
+            steps.set(&k.surf_rules, &slides.get(&k.surf_rules));
         }
         let started = usec();
         if let (Some(steps), Some(game)) = (steps, game) {
@@ -343,12 +342,11 @@ impl Inner {
             crate::stock::Stock::new("fc_presentation_vars_and_frame.gd", &["keep_walkers"]);
         if PRESENT.own(presentation) != 0 {
             tell(presentation, &k.keep_walkers, &[players]);
-        } else if let Ok(bodies) = players.try_to() {
-            if let Some(frame) =
+        } else if let Ok(bodies) = players.try_to()
+            && let Some(frame) =
                 alive::<GSSimFcClientFrame>(presentation, &StringName::from("_walkers"))
-            {
-                frame.bind().keep_walkers(presentation.clone(), bodies);
-            }
+        {
+            frame.bind().keep_walkers(presentation.clone(), bodies);
         }
     }
 

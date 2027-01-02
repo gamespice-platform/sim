@@ -1,4 +1,6 @@
 //! The fallback waits for a camera in the game itself, or a bounded time without one.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use godot::classes::INode;
 static COVER: Stock = Stock::new("tmc_game_cover.gd", &["has_camera_in"]);

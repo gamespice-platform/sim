@@ -282,6 +282,7 @@ impl Sight {
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn scatter(
     pool: &[Obj],
     rules: &Obj,
@@ -375,6 +376,7 @@ fn scatter(
     result.site.map(|i| ((*clear[i]).clone(), result.all_seen))
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn pick(
     pool: &[Obj],
     rules: &Obj,
@@ -522,6 +524,7 @@ fn grant(
     until
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn commit(
     director: &mut Obj,
     rules: &Obj,

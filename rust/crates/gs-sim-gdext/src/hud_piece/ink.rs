@@ -142,6 +142,7 @@ pub(super) fn width(piece: &Piece, words: &GString, size: i32) -> f32 {
     })
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(super) fn text(
     piece: &mut Piece,
     at: Vector2,

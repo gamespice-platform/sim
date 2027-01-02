@@ -60,13 +60,10 @@ names!(Names {
     player_stack,
     spawns,
     protection,
-    can_be_harmed,
     // GameSpice Combat's half.
     calm,
     world_passes_guard,
-    ready,
     raise,
-    resend_vitals,
     run_span,
     spans,
     _rows,
@@ -82,9 +79,6 @@ names!(Names {
     // Whose damage passes.
     rules,
     world_damage_ignores_protection,
-    damage_dealt_scale,
-    damage_taken_scale,
-    is_invulnerable,
     remaining,
     // A player's motor row.
     controller,

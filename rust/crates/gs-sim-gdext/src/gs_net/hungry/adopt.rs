@@ -69,7 +69,8 @@ fn rules(world: &mut Obj, remote: &Obj) {
     if !["rush_multiplier", "frost_multiplier", "max_speed"]
         .iter()
         .all(|key| num(remote, key) > 0.)
-        || !(num(remote, "merge_delay_sec") >= 0.)
+        || num(remote, "merge_delay_sec") < 0.
+        || num(remote, "merge_delay_sec").is_nan()
         || whole(remote, "split_cooldown_ticks") < 0
         || whole(remote, "eject_cooldown_ticks") < 0
     {

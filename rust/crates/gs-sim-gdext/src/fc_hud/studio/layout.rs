@@ -50,6 +50,7 @@ fn project(view: &mut Obj, cam: &Gd<Camera3D>, scale: Vector2, p: Vector3) -> Ve
     }
     cam.unproject_position(p) * scale
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn fit(
     view: &mut Obj,
     cam: &Gd<Camera3D>,

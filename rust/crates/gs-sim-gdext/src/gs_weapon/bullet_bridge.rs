@@ -560,6 +560,7 @@ impl GSSimBullets {
     }
     // Not bound: a listener may fire or remove a bullet while the hit is dealt.
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn bridge_hit(
         _this: Gd<Self>,
         id: i64,

@@ -1,4 +1,6 @@
 //! Budgeted builds of map layer cells. An in-flight edit may cancel a queued prop.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::classes::{
     ConcavePolygonShape3D, ConvexPolygonShape3D, INode3D, MeshInstance3D, Node, Node3D,
@@ -111,7 +113,7 @@ pub(super) fn instantiate(host: &Obj, prop: &GString) -> Option<Gd<Node3D>> {
 }
 fn gather(node: Gd<Node>, at: Transform3D, exact: bool, out: &mut Array<PackedVector3Array>) {
     if let Ok(mi) = node.clone().try_cast::<MeshInstance3D>()
-        && let Some(mut mesh) = mi.get_mesh()
+        && let Some(mesh) = mi.get_mesh()
     {
         let points = if exact {
             mesh.get_faces()

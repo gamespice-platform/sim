@@ -1,5 +1,7 @@
 //! Counter-based game randomness. Keep the stream's public state on its script
 //! so saves and native batched consumers share the same key, counter and spare.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{GAMMA, child, mix, unit_at};
 use godot::builtin::AnyArray;
 use godot::prelude::*;

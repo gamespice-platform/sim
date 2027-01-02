@@ -456,7 +456,7 @@ impl GSSimScopeLens {
     #[func]
     fn body_lens(overlay: Gd<Control>) -> VarDictionary {
         ocular(&overlay).map_or_else(VarDictionary::new, |(centre, radius)| {
-            vdict! { "centre": centre, "radius": radius }
+            vdict! { "centre" => centre, "radius" => radius }
         })
     }
 

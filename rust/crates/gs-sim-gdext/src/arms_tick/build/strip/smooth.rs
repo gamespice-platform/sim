@@ -24,7 +24,7 @@ fn welded(
             sums.len() - 1
         }));
     }
-    for tri in index.as_slice().chunks_exact(3) {
+    for tri in index.as_slice().as_chunks::<3>().0 {
         let p = verts[tri[0] as usize];
         let face = (verts[tri[1] as usize] - p).cross(verts[tri[2] as usize] - p);
         for &v in tri {
@@ -117,7 +117,7 @@ fn split(arrays: &mut VarArray) {
     let mut edges = Vec::new();
     let mut mids = HashMap::new();
     let mut next = PackedInt32Array::new();
-    for tri in index.as_slice().chunks_exact(3) {
+    for tri in index.as_slice().as_chunks::<3>().0 {
         let [a, b, c] = [tri[0], tri[1], tri[2]];
         let [ab, bc, ca] = [(a, b), (b, c), (c, a)].map(|(x, y)| {
             let key = (x.min(y) as usize, x.max(y) as usize);

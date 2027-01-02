@@ -1,5 +1,7 @@
 //! Server browser fan-out. Completing a row may synchronously cancel a refresh
 //! or start another one, so a finished attempt is unlinked before its signal.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::moderation::{fail, success};
 use crate::{
     game_frame::obj,
@@ -103,7 +105,7 @@ fn fill(browser: &mut Obj) {
         return;
     }
     let entries = browser.get("_entries").to::<VarDictionary>();
-    let mut pending = browser.get("_pending");
+    let pending = browser.get("_pending");
     let active = browser.get("_active").to::<AnyArray>();
     let sections = browser.get("sections").to::<PackedStringArray>();
     let cap = whole(browser, "concurrency");
@@ -130,7 +132,7 @@ fn start(browser: &mut Obj) -> Option<Obj> {
     if !flag(&checked, "ok") {
         return Some(checked);
     }
-    let mut pending = browser.get("_pending");
+    let pending = browser.get("_pending");
     pending.call("clear", &[]);
     let entries = browser.get("_entries").to::<VarDictionary>();
     for key in browser.get("_order").to::<Array<GString>>().iter_shared() {

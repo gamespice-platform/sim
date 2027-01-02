@@ -25,7 +25,9 @@ fn place(of: &AnyDictionary, key: &str) -> Vector3 {
 /// Drops the sounds older than `lifetime` off the front of both lists.
 fn age(sounds: &mut Array<VarDictionary>, rows: &mut Vec<f64>, now: f64, lifetime: f64) {
     let gone = rows
-        .chunks_exact(SOUND)
+        .as_chunks::<SOUND>()
+        .0
+        .iter()
         .take_while(|row| now - row[SOUND - 1] > lifetime)
         .count();
     for _ in 0..gone {

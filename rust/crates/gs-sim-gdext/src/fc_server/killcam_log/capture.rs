@@ -130,6 +130,6 @@ pub(crate) fn draw(host: Obj, drawn: VarDictionary, cull: VarArray, left: VarDic
         .and_then(|s| s.get("shared").try_to::<Obj>().ok())
         .is_some_and(|icons| icons.get("sprites").booleanize());
     let game = varray![&placed, &weapons().unwrap_or_default(), sprites];
-    let culled = native.bind_mut().draw(host, drawn, cull, game, left);
-    culled
+
+    native.bind_mut().draw(host, drawn, cull, game, left)
 }

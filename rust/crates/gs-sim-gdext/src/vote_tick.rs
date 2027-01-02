@@ -1,6 +1,8 @@
 //! `GSSimVoteTick`: a vote's whole tick (gs-vote): its director's timers, its clock with the warning marks, whether a
 //! client's clock went stale and whether the open ballot changed. The numbers stay the script's own fields, read and
 //! written back here; a script method runs only when something is due.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::global::snappedf;
 use godot::prelude::*;
@@ -180,7 +182,7 @@ fn listed(director: &Obj) -> Option<i64> {
 /// How many vote when `key` of `director` is the stock `_voters` of Airdrift's map vote.
 fn racing(director: &Obj, key: &str) -> Option<i64> {
     let asks = director.get(key).try_to::<Callable>().ok()?;
-    if asks.is_custom() || asks.method_name()?.to_string() != "_voters" {
+    if asks.is_custom() || asks.method_name()? != "_voters" {
         return None;
     }
     hosts::racers(&asks.object()?)

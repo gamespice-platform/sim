@@ -70,7 +70,7 @@ pub(crate) fn contains(ignore: &Callable, point: Vector2) -> bool {
         && (BUTTONS.own(&widget) & 15 == 0
             || (native_centre(&widget) && BUTTONS.own(&widget) & 7 == 0))
     {
-        return widget.is_visible() && hit(&widget, point).len() != 0;
+        return widget.is_visible() && !hit(&widget, point).is_empty();
     }
     ignore.call(&[point.to_variant()]).booleanize()
 }
@@ -121,7 +121,7 @@ pub(super) fn input(widget: &mut Gd<Control>, touch: Gd<InputEventScreenTouch>) 
         } else {
             hit(widget, point)
         };
-        if id.len() == 0 {
+        if id.is_empty() {
             return;
         }
         let held = if hooks & 16 != 0 {

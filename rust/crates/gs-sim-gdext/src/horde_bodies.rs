@@ -40,7 +40,7 @@ macro_rules! names {
 
 names! {
     _waited, stride, flying, hovering, hover_velocity, push, anchored, climb_top, climb_speed, wish, cheap_step,
-    ticks_since_leap, last_floor_at, landed_this_tick, speed_scale, limb_mask, limb_speed_scale, radius, height, mirror,
+    ticks_since_leap, last_floor_at, landed_this_tick, speed_scale, limb_mask, radius, height, mirror,
     brain, bashing, anim,
 }
 

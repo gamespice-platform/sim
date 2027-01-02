@@ -100,6 +100,7 @@ impl Paint {
         let font = if bold { &self.bold } else { &self.plain };
         font.get_string_size_ex(text).font_size(self.px(n)).done().x
     }
+    #[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
     fn text(
         &mut self,
         at: Vector2,

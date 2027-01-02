@@ -334,7 +334,7 @@ impl Walk<'_> {
 /// The pool without the sites a map generator made, which only `scatter`, `spread` and `grouped` use.
 fn placed(pool: &[Obj]) -> Vec<Obj> {
     pool.iter()
-        .filter(|s| s.get("source").stringify() != GString::from("generated"))
+        .filter(|s| s.get("source").stringify() != "generated")
         .cloned()
         .collect()
 }

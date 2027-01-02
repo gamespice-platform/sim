@@ -216,7 +216,7 @@ fn pair(boxes: &Obj, rng: &mut Rng, low: f64, high: f64) -> f64 {
 
 fn available(boxes: &mut Obj, name: &GString, params: &VarDictionary) -> bool {
     let scripts = dict(boxes, "_scripts");
-    let mut handlers = dict(boxes, "_handlers");
+    let handlers = dict(boxes, "_handlers");
     let handler = if BOXES.own(boxes) & 512 != 0 {
         boxes
             .call("_handler", vslice![StringName::from(name)])
@@ -398,7 +398,7 @@ pub(crate) fn limit_boxes(loot: &mut Obj, config: &Obj) {
         loop {
             let mut count = 0;
             let mut oldest = i64::MAX;
-            if LOOT.own(&loot) & 48 != 0 {
+            if LOOT.own(loot) & 48 != 0 {
                 count = loot.call("count_of", vslice![kind]).to();
                 oldest = loot.call("oldest", vslice![kind]).to();
             } else {
@@ -494,7 +494,7 @@ pub(crate) fn maybe_drop(boxes: &mut Obj, kind: &StringName, at: Vector3) {
         num(&cfg, "box_drop_common"),
         num(&cfg, "box_drop_common_max"),
     );
-    if kind.to_string() == "brute" {
+    if *kind == "brute" {
         source = "brute";
         chance = pair(
             boxes,
@@ -502,7 +502,7 @@ pub(crate) fn maybe_drop(boxes: &mut Obj, kind: &StringName, at: Vector3) {
             num(&cfg, "box_drop_brute"),
             num(&cfg, "box_drop_brute_max"),
         );
-    } else if kind.to_string() != "common" && !kind.is_empty() {
+    } else if *kind != "common" && !kind.is_empty() {
         source = "special";
         chance = pair(
             boxes,

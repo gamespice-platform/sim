@@ -1,5 +1,7 @@
 //! The client attaches ribbons when a figure appears and keeps its decoded
 //! texture with the emitter, so a redraw only submits the current strip.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::game_frame::{num, obj};
 use crate::net_glue::int;

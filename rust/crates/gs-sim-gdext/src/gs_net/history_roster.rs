@@ -289,8 +289,8 @@ impl GSSimNetHistoryHost {
         else {
             return Variant::nil();
         };
-        let value = native.bind().sample(kind, net_id, tick);
-        value
+
+        native.bind().sample(kind, net_id, tick)
     }
 
     #[func(gd_self)]

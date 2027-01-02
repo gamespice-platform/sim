@@ -54,7 +54,7 @@ fn choose(panel: &mut Panel, index: usize) {
         return;
     }
     let voter = panel.get("local_voter").stringify();
-    if voter.len() != 0 {
+    if !voter.is_empty() {
         panel
             .get("_voters")
             .to::<VarDictionary>()
@@ -257,7 +257,7 @@ pub(super) fn frame(panel: &mut Panel, delta: f64) {
                 .and_then(|v| v.try_to::<VarDictionary>().ok())
                 .and_then(|person| person.get("avatar"))
                 .map(|v| v.stringify())
-                .filter(|s| s.len() != 0)
+                .filter(|s| !s.is_empty())
         {
             let texture = avatar.call(vslice![voter.stringify(), url]);
             if texture.try_to::<Gd<Texture2D>>().is_ok() {

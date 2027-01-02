@@ -2,7 +2,7 @@
 //! The stored session remains a delta and must never include its own baseline.
 use super::{GSSimStatTally, tracker};
 use crate::{
-    game_frame::{float, num, obj},
+    game_frame::{float, num},
     stock::Stock,
 };
 use godot::builtin::AnyArray;

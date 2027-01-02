@@ -147,7 +147,7 @@ fn text_input(node: &mut Obj, io: &mut Obj, name: &str, param: &GString, actor: 
                     if value.is_empty() {
                         2.
                     } else {
-                        value.to_float() as f64
+                        value.to_float()
                     }
                 };
                 let color = if hooks & 8 != 0 {

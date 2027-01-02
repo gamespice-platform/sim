@@ -204,7 +204,7 @@ pub(crate) fn next_teleport(
         if let Some(metres) = walk(nav, feet, at, false).filter(|m| *m < best_metres) {
             best_metres = metres;
             best = vdict! {
-                "index": TELEPORT_ID + i, "kind": "teleport", "box": room(&teleport), "at": at, "metres": metres,
+                "index" => TELEPORT_ID + i, "kind" => "teleport", "box" => room(&teleport), "at" => at, "metres" => metres,
             };
         }
     }

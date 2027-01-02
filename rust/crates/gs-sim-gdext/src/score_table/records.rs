@@ -1,5 +1,9 @@
 //! Match counters are native properties. A write updates the same table used by the
 //! win conditions and by the score messages, including changes through an individual record.
+// scripts read these properties by their underscore names
+#![allow(non_snake_case)]
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::GSSimScoreTable;
 use godot::prelude::*;
 use gs_sim_rank::table;
@@ -78,31 +82,31 @@ impl GSSimPlayerScore {
     #[func]
     fn set_team(&mut self, value: i64) {
         self.team = value;
-        self.put(0, value.into());
+        self.put(0, value);
     }
 
     #[func]
     fn set_kills(&mut self, value: i64) {
         self.kills = value;
-        self.put(1, value.into());
+        self.put(1, value);
     }
 
     #[func]
     fn set_deaths(&mut self, value: i64) {
         self.deaths = value;
-        self.put(2, value.into());
+        self.put(2, value);
     }
 
     #[func]
     fn set_assists(&mut self, value: i64) {
         self.assists = value;
-        self.put(3, value.into());
+        self.put(3, value);
     }
 
     #[func]
     fn set_score(&mut self, value: i64) {
         self.score = value;
-        self.put(4, value.into());
+        self.put(4, value);
     }
 
     #[func]

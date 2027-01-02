@@ -1,4 +1,6 @@
 //! Engine callbacks for the stock runtime nodes. Each node retains its own process settings.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::{Control, Engine, IControl, IMeshInstance3D, MeshInstance3D};
 use godot::prelude::*;
 
@@ -79,26 +81,24 @@ impl INode3D for GSSimWeaponKnivesNode {
         let _free = self.base_mut();
         if !node.get("is_authority").booleanize()
             && !node.get("_knives").to::<VarDictionary>().is_empty()
-        {
-            if let Ok(knives) = node
+            && let Ok(knives) = node
                 .get("_native")
                 .try_to::<Gd<crate::knives::GSSimKnives>>()
-            {
-                crate::knives::GSSimKnives::mirror_tick(knives, node.upcast(), delta);
-            }
+        {
+            crate::knives::GSSimKnives::mirror_tick(knives, node.upcast(), delta);
         }
     }
 
     fn process(&mut self, delta: f64) {
         let node = self.to_gd().upcast::<Node3D>();
         let _free = self.base_mut();
-        if node.get("draws").booleanize() && !node.get("_knives").to::<VarDictionary>().is_empty() {
-            if let Ok(knives) = node
+        if node.get("draws").booleanize()
+            && !node.get("_knives").to::<VarDictionary>().is_empty()
+            && let Ok(knives) = node
                 .get("_native")
                 .try_to::<Gd<crate::knives::GSSimKnives>>()
-            {
-                crate::knives::GSSimKnives::draw(knives, node.upcast(), delta);
-            }
+        {
+            crate::knives::GSSimKnives::draw(knives, node.upcast(), delta);
         }
     }
 }
@@ -214,13 +214,12 @@ impl INode3D for GSSimCameraBoomNode {
         let Ok(probe) = node.get("probe").try_to::<Gd<RefCounted>>() else {
             return;
         };
-        if !probe.get("is_free").booleanize() {
-            if let Ok(native) = probe
+        if !probe.get("is_free").booleanize()
+            && let Ok(native) = probe
                 .get("_native")
                 .try_to::<Gd<crate::camera_probe::GSSimCameraProbe>>()
-            {
-                crate::camera_probe::GSSimCameraProbe::boom(native, node, probe, delta, true);
-            }
+        {
+            crate::camera_probe::GSSimCameraProbe::boom(native, node, probe, delta, true);
         }
     }
 }

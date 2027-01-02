@@ -5,11 +5,11 @@ use godot::builtin::{AnyArray, AnyDictionary, VariantType};
 use godot::prelude::*;
 
 names!(Keys {
-    stale = "_stale", arsenals = "_arsenals", rules_map = "_rules", sent = "_sent", unseat,
-    say_once = "_say_once", seated, rig_out, world, defs, pools, pool_of, number,
-    tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty,
+    stale = "_stale", arsenals = "_arsenals", rules_map = "_rules", sent = "_sent",
+    say_once = "_say_once", seated, rig_out, world, defs, pools,
+    tick_rate, max_slots, fire_buffer_seconds, auto_switch_on_empty,
     remove_player, add_player, set_held, set_pools, set_clocks, set_disabled, disabled, set_holds_fire, holds_fire,
-    slots = "_slots", shelf = "_shelf", ammo = "_ammo", count, cap, def, magazine, fire_mode_index, behaviour, state,
+    slots = "_slots", shelf = "_shelf", ammo = "_ammo", def, magazine, fire_mode_index, behaviour,
     revision_box = "_revision_box", lane_dirty = "_lane_dirty",
     since_use, bloom, motion, spread_factor, spread_now, recoil_n, recoil_tick, recoil_ax, recoil_ay,
     current = "_current", previous = "_previous", next_use_tick = "_next_use_tick", use_index = "_use_index",

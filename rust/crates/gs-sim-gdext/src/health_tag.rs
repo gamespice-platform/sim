@@ -1,6 +1,8 @@
 //! `GSSimHealthTag`: the drawing step of gs-ui's `GSHealthTag`, for one tag (`update`, `face`) or for every tag of a
 //! crowd in one call (`present`). The tag's nodes, materials and remembered look stay on the script object, where
 //! `GSSimTagDeclutter` and `GSSimNameTags` read them; its script only builds the glyphs of a changed name.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::AnyArray;
 use godot::classes::{Camera3D, MeshInstance3D, Node3D, ShaderMaterial};

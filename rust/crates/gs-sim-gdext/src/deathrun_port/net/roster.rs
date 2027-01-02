@@ -1,5 +1,7 @@
 //! Deathrun's reliable roster and course transfer. A late joiner sees the course,
 //! its toys, the players and already fired traps in that order.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{CHANNEL, clock, driver, events, m};
 use crate::{
     game_frame::{num, obj},

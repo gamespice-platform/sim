@@ -1,5 +1,7 @@
 //! One authority move, then collisions, merges, projectiles, field and scoring.
 //! Mode overrides still receive their own stage or individual mover.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{AnyArray, AnyDictionary, Obj, body, flag, monster, monsters, num, obj, place, whole};
 use crate::grid2d::GSSimGrid2D;
 use crate::hunger::feast::GSSimHungerFeast;

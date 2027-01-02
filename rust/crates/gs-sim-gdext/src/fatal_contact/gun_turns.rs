@@ -79,8 +79,6 @@ names!(Keys {
     fire_kind,
     _switch_seen_tick,
     _switch_seen_from,
-    owed_turn,
-    lane_stale,
     _late_behind_now,
     _last_tick,
     _previous_command,
@@ -88,7 +86,6 @@ names!(Keys {
     used,
 
     id,
-    add_event,
     kind,
     shot,
     shots,
@@ -383,7 +380,7 @@ impl GSSimFcGunTurns {
     #[func]
     pub(crate) fn all_stale(&self, players: AnyDictionary, mut guns: Obj) {
         crate::calls::hit("GSSimFcGunTurns.all_stale");
-        KEYS.with(|k| {
+        KEYS.with(|_k| {
             for id in players.keys_array().iter_shared() {
                 crate::gs_weapon::seat::lane_stale(&mut guns, id.to::<i64>());
             }
@@ -507,14 +504,7 @@ fn settle_rig(k: &Keys, mut player: Obj, tick: i64) {
 }
 
 /// What the arsenal and the rig say when a weapon is used. The rig counts the use, and the turn already has.
-fn say_used(
-    k: &Keys,
-    player: &Obj,
-    mut outcome: Obj,
-    row: Option<i64>,
-    fired: &[f64],
-    strike: bool,
-) {
+fn say_used(k: &Keys, player: &Obj, outcome: Obj, row: Option<i64>, fired: &[f64], strike: bool) {
     let (Some(mut rig), Some(mut arsenal)) = (
         held::<Object>(player, &k.weapons),
         held::<Object>(player, &k.arsenal),

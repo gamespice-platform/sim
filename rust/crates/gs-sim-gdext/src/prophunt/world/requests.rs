@@ -1,5 +1,7 @@
 //! Prop Hunt's reliable controls and the same disguise transition on both ends.
-use super::{GSSimPhGame, Obj, flag, now, num, obj, whole};
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
+use super::{GSSimPhGame, Obj, flag, now, num, obj};
 use crate::stock::Stock;
 use godot::builtin::math::ApproxEq;
 use godot::{

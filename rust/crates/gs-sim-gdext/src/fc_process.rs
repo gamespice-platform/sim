@@ -1,5 +1,7 @@
 //! Fatal Contact's process boundaries. Trace timestamps use the same microsecond clock
 //! as GSFrameCost. The first and last nodes have the priorities set by the game.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::{RenderingServer, Time};
 use godot::prelude::*;
 

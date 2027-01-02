@@ -1,4 +1,6 @@
 //! The local HUD clock, health cues and screen overlays.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::object;
 #[cfg(all(
     feature = "killview",

@@ -163,7 +163,7 @@ impl GSSimMapPlaces {
         let columns: PackedFloat64Array = read(state, &k.columns);
         let (native, meta) = native_body(&mut asked, mode)?;
         let mut out = self.visited(native, &meta, &hulls, &columns, &tun, &extra);
-        let k = &self.k;
+        let _k = &self.k;
         if out.is_empty() && wraps && meta.get(0) == Some(HULLS_WORLD) {
             // The shared hull world could not be read from here: the same boxes as a list.
             let (native, meta) = native_body(&mut asked, HULLS_LIST)?;

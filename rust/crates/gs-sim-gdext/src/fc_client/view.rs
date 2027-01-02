@@ -27,14 +27,14 @@ names! {
     yaw, pitch, _amp, _time, _start, _hz, _phase, _wobble_deg, _shake_deg,
     // The player.
     player_id, view_now, drawn_offset, drawn_alpha, camera, camera_offset, camera_roll, aim_held, flashlight, health,
-    alive, view, controller, state, position, eye_height, _command, flash_revision, flash_hears_lives, weapons, arsenal,
+    alive, view, controller, state, eye_height, _command, flash_revision, flash_hears_lives, weapons, arsenal,
     invulnerable_view, unsent, hitboxes,
     // The net side.
     predictor, clock, visual_offset, behaviour_for, identity, predicted, net_id,
     // The presentation.
     fx, shake, offset, roll, _n, shot_enclosure, shot_roof, ambient, mask,
     // The flashlights.
-    apply_state, set_viewer, set_lit, place, retain, beam_ids, _native,
+    apply_state, set_viewer, _native,
     // The game, its stack and its trace.
     _players, player_stack, physics, layout, combat, trace, _world_ray, ok, distance, def, tuning,
     max_range,

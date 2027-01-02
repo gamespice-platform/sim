@@ -1,4 +1,6 @@
 //! Native timestamps and frame accounting for the FC load timeline.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{list, tick};
 use crate::game_frame::obj;
 use crate::net_glue::{flag, whole};
@@ -141,7 +143,7 @@ fn drawn(owner: &mut Obj) {
         return;
     };
     let script = script.upcast::<Object>();
-    let mut server = RenderingServer::singleton();
+    let server = RenderingServer::singleton();
     let by_source: Array<i64> = SOURCES
         .iter()
         .map(|(info, _)| server.get_rendering_info(*info) as i64)

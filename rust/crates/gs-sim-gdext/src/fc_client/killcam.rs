@@ -8,10 +8,10 @@ use godot::classes::{Camera3D, Node, Time};
 use godot::prelude::*;
 
 crate::killview_roster::names! {
-    game, player, hud, view_model, killcam, killview, winner_reveal, camera, killcam_shots, _offline, _reveal_hid,
+    game, player, hud, view_model, killcam, winner_reveal, camera, killcam_shots, _offline, _reveal_hid,
     _killview_eye_killer, _keep_killview_killer_hidden, _begin_match_end, hide_while_playing,
-    world_mask, crowd_players, crowd_hz, record_hz, _again, now_fn, record, frame, repose, pose, set_replay_on_screen, is_active,
-    is_playing, visible, match_node, state, update,
+    world_mask, crowd_players, crowd_hz, record_hz, _again, now_fn, record, is_active,
+    visible, match_node, state, update,
 }
 
 type Script = Gd<Object>;
@@ -153,7 +153,7 @@ impl Killcam {
     /// test only, at once (an eased fade left a torso solid for a frame). Called after the replay posed the bodies.
     pub(crate) fn fade(&mut self, client: &Gd<Node>, delta: f64) {
         let k = self.names();
-        let mut me: Script = client.clone().upcast();
+        let me: Script = client.clone().upcast();
         if field::<Script>(&me, &k._killview_eye_killer).is_some() {
             crate::fc_client::recoil::GSSimFcRecoil::keep_killer(me.clone());
         }

@@ -241,10 +241,10 @@ fn request(bridge: &mut Obj, peer: i64, kind: i64, r: &mut Reader) {
         }
         2 => {
             let direction = r.read_bits(2).clamp(0, 2) - 1;
-            if !r.exhausted {
-                if let Some(body) = views::step(bridge, peer, direction, false) {
-                    CHANNEL.tell(bridge, peer, 9, &body);
-                }
+            if !r.exhausted
+                && let Some(body) = views::step(bridge, peer, direction, false)
+            {
+                CHANNEL.tell(bridge, peer, 9, &body);
             }
         }
         3 => {

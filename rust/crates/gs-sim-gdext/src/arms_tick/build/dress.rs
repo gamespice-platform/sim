@@ -200,7 +200,7 @@ pub(super) fn hands(rig: &mut Rig, figure: &Obj) {
                 .to::<VarDictionary>()
                 .contains_key(&rig.get("look").to::<Obj>().get("body"))
         });
-    let mut hands = rig.get("_hands").to::<godot::builtin::AnyArray>();
+    let hands = rig.get("_hands").to::<godot::builtin::AnyArray>();
     for right in [true, false] {
         let Ok(mut hand) = class.call("new", &[]).try_to::<Rig>() else {
             continue;

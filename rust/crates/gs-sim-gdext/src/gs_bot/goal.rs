@@ -1,4 +1,6 @@
 //! What `GSBotGoal` extends: the fields a bot's native row is made from, whose every change tells the bot's seat.
+// scripts read these properties by their underscore names
+#![allow(non_snake_case)]
 
 use crate::bot_seats::GSSimBotSeat;
 use godot::prelude::*;

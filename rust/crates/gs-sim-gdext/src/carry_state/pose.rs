@@ -1,4 +1,8 @@
 //! Carry controls and property setters, shared by the model and the figure's native pose step.
+// scripts read these properties by their underscore names
+#![allow(non_snake_case)]
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{GSSimCarryState, GSSimCarryWords};
 use crate::finger_ease::GSSimFingerEase;
 use godot::builtin::EulerOrder;

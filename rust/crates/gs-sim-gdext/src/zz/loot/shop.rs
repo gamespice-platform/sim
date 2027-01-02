@@ -544,7 +544,7 @@ fn give(
             return refuse("Your hands are full.");
         };
         let kind = StringName::from(kind);
-        let mut carried = list(player, "carried");
+        let carried = list(player, "carried");
         let cap = obj(game, "config").map_or(0, |config| int(&config, "box_carry"));
         if crate::zz_own::says_again(&boxes, &["carry", "can_carry"]) {
             if !boxes.call("carry", vslice![*player, kind]).booleanize() {

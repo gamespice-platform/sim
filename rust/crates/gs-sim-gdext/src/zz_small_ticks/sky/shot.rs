@@ -214,7 +214,7 @@ pub(in crate::zz_small_ticks) fn release(
         .filter(|p| p.contains_key("flight") && now - number(p, "start") < number(p, "flight"))
         .collect();
     let limit = shot.draw("max_live", 0., 0.).round() as i64;
-    let Some(mut falling) = run.get("falling").and_then(|v| v.try_to::<AnyArray>().ok()) else {
+    let Some(falling) = run.get("falling").and_then(|v| v.try_to::<AnyArray>().ok()) else {
         return;
     };
     if flying.is_empty() || (limit > 0 && falling.len() >= limit as usize) {
@@ -255,7 +255,7 @@ pub(in crate::zz_small_ticks) fn drop_rock(
         return;
     };
     let limit = shot.draw("max_live", 0., 0.).round() as i64;
-    let Some(mut falling) = run.get("falling").and_then(|v| v.try_to::<AnyArray>().ok()) else {
+    let Some(falling) = run.get("falling").and_then(|v| v.try_to::<AnyArray>().ok()) else {
         return;
     };
     if limit > 0 && falling.len() >= limit as usize {

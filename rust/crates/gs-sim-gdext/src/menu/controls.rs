@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::game_frame::num;
 use godot::builtin::AnyArray;

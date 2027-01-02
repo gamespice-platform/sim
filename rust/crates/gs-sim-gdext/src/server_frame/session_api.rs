@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     Obj,
     nodes::GSSimServerFrameNode,
@@ -140,7 +142,7 @@ impl GSSimServerSession {
                 .to::<PackedStringArray>()
                 .as_slice()
                 .iter()
-                .any(|held| held == &flag || held.to_string() == "root")
+                .any(|held| held == &flag || *held == "root")
     }
     #[func(gd_self)]
     fn label(this: Gd<Self>) -> GString {
@@ -163,7 +165,7 @@ impl GSSimServerSession {
     }
 }
 fn rows(server: &Obj, items: Vec<Obj>) -> godot::builtin::AnyArray {
-    let mut out = server.get("_empty_sessions").call("duplicate", &[]);
+    let out = server.get("_empty_sessions").call("duplicate", &[]);
     for item in items {
         out.call("append", vslice![item]);
     }
@@ -197,7 +199,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn sessions(this: Gd<Self>) -> godot::builtin::AnyArray {
-        let mut server = this.upcast::<Object>();
+        let server = this.upcast::<Object>();
         let items = server
             .get("_sessions")
             .to::<VarDictionary>()

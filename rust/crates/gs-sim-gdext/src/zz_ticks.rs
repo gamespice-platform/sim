@@ -3,7 +3,7 @@
 //! works on the script object it is given, so a script callback may call back in.
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{AStar3D, Node, Time};
+use godot::classes::{AStar3D, Time};
 use godot::prelude::*;
 
 use crate::gs_net::input_path;
@@ -346,7 +346,7 @@ impl GSSimZzTicks {
             }
         }
 
-        if let Some(mut net) = obj(&bridge, "net") {
+        if let Some(net) = obj(&bridge, "net") {
             bridge.set("_in_server_tick", &true.to_variant());
             crate::net_frame::server_tick(net.clone(), tick);
             bridge.set("_in_server_tick", &false.to_variant());
@@ -750,7 +750,7 @@ impl GSSimZzTicks {
 
     /// What each held map UI's player is pressing, to the map's logic. `bits` is (fire, aim, use, jump).
     #[func]
-    fn feed_uis(mut logic: Obj, mut game: Obj, bits: PackedInt32Array) {
+    fn feed_uis(mut logic: Obj, game: Obj, bits: PackedInt32Array) {
         crate::calls::hit("GSSimZzTicks.feed_uis");
         let [fire, aim, using, jump] = [0, 1, 2, 3].map(|i| bits.get(i).unwrap_or_default() as i64);
         #[cfg(feature = "movers")]

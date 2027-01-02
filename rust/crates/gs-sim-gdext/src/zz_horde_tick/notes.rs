@@ -75,7 +75,7 @@ pub(super) fn settled(notes: &mut Obj, annotator: &mut Obj) -> bool {
         .map_or(0., |v| super::float(&v));
     notes.set("annotate_ms", &ms.to_variant());
     let _ = godot::classes::DirAccess::make_dir_recursive_absolute("user://nav");
-    let path = format!("user://nav/{}.json", annotations.get("key").to_string());
+    let path = format!("user://nav/{}.json", annotations.get("key"));
     annotations.call("save", vslice![path]);
     notes.set("_annotator", &Variant::nil());
     notes.set("state", &3i64.to_variant());

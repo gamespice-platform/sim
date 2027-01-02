@@ -1,5 +1,7 @@
 //! TCP connection ownership for the issuer. Only a fully received request
 //! moves to the existing application dispatcher, which owns the socket thereafter.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, Stock, num, obj, whole};
 use godot::classes::{StreamPeerTcp, TcpServer, Time, stream_peer_socket::Status};
 use godot::global::Error;
@@ -8,7 +10,7 @@ use godot::prelude::*;
 type Peer = Gd<StreamPeerTcp>;
 
 fn reject(node: &mut Obj, peer: &Peer, status: i64, text: &str) -> bool {
-    node.call("_respond", vslice![*peer, status, vdict! {"error":text}]);
+    node.call("_respond", vslice![*peer, status, vdict! {"error" => text}]);
     false
 }
 
@@ -117,8 +119,8 @@ fn frame(node: &mut Obj) {
             continue;
         }
         connections.push(&vdict!{
-            "peer":&peer.clone(),"buffer":&PackedByteArray::new(),"address":&peer.get_connected_host(),
-            "opened_at":Time::singleton().get_ticks_msec() as i64,"continued":false,"dispatched":false
+            "peer" => &peer.clone(),"buffer" => &PackedByteArray::new(),"address" => &peer.get_connected_host(),
+            "opened_at" => Time::singleton().get_ticks_msec() as i64,"continued" => false,"dispatched" => false
         });
     }
     static ISSUER: Stock = Stock::new("gs_auth_issuer.gd", &["_poll_connection"]);

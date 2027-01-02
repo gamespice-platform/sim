@@ -1,6 +1,8 @@
 //! `GSSimFxBreak`: everything `GSFxBreak.burst` does. It picks the material's look, reuses or builds the burst root with
 //! its splinters, dust and crack, ends it when its time is up and keeps the parked ones. The node keeps its config, its
 //! settings hook and its public functions; the config is read when a burst is asked for, so a menu change applies at once.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::collections::HashMap;
 

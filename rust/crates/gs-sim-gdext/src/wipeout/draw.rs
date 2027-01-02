@@ -300,10 +300,10 @@ impl GSSimWipeoutView {
                 effects(client, game)
             }
         }
-        if let Some(mut announcer) = child(client, "announcer") {
-            if let Some(game) = game.as_mut() {
-                super::announcer::tick(&mut announcer, game)
-            }
+        if let Some(mut announcer) = child(client, "announcer")
+            && let Some(game) = game.as_mut()
+        {
+            super::announcer::tick(&mut announcer, game)
         }
         if let Some(mut killcam) = child(client, "killcam") {
             let mut hidden = VarArray::new();

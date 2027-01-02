@@ -1,4 +1,6 @@
 //! Camera recoil for the local player and the killer's screen.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::num;
 use crate::stock::Stock;
 

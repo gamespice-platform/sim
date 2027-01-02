@@ -16,6 +16,7 @@ static BLOOD: Stock = Stock::new("zz_blood.gd", &["on_body_hit", "splat_behind",
 #[godot_api(secondary)]
 impl GSSimZzHandsWatch {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn local_hit(
         &self,
         id: StringName,

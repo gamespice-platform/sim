@@ -1,5 +1,7 @@
 //! A socket is polled once per frame. The transport retains incomplete packets and
 //! writes only the bytes the socket accepts, preserving the reply queue across polls.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, nodes::GSSimServerFrameNode, transport::host, whole};
 use crate::game_frame::obj;
 use crate::stock::Stock;

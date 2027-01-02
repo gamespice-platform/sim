@@ -325,6 +325,7 @@ impl GSSimNetInterpolatorHost {
         native.bind().near_ids(net_ids, property, at, reach_sq)
     }
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn near_between(
         this: Gd<Self>,
         net_ids: PackedInt64Array,
@@ -390,9 +391,9 @@ impl GSSimNetInterpolatorHost {
         native.bind().bracket_at(render_tick)
     }
     #[func(gd_self)]
-    fn unbind_mirror(this: Gd<Self>, behaviour: Gd<Object>) -> () {
+    fn unbind_mirror(this: Gd<Self>, behaviour: Gd<Object>) {
         let Some(mut native) = core(&this.upcast()) else {
-            return ();
+            return;
         };
         native.bind_mut().unbind_mirror(behaviour)
     }
@@ -404,9 +405,9 @@ impl GSSimNetInterpolatorHost {
         native.bind().mirror_count()
     }
     #[func(gd_self)]
-    fn hold_delay(this: Gd<Self>, snapshots: f64) -> () {
+    fn hold_delay(this: Gd<Self>, snapshots: f64) {
         let Some(mut native) = core(&this.upcast()) else {
-            return ();
+            return;
         };
         native.bind_mut().buffer_hold(snapshots)
     }
@@ -432,9 +433,9 @@ impl GSSimNetInterpolatorHost {
         native.bind().delay_snapshots()
     }
     #[func(gd_self)]
-    fn reset_counts(this: Gd<Self>) -> () {
+    fn reset_counts(this: Gd<Self>) {
         let Some(mut native) = core(&this.upcast()) else {
-            return ();
+            return;
         };
         native.bind_mut().reset_counts()
     }
@@ -488,13 +489,14 @@ impl GSSimNetInterpolatorHost {
         native.bind().samples(net_id)
     }
     #[func(gd_self)]
-    fn prune(this: Gd<Self>, live_ids: PackedInt64Array) -> () {
+    fn prune(this: Gd<Self>, live_ids: PackedInt64Array) {
         let Some(mut native) = core(&this.upcast()) else {
-            return ();
+            return;
         };
         native.bind_mut().prune(live_ids)
     }
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn view_targets(
         this: Gd<Self>,
         net_ids: PackedInt64Array,

@@ -317,11 +317,9 @@ impl Go {
         let mut c = row.controller.clone();
         let args = [self.tick.to_variant(), delta.to_variant()];
         // A developer's own hooks, only on a controller that overrides them.
-        if row.hooked {
-            if !crate::walk_hooks::before(&c, self.tick) {
-                let name = self.this.bind().k._on_pre_simulate.clone();
-                c.call(&name, &args);
-            }
+        if row.hooked && !crate::walk_hooks::before(&c, self.tick) {
+            let name = self.this.bind().k._on_pre_simulate.clone();
+            c.call(&name, &args);
         }
         self.motors.clone().bind_mut().begin();
         let bits = self.walk(&mut c, lane, ticks, delta);
@@ -338,11 +336,9 @@ impl Go {
         if bits & ENDED == 0 || bits & TOLD != 0 {
             return self.rest(row, bits, delta, t);
         }
-        if row.hooked {
-            if !crate::walk_hooks::after(&mut c, self.tick, delta) {
-                let name = self.this.bind().k._on_post_simulate.clone();
-                c.call(&name, &args);
-            }
+        if row.hooked && !crate::walk_hooks::after(&mut c, self.tick, delta) {
+            let name = self.this.bind().k._on_post_simulate.clone();
+            c.call(&name, &args);
         }
         let (simulated, state) = {
             let me = self.this.bind();

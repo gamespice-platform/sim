@@ -105,6 +105,7 @@ fn vector(p: [f32; 3]) -> Vector3 {
 
 static SOUNDS: Stock = Stock::new("gs_npc_ai_sounds.gd", &["emit"]);
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn sound(
     sounds: &mut Gd<Object>,
     kind: i64,
@@ -129,6 +130,7 @@ pub(crate) fn sound(
     )
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn push_sound(
     sounds: &mut Gd<Object>,
     mut class: Gd<Object>,
@@ -174,6 +176,7 @@ pub struct GSSimNpcSounds {
 #[godot_api]
 impl GSSimNpcSounds {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn emit(
         mut sounds: Gd<Object>,
         class: Gd<Object>,

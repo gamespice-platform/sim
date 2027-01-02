@@ -1,5 +1,7 @@
 //! Kill feed, medals and score popups. Rows age in place, with redraws only
 //! while a feed entry is fading or leaving.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::hud_widgets::GSSimHudNode;
 use godot::classes::{Engine, IControl, INode, Label, Node, Time};

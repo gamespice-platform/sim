@@ -103,10 +103,10 @@ pub(super) fn request(mut bridge: Obj, packet: &Obj) {
         }
         2 => {
             let step = r.read_bits(2).min(2) - 1;
-            if !r.exhausted {
-                if let Some(body) = views::step(&mut bridge, peer, step, false) {
-                    CHANNEL.tell(&bridge, peer, 10, &body);
-                }
+            if !r.exhausted
+                && let Some(body) = views::step(&mut bridge, peer, step, false)
+            {
+                CHANNEL.tell(&bridge, peer, 10, &body);
             }
         }
         3 => {

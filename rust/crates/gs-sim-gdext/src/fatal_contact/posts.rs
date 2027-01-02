@@ -40,7 +40,7 @@ names!(Keys {
     health, invulnerable, invulnerable_until_tick, last_damage_tick, protected_view, invulnerable_view, global_position,
     controller, state, position, sprinting,
     weapons, arsenal, tick_rate, _command, _posture_tick, _cool_now, _post_moved, tick_idle_row,
-    _applied_row, _applied_at, _out, buttons, motion = "move", shots, spawns, run_rows, append_array, erase, set,
+    _applied_row, _applied_at, _out, buttons, motion = "move", shots, spawns, append_array, erase, set,
 });
 
 thread_local! {

@@ -246,7 +246,7 @@ impl GSSimZzSmallTicks {
     }
 
     fn recorder(call: &Callable, method: &str) -> Option<Gd<Self>> {
-        if call.method_name()? != StringName::from(method) {
+        if call.method_name()? != method {
             return None;
         }
         call.object()?.try_cast::<Self>().ok()

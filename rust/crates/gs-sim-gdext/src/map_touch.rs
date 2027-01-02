@@ -161,7 +161,7 @@ pub(crate) fn stock_passes(
         "filter_activator_tfteam" => same("team", "teamnum"),
         "filter_damage_type" => same("damage_type", "damagetype"),
         "filter_multi" => {
-            let any = key(filter, "filtertype").to_string() == "1";
+            let any = key(filter, "filtertype") == "1";
             // Any of them, or all: the first answer that is not the default settles it.
             let settled = depth < MAX_DEPTH
                 && named_filters(filter, io)

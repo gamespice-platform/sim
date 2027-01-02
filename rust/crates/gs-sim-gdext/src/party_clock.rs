@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::{
     game_frame::{num, obj},
     stock::Stock,
@@ -54,20 +56,18 @@ fn wire(player: &AnyDictionary, place: bool) -> Option<VarDictionary> {
         "name",
         name.chars().take(128).collect::<String>().to_variant(),
     );
-    if let Some(steam) = read("steamId").map(|id| id.stringify()) {
-        if !steam.is_empty() {
-            put("steamId", steam.to_variant());
-        }
+    if let Some(steam) = read("steamId").map(|id| id.stringify())
+        && !steam.is_empty()
+    {
+        put("steamId", steam.to_variant());
     }
     for key in ["score", "kills", "deaths", "assist", "seconds"] {
         if let Some(value) = read(key) {
             put(key, whole(&value).to_variant());
         }
     }
-    if place {
-        if let Some(value) = read("place") {
-            put("place", whole(&value).to_variant());
-        }
+    if place && let Some(value) = read("place") {
+        put("place", whole(&value).to_variant());
     }
     Some(out)
 }

@@ -294,6 +294,7 @@ impl GSSimFcWorldBits {
         world.call("emit_sound", vslice![at, loud, source, now]);
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn hit(
         &self,
         attacker: i64,

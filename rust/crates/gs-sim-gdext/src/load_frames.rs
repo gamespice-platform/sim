@@ -1,5 +1,7 @@
 //! Shared loading frame callbacks. The work started by a transition remains
 //! in the gate's setup and completion hooks.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
@@ -94,7 +96,8 @@ fn advance(gate: &mut Obj) {
         }
     }
     if !list(gate, "_order").is_empty() && expired(gate, now, load.as_ref()) {
-        gate.get("_timed_out").call("assign", &[order.clone()]);
+        gate.get("_timed_out")
+            .call("assign", std::slice::from_ref(&order));
         gate.call("_log_timeout", &[]);
         for key in ["_holds", "_requires", "_order"] {
             gate.get(key).call("clear", &[]);
@@ -271,7 +274,7 @@ impl GSSimRenderWarmupNode {
     #[func]
     fn _on_drawn(&mut self) {
         crate::calls::hit("GSSimRenderWarmupNode._on_drawn");
-        let mut node = self.to_gd().upcast::<Node>();
+        let node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
         let mut warm = node.clone().upcast::<Object>();
         warm.set("_start_msec", &tick().to_variant());

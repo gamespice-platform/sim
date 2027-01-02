@@ -1,4 +1,6 @@
 //! Game-specific voice link, speaker locations and talk controls.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{manager, object, route};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;

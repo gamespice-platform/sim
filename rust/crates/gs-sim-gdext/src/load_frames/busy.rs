@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, gate_open, list, progress, tick};
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
@@ -71,7 +73,7 @@ fn begin(panel: &mut Obj, key: &StringName, text: &GString, fraction: f64, detai
     if !sources.call("has", &[key.to_variant()]).booleanize() {
         panel.get("_order").call("append", &[key.to_variant()]);
     }
-    let record = vdict! {"text":text,"fraction":fraction,"detail":detail};
+    let record = vdict! {"text" => text,"fraction" => fraction,"detail" => detail};
     sources.call("set", &[key.to_variant(), record.to_variant()]);
     panel.set("_tail", &false.to_variant());
     panel.set("_steady", &0i64.to_variant());

@@ -11,7 +11,7 @@ static CAPTURE: Stock = Stock::new("gs_objective_capture.gd", &["progress", "pro
 static HOLD: Stock = Stock::new("gs_objective_holdout.gd", &["leader", "remaining_for"]);
 static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["home_team"]);
 fn cp(game: &Obj) -> bool {
-    obj(game, "objectives").is_some_and(|o| o.get("layout").stringify().to_string() == "cp")
+    obj(game, "objectives").is_some_and(|o| o.get("layout").stringify() == "cp")
 }
 pub(super) fn items(game: &Obj) -> Vec<Obj> {
     obj(game, "objectives")
@@ -91,7 +91,7 @@ fn progress(p: &Obj, def: &Obj) -> f64 {
         4 => {
             let mut required = whole(def, "rescue_required");
             if required <= 0 {
-                required = crate::net_glue::len(&def.get("rescue_followers")) as i64;
+                required = crate::net_glue::len(&def.get("rescue_followers"));
             }
             if required <= 0 {
                 0.

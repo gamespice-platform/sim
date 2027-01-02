@@ -28,7 +28,6 @@ names!(HeldNames {
     anim,
     weapon_id,
     arms,
-    tick,
     step,
     advance,
     pose,

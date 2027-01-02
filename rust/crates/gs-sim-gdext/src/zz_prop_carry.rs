@@ -88,7 +88,7 @@ pub(crate) fn pick_up(
     let Ok(node) = box_.clone().try_cast::<Node3D>() else {
         return -1;
     };
-    let mut held = carry.get("held").to::<AnyDictionary>();
+    let held = carry.get("held").to::<AnyDictionary>();
     if !flag(box_, "authoritative")
         || !flag(&rules, "enabled")
         || !node.is_inside_tree()

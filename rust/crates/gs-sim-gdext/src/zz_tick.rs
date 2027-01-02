@@ -1,5 +1,7 @@
 //! `GSSimZzTick`: Zombie Zone's server and offline world tick, whole in one call. The order is `zz_game.gd`'s; the state
 //! stays the script's fields, and a script method runs only where a part is the game's or a mod's to say.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::cell::RefCell;
 

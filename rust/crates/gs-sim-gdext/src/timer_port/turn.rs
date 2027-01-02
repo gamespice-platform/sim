@@ -1,4 +1,6 @@
 //! Individual timer turns, including the transitions that leave the quiet batch.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::manager::{GSSimTimerManagerNode, fed_result};
 use super::transition;
 use super::{CALLER_FLAGS, GSSimRunBook, GSSimRunFeed};
@@ -464,7 +466,7 @@ pub(super) fn tick_player(
     if !flag(manager, "record_replays") {
         return;
     }
-    let flags = (replay_flags & CALLER_FLAGS) | i64::from(grounded) * gs_sim_runs::FLAG_GROUNDED;
+    let flags = (replay_flags & CALLER_FLAGS) | (i64::from(grounded) * gs_sim_runs::FLAG_GROUNDED);
     let mut recorder = player.get("recorder").to::<Obj>();
     let done = if RECORDER.extends(&recorder)
         && RECORDER.own(&recorder) == 0

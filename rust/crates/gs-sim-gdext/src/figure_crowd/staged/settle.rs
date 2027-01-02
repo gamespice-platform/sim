@@ -29,7 +29,7 @@ pub(super) fn arm(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &Script, frame: &Scri
         return;
     }
     let overlay = field::<StringName>(f, &b.overlay).unwrap_or_default();
-    if !overlay.is_empty() && (overlay != StringName::from("hit") || yes(f, &b._overlay_loop)) {
+    if !overlay.is_empty() && (overlay != "hit" || yes(f, &b._overlay_loop)) {
         return;
     }
     let Some(own) = part(f, &b._own) else { return };

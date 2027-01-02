@@ -37,11 +37,9 @@ names!(Keys {
     command,
     config,
     def,
-    drive,
     freed = "_on_bus_freed",
     id,
     is_bot,
-    live_props,
     nearest_runner = "_nearest_runner",
     player_id,
     players,
@@ -277,7 +275,7 @@ impl GSSimBusPilot {
             let due = this
                 .bind_mut()
                 .clocks(buses.clone(), read_array(&game, &k.bus_ids), delta);
-            for event in due.as_slice().chunks_exact(2) {
+            for event in due.as_slice().as_chunks::<2>().0 {
                 if let Some(bus) = buses.get(&event[0].to_variant()) {
                     #[cfg(all(
                         feature = "buses",

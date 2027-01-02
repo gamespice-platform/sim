@@ -116,7 +116,7 @@ pub(super) fn swapping(server: &mut Obj, session: &Obj) -> bool {
         return false;
     };
     let key = session.get("content_key").stringify();
-    whole(&games, "phase") == 1 && key.len() != 0 && key == super::descriptor::pending(&mut games)
+    whole(&games, "phase") == 1 && !key.is_empty() && key == super::descriptor::pending(&mut games)
 }
 
 pub(super) fn sweep(server: &mut Obj) {

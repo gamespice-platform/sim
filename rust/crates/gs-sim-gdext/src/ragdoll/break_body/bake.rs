@@ -91,13 +91,12 @@ pub(super) fn bake(
             mat.set("cull_mode", &2i64.to_variant());
             baked.surface_set_name(last, "lid");
             baked.surface_set_material(last, &mat);
-        } else if capped || override_mat.is_none() {
-            if let Some(mat) = override_mat
+        } else if (capped || override_mat.is_none())
+            && let Some(mat) = override_mat
                 .clone()
                 .or_else(|| mesh.get_active_material(index))
-            {
-                baked.surface_set_material(last, &mat);
-            }
+        {
+            baked.surface_set_material(last, &mat);
         }
     }
     piece.set_mesh(&baked);

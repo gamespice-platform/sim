@@ -47,7 +47,7 @@ names!(Own {
     manager, exporter, defs, standing, standing_moved, calm, world_passes_guard, crouch_ratio,
     // The manager and its resolver.
     resolver, immunity, hit_groups, team_of, sets_revision, healths_revision, sets = "_sets", set_list = "_set_list",
-    healths = "_healths", health_of, hitboxes_of, damage_type, revision, by_entity = "_by_entity", kinds_of, all,
+    healths = "_healths", health_of, hitboxes_of, revision, by_entity = "_by_entity", kinds_of, all,
     names, multiplier, multipliers = "_multipliers",
     // A set and its boxes.
     entity_owner, owner = "_owner", hitboxes, bounds_offset, bounds_radius, enabled, shape, radius, height,
@@ -57,7 +57,7 @@ names!(Own {
     last_stand_health, spawn_protection_ticks, regen_delay_ticks, regen_delay_sec, tick_rate = "_tick_rate",
     last_damage_tick, damage_taken, guard_revision,
     // The defs and the world.
-    type_of, type_rows, types, set_target, set_guest, set_damage_types,
+    types, set_target, set_guest, set_damage_types,
 });
 
 thread_local! {

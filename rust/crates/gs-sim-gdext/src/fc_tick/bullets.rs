@@ -1,5 +1,7 @@
 //! `GSSimFcBullets`: a client's copies of the server's simulated bullets, flown for their tracers only, and which fitted
 //! weapon fired a projectile.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::cell::Cell;
 

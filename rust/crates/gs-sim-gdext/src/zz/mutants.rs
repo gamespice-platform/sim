@@ -61,7 +61,6 @@ names!(Names {
     limbs,
     line_lost_since = "_line_lost_since",
     loose_prop_near,
-    melee,
     meta,
     meter,
     native_act,
@@ -74,10 +73,8 @@ names!(Names {
     projectile,
     quarry = "_quarry",
     quarry_down_at = "_quarry_down_at",
-    ray_hit,
     recover_until = "_recover_until",
     retreat_until = "_retreat_until",
-    scream,
     seed,
     shooter = "_shooter",
     shot_at = "_shot_at",
@@ -412,7 +409,7 @@ impl Special<'_> {
 
     /// Where the world stops a ray; infinity for a clear one.
     pub(super) fn ray(&self, from: Vector3, to: Vector3) -> Vector3 {
-        let Some(mut game) = self.game() else {
+        let Some(game) = self.game() else {
             return Vector3::INF;
         };
         #[cfg(feature = "volumes")]
@@ -424,7 +421,7 @@ impl Special<'_> {
     }
 
     pub(super) fn leap(&self, velocity: Vector3) {
-        if let Some(mut body) = self.z.body.clone() {
+        if let Some(body) = self.z.body.clone() {
             brains_common::launch(&mut body.upcast(), velocity);
         }
     }

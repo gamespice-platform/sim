@@ -1,5 +1,7 @@
 //! `GSSimFcMapClock`: a client's mirror of the map's logic clock (`game/fc_map_io.gd`), moved on with the physics clock
 //! between the host's messages. The authority has none: its world is stepped by the sim.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{INode, Node, Time};
 use godot::prelude::*;

@@ -611,6 +611,7 @@ impl GSSimWeaponTicks {
         spawn(&mut drops, state, origin, velocity, owner, &rules, face)
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn make_drop(
         mut drops: Obj,
         id: i64,

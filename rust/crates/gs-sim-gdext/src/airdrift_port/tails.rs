@@ -93,12 +93,12 @@ impl GSSimAirdriftTails {
         listener: Vector3,
     ) {
         crate::calls::hit("GSSimAirdriftTails.shot");
-        let deagle = weapon == StringName::from("deagle");
+        let deagle = weapon == "deagle";
         let sound = if deagle && listener.distance_to(at) > FAR_METRES {
             "weapon_magnum_far"
         } else if deagle {
             "weapon_magnum_fire"
-        } else if weapon == StringName::from("knife") {
+        } else if weapon == "knife" {
             "weapon_swing"
         } else {
             return;

@@ -61,6 +61,7 @@ fn rider(layer: &mut Obj, id: i64) -> Option<Obj> {
     let mut player = player_for(&call, id)?;
     lives(&mut player).then_some(player)
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn mirror(
     layer: &mut Obj,
     id: i64,
@@ -150,6 +151,7 @@ fn mirror(
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn receive(
     layer: &mut Obj,
     id: i64,
@@ -203,6 +205,7 @@ impl GSSimWeaponKnivesNode {
         layer.set("blood", &blood_layer.to_variant());
     }
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn mirror(
         this: Gd<Self>,
         id: i64,

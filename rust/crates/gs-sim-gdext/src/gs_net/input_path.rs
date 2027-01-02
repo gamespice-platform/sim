@@ -424,10 +424,8 @@ pub(crate) fn round_trip(input: &mut Obj) {
     KINDS.with(|kinds| {
         let kind = kinds.of(input);
         if let Some(writer) = kind.writer {
-            if crate::fc_command::packs(input) {
-                if writer.bind().copy(input.clone(), input.clone()) {
-                    return;
-                }
+            if crate::fc_command::packs(input) && writer.bind().copy(input.clone(), input.clone()) {
+                return;
             }
             if let Some(fresh) = fresh(input)
                 && writer.bind().round_trip(input.clone(), fresh)

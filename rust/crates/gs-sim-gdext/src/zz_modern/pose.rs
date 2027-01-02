@@ -244,8 +244,8 @@ pub(super) fn action(pose: &mut Pose, name: &str, seconds: f64) {
 
 pub(super) fn fire(pose: &mut Pose, strength: f64, yaw: f64) {
     let motion = pose.get("motion").to::<StringName>();
-    if motion != StringName::from("gun") {
-        if motion == StringName::from("melee") {
+    if motion != "gun" {
+        if motion == "melee" {
             action(pose, "SWING_KEYS", 0.42);
         } else {
             action(pose, "THROW_KEYS", 0.6);

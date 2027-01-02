@@ -176,6 +176,7 @@ fn play(
     desk.map_or(0, |d| d.bind().start(id, at, true, volume, pitch))
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn ride(
     this: &Gd<GSSimAudioSteps>,
     owner: &mut Gd<Node>,

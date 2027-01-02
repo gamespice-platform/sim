@@ -1,4 +1,6 @@
 //! A server's bot quota, limited by the seats it has left.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::obj;
 use crate::stock::Stock;
 use godot::prelude::*;

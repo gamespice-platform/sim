@@ -243,7 +243,7 @@ pub(super) fn tidy(wcull: &mut Obj, npcs: &[Obj]) -> i64 {
             .get("_horde")
             .try_to::<Obj>()
             .ok()
-            .and_then(|mut horde| obj(&horde, "spawner"))
+            .and_then(|horde| obj(&horde, "spawner"))
             .map(|mut spawner| spawner.call("all_npcs", &[]).to::<AnyArray>())
             .unwrap_or_else(crate::any_dict::no_array);
         typed.clear();

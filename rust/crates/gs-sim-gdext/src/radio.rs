@@ -1,4 +1,6 @@
 //! Radio clock, drift correction and input.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod station;
 use crate::{
     game_frame::{float, num, obj},
@@ -205,7 +207,7 @@ fn tick(client: &mut Obj) {
             (
                 player.is_playing(),
                 f64::from(player.get_playback_position())
-                    + f64::from(AudioServer::singleton().get_time_since_last_mix()),
+                    + AudioServer::singleton().get_time_since_last_mix(),
             )
         } else {
             (

@@ -119,10 +119,7 @@ fn scale(mount: &str, row: &VarDictionary, part: &VarDictionary) -> Vector3 {
     match mount {
         "optic" | "canted" => {
             Vector3::ONE
-                * if part
-                    .get("aim")
-                    .is_some_and(|v| v.stringify().to_string() == "scoped")
-                {
+                * if part.get("aim").is_some_and(|v| v.stringify() == "scoped") {
                     num("scope_scale", optic)
                 } else {
                     optic

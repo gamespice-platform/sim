@@ -9,7 +9,7 @@ use godot::prelude::*;
 use gs_sim_radar::{Body, Footprints, Radar, View};
 
 names! {
-    player_id, team, health, alive, controller, state, position, yaw, mirrored, mirror_fire_seq, mirror_weapon,
+    player_id, team, health, alive, controller, state, mirrored, mirror_fire_seq, mirror_weapon,
     weapons, fire_seq, arsenal, id
 }
 

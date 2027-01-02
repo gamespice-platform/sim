@@ -23,13 +23,7 @@ fn class(entry: &VarDictionary, id: &StringName) -> Option<StringName> {
     match kind.to_string().as_str() {
         "knife" | "grenade" | "fists" => None,
         "launcher" => Some("heavy".into()),
-        "rifle"
-            if entry
-                .get("style")
-                .is_some_and(|v| v.stringify().to_string() == "smg") =>
-        {
-            Some("smg".into())
-        }
+        "rifle" if entry.get("style").is_some_and(|v| v.stringify() == "smg") => Some("smg".into()),
         _ => Some(kind),
     }
 }
@@ -45,7 +39,7 @@ fn carry_style(kind: Option<&StringName>) -> Option<Obj> {
             .call("for_class", vslice![kind])
             .try_to::<Obj>()
             .ok()?;
-    if kind.to_string() != "pistol" {
+    if *kind != "pistol" {
         style.set("swap_grip", &super::HAND_GRIP.to_variant());
         style.set("swap_turn", &super::HAND_TURN.to_variant());
     }
@@ -105,9 +99,7 @@ fn set_weapon(world: &mut World, id: &StringName) {
     pose.set("scale_factor", &world.get("motion_scale"));
     pose::set_weapon(&mut pose, id, &mut source);
     let kind = class(&entry, id);
-    let slings = kind
-        .as_ref()
-        .is_none_or(|name| name.to_string() != "pistol");
+    let slings = kind.as_ref().is_none_or(|name| *name != "pistol");
     world.set("_slings", &slings.to_variant());
 
     let points = art::sockets(&mut source, id);
@@ -129,8 +121,8 @@ fn set_weapon(world: &mut World, id: &StringName) {
     world.set("_mag_well", &foot.to_variant());
     let pistol = entry
         .get("style")
-        .is_some_and(|v| v.stringify().to_string() == "pistol");
-    let size = if !pistol && art::motion(&entry) == StringName::from("gun") {
+        .is_some_and(|v| v.stringify() == "pistol");
+    let size = if !pistol && art::motion(&entry) == "gun" {
         Vector3::new(0.026, 0.11, 0.04)
     } else {
         Vector3::new(0.022, 0.08, 0.03)

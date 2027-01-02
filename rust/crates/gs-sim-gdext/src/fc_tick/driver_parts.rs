@@ -335,7 +335,7 @@ fn mirror_of(script: &mut Gd<Object>, game: &Gd<Object>) -> Option<Gd<Object>> {
     }
     let held = object(script, "_mirror")
         .filter(|_| int(&script.get("_root_id")) == root.instance_id().to_i64());
-    let Some(mut mirror) = held else {
+    let Some(mirror) = held else {
         return as_object(&script.call("of_game", &[game.to_variant()]));
     };
     let frame = Engine::singleton().get_physics_frames() as i64;

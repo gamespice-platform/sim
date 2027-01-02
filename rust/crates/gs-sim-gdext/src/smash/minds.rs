@@ -47,7 +47,7 @@ macro_rules! names {
 names! {
     entity_id, controller, state, health, alive, riding, is_bot, team, standing_on,
     weapons, arsenal, _slots, _current, def, tuning, fire_mode, charge_ticks, max_range,
-    position, velocity, yaw, pitch, buttons, profile,
+    yaw, pitch, buttons, profile,
     revision, gs_bot_settings,
 }
 

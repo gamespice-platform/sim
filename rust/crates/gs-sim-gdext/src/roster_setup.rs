@@ -30,7 +30,7 @@ macro_rules! names {
 
 names! {
     recoil_comp, brain, persona_epoch, plan_brain, plan_gen, plan_sync, settings, settings_gen, ride, last_position,
-    teleported, t_me, t_world, player_id, controller, state, yaw, pitch, position, ride_ended, set, sync, assign, profile,
+    teleported, t_me, t_world, player_id, controller, state, pitch, position, ride_ended, set, sync, assign, profile,
     persona_bias,
 }
 

@@ -46,7 +46,6 @@ names!(Names {
     say = "_say",
     scan_every,
     state = "_state",
-    table,
     velocities,
     version,
     walkable_near,

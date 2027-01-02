@@ -104,7 +104,7 @@ fn pairs(notes: &mut Obj, graph: &Obj, blocked: &Callable) -> VarArray {
 fn append(graph: &mut Obj, pairs: &PackedInt32Array, field: &str, count: &str) {
     let mut rows = graph.get(field).to::<VarDictionary>();
     let mut linked = graph.get("_linked").to::<VarDictionary>();
-    for pair in pairs.as_slice().chunks_exact(2) {
+    for pair in pairs.as_slice().as_chunks::<2>().0 {
         let (a, b) = (pair[0], pair[1]);
         let mut list = rows.get(a).map_or_else(PackedInt32Array::new, |v| v.to());
         if !list.as_slice().contains(&b) {
@@ -130,7 +130,7 @@ fn put(graph: &mut Obj, drops: &PackedInt32Array, climbs: &PackedInt32Array) {
         }
     } else {
         for (name, links) in [("add_drop", drops), ("add_climb", climbs)] {
-            for pair in links.as_slice().chunks_exact(2) {
+            for pair in links.as_slice().as_chunks::<2>().0 {
                 graph.call(name, vslice![pair[0], pair[1]]);
             }
         }

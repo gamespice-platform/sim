@@ -1,4 +1,6 @@
 //! GS2DCommand's held buttons, edge transitions, pointer bounds and intent copies.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::builtin::math::ApproxEq;
 use godot::classes::RefCounted;
 use godot::prelude::*;

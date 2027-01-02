@@ -1,5 +1,7 @@
 //! Deathrun's round clock, course and roster share a single fixed step. A cover suspends
 //! the round but still moves the bodies. The bridge supplies the tick number online.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     Names, Obj, RUNNERS, drive::GSSimDeathrunDrive, side_of, tick::GSSimDeathrunTick,
     watch::GSSimDeathrunWatch,
@@ -261,7 +263,7 @@ pub(super) fn pose_seconds(stage: &mut Obj, seconds: f64) {
     }
     let own = COURSE.own(stage) & 16 != 0;
     let traps = stage.get("traps").to::<AnyArray>();
-    for row in changed.as_slice().chunks_exact(2) {
+    for row in changed.as_slice().as_chunks::<2>().0 {
         let (lit, ready) = (row[1] & 1 != 0, row[1] & 2 != 0);
         if own {
             stage.call("_draw_trap", vslice![row[0], lit, ready]);
@@ -523,7 +525,7 @@ fn course(
     let window = obj(game, "config").map_or(0, |config| {
         (num(&config, "credit_seconds") * whole(game, "tick_rate") as f64) as i64
     });
-    for row in seen.as_slice().chunks_exact(3) {
+    for row in seen.as_slice().as_chunks::<3>().0 {
         if whole(game, "phase") == 0 {
             return;
         }

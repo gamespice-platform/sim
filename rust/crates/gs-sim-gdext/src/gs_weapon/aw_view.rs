@@ -70,7 +70,7 @@ pub(crate) fn world_owns(world: &Obj, hook: u32) -> bool {
 
 pub(crate) fn sprint(view: &mut Obj, on: &Variant) {
     if view_owns(view, SPRINT) {
-        view.call("set_sprinting", &[on.clone()]);
+        view.call("set_sprinting", std::slice::from_ref(on));
     } else {
         view.set("_sprinting", on);
     }

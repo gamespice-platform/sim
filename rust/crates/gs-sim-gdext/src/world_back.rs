@@ -24,7 +24,7 @@ macro_rules! names {
 }
 
 names! {
-    _revision_box, _lane_dirty, _slots, _shelf, _ammo, _pools, _caps, set_cap, set_count, _table_is,
+    _revision_box, _lane_dirty, _slots, _shelf, _ammo, _pools, _caps, _table_is,
     _next_use_tick, _use_index, _switch_to, _holstering, _charge_announced, _previous, _burst_left, _charge_started,
     _held_ticks, _buffer_until, _switch_done_tick, _reload_done_tick, _reloading, _current,
     def, magazine, fire_mode_index, behaviour, state,

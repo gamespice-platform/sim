@@ -1,4 +1,6 @@
 //! Service frame clocks and the economy's tick-based buy window.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, Stock, add, flag, num, obj, whole};
 use godot::classes::Time;
 use godot::prelude::*;

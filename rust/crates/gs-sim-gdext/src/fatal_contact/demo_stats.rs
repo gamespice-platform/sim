@@ -42,11 +42,7 @@ names!(Keys {
     _plays,
     _sync_map,
     // The recorder's.
-    begin,
-    end,
-    cancel,
     sample,
-    ok,
     // The game's.
     map,
     mode,
@@ -168,6 +164,7 @@ impl GSSimFcDemoStats {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn hit(
         &self,
         attacker: i64,
@@ -256,7 +253,7 @@ impl GSSimFcDemoStats {
     }
 
     /// A dead player's episodes are over.
-    fn lose(&self, recorder: &mut Obj, id: i64, k: &Keys) {
+    fn lose(&self, recorder: &mut Obj, id: i64, _k: &Keys) {
         let engaged = self.engaged.borrow_mut().remove(&id).is_some();
         if engaged {
             #[cfg(feature = "demo_take")]

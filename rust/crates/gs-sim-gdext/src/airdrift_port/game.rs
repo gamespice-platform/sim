@@ -237,7 +237,7 @@ fn hunters(game: &Obj, players: &AnyDictionary, delta: f64) {
     let Some(mut hunters) = obj(game, "hunters") else {
         return;
     };
-    let Some(mut spawner) = obj(&hunters, "spawner") else {
+    let Some(spawner) = obj(&hunters, "spawner") else {
         return;
     };
     let crew = hunters

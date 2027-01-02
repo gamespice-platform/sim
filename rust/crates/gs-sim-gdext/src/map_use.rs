@@ -210,8 +210,8 @@ fn aimed(
     }
     let distance = from.distance_to(at);
     Some(
-        vdict! {"index":&node.get("index"),"entity":&node,"state":&state,"distance":distance,
-        "in_range":distance<=reach,"label":&label(rules,&node,&state),"at":at},
+        vdict! {"index" => &node.get("index"),"entity" => &node,"state" => &state,"distance" => distance,
+        "in_range" => distance<=reach,"label" => &label(rules,&node,&state),"at" => at},
     )
 }
 
@@ -294,7 +294,7 @@ fn mover_touch(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
             &Variant::nil(),
         );
     }
-    return true;
+    true
 }
 
 pub(crate) fn use_index(io: &mut Obj, index: i64, actor: Variant) -> bool {
@@ -321,7 +321,7 @@ fn press(
     at: Vector3,
     team: i64,
 ) -> VarDictionary {
-    let invalid = || vdict! {"error":format!("entity {index} cannot be used"),"invalid":true};
+    let invalid = || vdict! {"error" => format!("entity {index} cannot be used"),"invalid" => true};
     let Some(mut io) = rules
         .get("_world")
         .try_to::<Obj>()
@@ -346,10 +346,10 @@ fn press(
             .and_then(|v| v.try_to_relaxed::<i64>().ok())
             .unwrap_or(-1)
     {
-        return vdict! {"error":"cooling down"};
+        return vdict! {"error" => "cooling down"};
     }
-    if state.to_string() == "pressed" {
-        return vdict! {"error":"still in"};
+    if state == "pressed" {
+        return vdict! {"error" => "still in"};
     }
     ready.set(
         &key,
@@ -363,7 +363,7 @@ fn press(
             .to::<VarDictionary>()
             .contains_key(&user)
         {
-            return vdict! {"error":"at it already"};
+            return vdict! {"error" => "at it already"};
         }
         rules
             .get("_holding")
@@ -380,7 +380,7 @@ fn press(
             Callable::invalid()
         };
         charges::hold(&mut io, &mut node, user, actor, team, seconds, still, near);
-        return vdict! {"entity":&node};
+        return vdict! {"entity" => &node};
     }
     io.set("user_team", &team.to_variant());
     let ok = operate(&mut io, &mut node, actor);
@@ -390,7 +390,7 @@ fn press(
     }
     let effect = rules.get("effect_fn").to::<Callable>();
     if effect.is_valid() {
-        let kind = if state.to_string() == "locked" {
+        let kind = if state == "locked" {
             "locked"
         } else if record(&node).is_some_and(|m| flag(&m, "toggle")) {
             "toggle"

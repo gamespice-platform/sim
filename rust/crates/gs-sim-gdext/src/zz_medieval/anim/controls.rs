@@ -72,7 +72,7 @@ pub(crate) fn loose(anim: &mut Obj) {
     let row = KEYS.with(|keys| row_of(anim, keys));
     let bolt = row
         .get("projectile")
-        .is_some_and(|v| v.stringify().to_string() == "bolt");
+        .is_some_and(|v| v.stringify() == "bolt");
     let charge = if bolt {
         1.
     } else {

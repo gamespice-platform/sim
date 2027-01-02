@@ -240,7 +240,7 @@ impl GSSimZzFrame {
     #[func]
     pub(crate) fn aim_allowed(&self, client: Gd<Node>) -> bool {
         crate::calls::hit("GSSimZzFrame.aim_allowed");
-        let mut c: Obj = client.upcast();
+        let c: Obj = client.upcast();
         let ours = flag(&c, "pointer_forced")
             || !c.get("_touch").is_nil()
             || Input::singleton().get_mouse_mode() == MouseMode::CAPTURED;
@@ -336,7 +336,7 @@ impl GSSimZzFrame {
     }
 
     #[func]
-    fn effects_changed(mut client: Obj) {
+    fn effects_changed(client: Obj) {
         crate::calls::hit("GSSimZzFrame.effects_changed");
         let Some(mut boxes) = obj(&client, "game").and_then(|game| obj(&game, "boxes")) else {
             return;
@@ -820,7 +820,7 @@ impl GSSimZzFrame {
         if net_id == 0 {
             return false;
         }
-        let Some(mut bridge) = obj(c, "bridge") else {
+        let Some(bridge) = obj(c, "bridge") else {
             return false;
         };
         let body = crate::zz_asks::dict(&bridge, "_zombie_mirrors")
@@ -880,7 +880,7 @@ impl GSSimZzFrame {
         let mut rig = node3d(c, "_arm").unwrap_or_else(|| camera.clone().upcast());
         let mut weapons = obj(c, "weapons");
         if let Some(w) = weapons.as_mut() {
-            let punch = crate::gs_weapon::aw_view::punch(&w);
+            let punch = crate::gs_weapon::aw_view::punch(w);
             pitch += f64::from(punch.x).to_radians();
             yaw += f64::from(punch.y).to_radians();
         }
@@ -1100,7 +1100,7 @@ impl GSSimZzFrame {
             0.0
         };
         pivot.set_global_rotation(Vector3::new(pitch, yaw, 0.0));
-        let spectating = crate::zz_asks::is_spectating(&c);
+        let spectating = crate::zz_asks::is_spectating(c);
         // The empty crawling hands only while crawling with the gun put away.
         let on = crate::zz_turn::holstered(&mut player)
             && crate::zz_survivor::is_alive(&player)

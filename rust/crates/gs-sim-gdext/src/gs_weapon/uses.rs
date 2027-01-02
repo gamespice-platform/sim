@@ -16,7 +16,6 @@ use gs_sim_weapon::{Posture, Tuning, lerpf};
 names!(Keys {
     // a behaviour
     def,
-    state,
     arsenal,
     _shown,
     _pre_recoil_aim,

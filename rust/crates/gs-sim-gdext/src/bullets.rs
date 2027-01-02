@@ -7,7 +7,7 @@ use crate::bullet_flight::{spheres, v3, vector};
 use crate::drop_rays::GSSimDropRays;
 use crate::roster_tick::field;
 use crate::stock::Stock;
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::AnyArray;
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D, Script, World3D};
 use godot::prelude::*;
 use gs_sim_weapon::bullet::{V3, distance, length};

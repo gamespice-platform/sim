@@ -1,4 +1,6 @@
 //! Native engine entry points for ambience, positional body sounds and speech.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 pub(crate) mod follow;
 use crate::{
     ambience::GSSimAmbience,
@@ -295,8 +297,8 @@ pub(crate) fn voiced(manager: &Obj, handle: i64) -> Option<crate::audio_desk::po
         return None;
     }
     let desk = manager.get("desk").try_to::<Gd<GSSimAudioDesk>>().ok()?;
-    let voice = desk.bind().voiced(handle);
-    voice
+
+    desk.bind().voiced(handle)
 }
 pub(crate) fn play(manager: &mut Obj, id: StringName, volume: f64) -> i64 {
     if !AUDIO.extends(manager) || AUDIO.own(manager) & 2 != 0 {

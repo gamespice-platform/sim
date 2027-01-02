@@ -74,7 +74,7 @@ pub(super) fn cut(
         }
         let per = joints.len() / vertices.len();
         let mut kept = Vec::with_capacity(indices.len());
-        for face in indices.as_slice().chunks_exact(3) {
+        for face in indices.as_slice().as_chunks::<3>().0 {
             let hide = face.iter().any(|&i| {
                 let first = i as usize * per;
                 (first..first + per).any(|slot| {

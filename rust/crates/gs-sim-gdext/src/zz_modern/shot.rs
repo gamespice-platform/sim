@@ -47,7 +47,7 @@ pub(super) fn local(mut view: View, strength: f64, yaw: f64) {
     };
     pose::fire(&mut held, strength, yaw);
     GSSimModernView::apply(view.clone());
-    if held.get("motion").to::<StringName>() != StringName::from("gun") {
+    if held.get("motion").to::<StringName>() != "gun" {
         return;
     }
     let id = view.get("weapon_id").to::<StringName>();
@@ -251,7 +251,7 @@ pub(super) fn remote(mut world: View) {
     let Ok(mut held) = world.get("pose").try_to::<pose::Pose>() else {
         return;
     };
-    if held.get("motion").to::<StringName>() != StringName::from("gun") || !world.is_inside_tree() {
+    if held.get("motion").to::<StringName>() != "gun" || !world.is_inside_tree() {
         pose::fire(&mut held, 1., f64::NAN);
         return;
     }

@@ -77,7 +77,7 @@ fn prepare(screen: &Script, rig: &mut Rig) {
 
 fn hold(screen: &mut Script, art: Script) -> bool {
     let Some(i) = slot(screen) else { return false };
-    let mut rigs = screen.get("_rigs");
+    let rigs = screen.get("_rigs");
     let mut rig = if i == rigs.call("size", &[]).to::<i64>() as usize {
         let Ok(rig) = screen.call("_new_hands", &[]).try_to::<Rig>() else {
             return false;
@@ -138,7 +138,7 @@ pub(super) fn killer(screen: &mut Script, rules: &mut Script, id: i64) {
 }
 
 fn step(screen: &mut Script, art: Script) {
-    if let Some(mut rig) = live(screen.get("_stage_rig"))
+    if let Some(rig) = live(screen.get("_stage_rig"))
         && crate::gs_weapon::hand_model::warm::step(&mut rig.clone().upcast())
     {
         return;
@@ -277,7 +277,7 @@ fn spare(screen: &mut Script) {
     if !node.is_inside_tree() {
         return;
     }
-    let mut models = screen.get("_rigs");
+    let models = screen.get("_rigs");
     let rigs = models.to::<godot::builtin::AnyArray>();
     for i in (0..rigs.len()).rev() {
         if live(rigs.at(i)).is_none() {

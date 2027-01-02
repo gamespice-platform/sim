@@ -26,7 +26,6 @@ names!(Keys {
     ctf,
     rules,
     carrier_speed,
-    flags,
     state,
     carrier,
     controller,

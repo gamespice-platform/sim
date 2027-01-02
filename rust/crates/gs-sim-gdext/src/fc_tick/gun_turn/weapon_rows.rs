@@ -14,7 +14,7 @@ static WALLS: Stock = Stock::new("fc_rust_walls.gd", &["send", "row"]);
 static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 
 fn stock(call: &Callable, name: &str, mask: u32) -> Option<Obj> {
-    if call.method_name()? != StringName::from(name) {
+    if call.method_name()? != name {
         return None;
     }
     let guns = call.object()?;

@@ -67,7 +67,12 @@ fn model_wanted(node: &mut Obj, models: &Obj, peer: i64) -> bool {
     if get(models, "_on", peer) == on.to_variant() {
         return false;
     }
-    if id.stringify().is_empty() || !node.get("_scenes").call("get", &[id.clone()]).is_nil() {
+    if id.stringify().is_empty()
+        || !node
+            .get("_scenes")
+            .call("get", std::slice::from_ref(&id))
+            .is_nil()
+    {
         return true;
     }
     let tried = models.get("_tried").call("get", &[id]);

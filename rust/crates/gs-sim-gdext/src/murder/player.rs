@@ -159,10 +159,9 @@ fn controller_tick(player: &Obj, tick: i64, delta: f64) {
     if walking
         && let Some(walk) = walker()
         && !crate::walk_hooks::thrown(&mut controller, tick)
+        && walked(walk, &controller, tick, delta)
     {
-        if walked(walk, &controller, tick, delta) {
-            return;
-        }
+        return;
     }
     crate::controller_turn::tick(&controller, tick, delta);
 }

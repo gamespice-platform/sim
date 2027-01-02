@@ -121,7 +121,7 @@ fn can_drop(id: &StringName, on: &str) -> bool {
         return named(id).is_some();
     }
     if let Some(target) = on.strip_prefix("row:") {
-        return id.to_string() != target;
+        return *id != target;
     }
     let Some(slot) = on.strip_prefix("slot:").and_then(|n| n.parse::<i64>().ok()) else {
         return false;

@@ -1,4 +1,6 @@
 //! Own the frame for the local view and each carried weapon.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{view::GSSimModernView, world::GSSimModernWorld};
 use crate::stock::Stock;
 use godot::classes::Node3D;

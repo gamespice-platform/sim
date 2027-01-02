@@ -1,5 +1,5 @@
 //! The list key uses the game port. The query endpoint may move independently.
-use super::{Obj, Stock, error, flag, obj, whole};
+use super::{Obj, Stock, error, flag, whole};
 use godot::{
     classes::{Engine, Os},
     prelude::*,

@@ -1,4 +1,6 @@
 //! Field slots are keyed by their grid id. Only planted food carries a position.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::world::GSSimHungryWorldNode;
 use super::{AnyArray, AnyDictionary, Obj, flag, obj, whole};
 use crate::grid2d::GSSimGrid2D;

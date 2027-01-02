@@ -453,7 +453,7 @@ pub(super) fn arm(
         9 => mode(bridge, game, peer_id, id, player_id, item),
         10 => {
             if let Some(mut player) = join::player(game, player_id) {
-                player.set("multi_raised", &(text.to_string() == "1").to_variant());
+                player.set("multi_raised", &(text == "1").to_variant());
             }
         }
         11 => multi_spawn(bridge, game, peer_id, id, player_id, text, item),

@@ -230,7 +230,7 @@ fn direction(client: &Obj, player: &Obj, damage: &Obj) {
         hud.call("note_hit", vslice![source]);
         return;
     }
-    let mut hits = hud.get("_hits").to::<AnyArray>();
+    let hits = hud.get("_hits").to::<AnyArray>();
     for value in hits.iter_shared() {
         let mut hit = value.to::<VarDictionary>();
         if hit.at("source").to::<Vector3>().distance_to(source) < 1.0 {

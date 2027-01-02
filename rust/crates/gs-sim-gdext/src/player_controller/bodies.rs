@@ -474,6 +474,7 @@ pub(crate) fn single(
     stock_single(body, kind, own, phase, state, tun, mode, boxes)
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn stock_single(
     body: &mut Obj,
     kind: Kind,

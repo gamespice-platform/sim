@@ -95,9 +95,9 @@ fn wins(io: &mut Obj, node: &Obj) -> i64 {
 }
 
 fn announce(io: &mut Obj, node: &mut Obj, name: &str, actor: Variant) {
-    let data = vdict! {"entity":&node.get("index"),"name":&node.get("targetname"),"origin":origin(node,io),
-    "team":&node.get("planted_by"),"point":wins(io,node),"add_seconds":key(node,"add_timer_seconds").to_float(),
-    "fuse":FUSE,"by":&actor};
+    let data = vdict! {"entity" => &node.get("index"),"name" => &node.get("targetname"),"origin" => origin(node,io),
+    "team" => &node.get("planted_by"),"point" => wins(io,node),"add_seconds" => key(node,"add_timer_seconds").to_float(),
+    "fuse" => FUSE,"by" => &actor};
     event(io, name, data);
 }
 
@@ -141,6 +141,7 @@ fn touch_stock(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
     true
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn hold(
     io: &mut Obj,
     node: &mut Obj,
@@ -158,6 +159,7 @@ pub(crate) fn hold(
     hold_stock(io, node, user, actor, team, seconds, still, near)
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn hold_stock(
     io: &mut Obj,
     node: &mut Obj,
@@ -173,8 +175,8 @@ fn hold_stock(
     let mut by_user = node.get("_hold_of").to::<VarDictionary>();
     by_user.set(&user, n);
     let mut holds = node.get("_holds").to::<VarDictionary>();
-    let entry = vdict! {"user":&user,"team":team,"still":&still,"activator":&actor.to_variant(),
-    "state":&state(node,team),"fuse":&node.get("_fuse"),"near":&near.to_variant()};
+    let entry = vdict! {"user" => &user,"team" => team,"still" => &still,"activator" => &actor.to_variant(),
+    "state" => &state(node,team),"fuse" => &node.get("_fuse"),"near" => &near.to_variant()};
     holds.set(n, &entry);
     schedule(
         io,
@@ -236,8 +238,8 @@ fn explode(io: &mut Obj, node: &mut Obj, actor: Variant) {
     output(io, node, "OnBombExploded", actor.clone(), GString::new());
     announce(io, node, "bomb_exploded", actor.clone());
     crate::map_shots::effect(io, "explosion", node, true);
-    let damage = vdict! {"origin":origin(node,io),"radius":200.0*number(io,"unit_scale"),"amount":150.0,
-    "kind":"blast","source":&*node,"activator":&actor};
+    let damage = vdict! {"origin" => origin(node,io),"radius" => 200.0*number(io,"unit_scale"),"amount" => 150.0,
+    "kind" => "blast","source" => &*node,"activator" => &actor};
     io.get("area_damage").call("append", &[damage.to_variant()]);
 }
 
@@ -302,6 +304,7 @@ impl GSSimMapIo {
         touch_stock(&mut io, &mut node, actor)
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn charge_hold(
         &self,
         mut io: Obj,

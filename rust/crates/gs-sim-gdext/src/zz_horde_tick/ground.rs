@@ -78,6 +78,7 @@ fn flow_at(flow: &mut Obj, points: &[Vector3]) -> PackedFloat64Array {
         .collect()
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn ranked(
     ground: &mut Obj,
     points: &PackedVector3Array,

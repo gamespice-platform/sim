@@ -2,6 +2,8 @@
 //! threaded loads that bring it in, handed out on `process_frame` only while something loads. The script beside it
 //! (`gs_fx_texture_tiers.gd`) follows the setting and downloads packs. A slot's own copy step is a `Callable` of the
 //! game's and may read this object, so slots are always filled with it released.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::collections::{HashMap, HashSet, VecDeque};
 

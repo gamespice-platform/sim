@@ -1,5 +1,7 @@
 //! `GSSimFxGraphics`: the frame of gs-fx's `GSFxGraphics`. The script hears of a new camera, and of a prop distance
 //! that dynamic resolution changed.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 mod quality;
 use godot::classes::display_server::VSyncMode;
@@ -45,9 +47,7 @@ fn dynamic_target(node: &Gd<Node>) -> f64 {
         target = target.min(f64::from(cap));
     }
     let display = DisplayServer::singleton();
-    if display.get_name().to_string() != "headless"
-        && display.window_get_vsync_mode() != VSyncMode::DISABLED
-    {
+    if display.get_name() != "headless" && display.window_get_vsync_mode() != VSyncMode::DISABLED {
         let hz = f64::from(display.screen_get_refresh_rate());
         if hz > 0.0 {
             target = target.min(hz);

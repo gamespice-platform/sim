@@ -77,7 +77,7 @@ names!(Names {
     held, replaying_gun, mirrored, mirror_weapon, mirror_fire_seq, mirror_fire_kind, mirror_switching, mirror_reloading,
     mirror_charge, mirror_aiming, mirror_fitted, weapons, arsenal, health, alive, aim_held, figure, body_mesh, beyond_figure, _riding,
     _fell, _held_sprite, held_equip_allowed, _equip_held, _fit_held, _held_fitted, set_ticking,
-    show_weapon, _shown_id, _shown_style, style, attachment, make, sprite_class = "FcSpriteWeapon", script,
+    _shown_id, _shown_style, style, attachment, sprite_class = "FcSpriteWeapon", script,
     _held_thin, _held_native, _held_told, _held_told_state, _held_told_charge, _held_told_id, _seen_fire_seq, _held_hooks,
     _fore_gun, _fore_own, _fore_found, _fore_figure, _fore_node, _held_code_slot, _held_code_def, _held_code_cat,
     _held_code, _held_code_new,
@@ -87,9 +87,9 @@ names!(Names {
     state, _mesh, set_support_node, sprites,
     // The end of its present.
     position, _crest_level, _crest, _respawn_hidden, respawn_at, _respawn_since_ms, _hold_for_respawn, beacon,
-    beacon_marker, _new_beacon, local_view, global_position, advance, beacon_pulsed, queue_free, camera, visible,
+    beacon_marker, _new_beacon, local_view, global_position, beacon_pulsed, camera, visible,
     replay_on_screen, _severed, _broken, _mend_body, _down_seen_dead, _down_at_ms, protected_view,
-    protection_bubble, _new_bubble, sync,
+    protection_bubble, _new_bubble,
 });
 
 thread_local! {
@@ -293,10 +293,9 @@ impl GSSimFcHeld {
         };
         put(&mut player, &k._held_told_id, StringName::default());
         let weapons = field::<Script>(&player, &k.weapons);
-        let seq = if yes(&player, &k.mirrored) || weapons.is_none() {
-            whole(&player, &k.mirror_fire_seq)
-        } else {
-            whole(&weapons.unwrap(), &k.fire_seq) % 4096
+        let seq = match weapons {
+            Some(weapons) if !yes(&player, &k.mirrored) => whole(&weapons, &k.fire_seq) % 4096,
+            _ => whole(&player, &k.mirror_fire_seq),
         };
         put(&mut player, &k._seen_fire_seq, seq);
         put(

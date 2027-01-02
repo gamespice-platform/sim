@@ -273,6 +273,7 @@ impl GSSimZzNetworkNode {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn write_clock(
         round_number: i64,
         phase: i64,

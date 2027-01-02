@@ -36,11 +36,11 @@ names!(Names {
     // The map.
     map = "_map", mechanics, pits, pushes, gravity, conveyors, water, ladders, size, pit_body = "PIT_BODY",
     // The walk.
-    set_walk_rules, tell_rests, run_walk, walk_lanes, rests, stamp, tell, refused, passes, live, light = "BUTTON", weapon_cooling_row, cooling_lane, wide_lanes, spans, leave_turns, roster = "_roster",
+    refused, passes, live, light = "BUTTON", weapon_cooling_row, cooling_lane, wide_lanes, roster = "_roster",
     // The turns.
-    modes_build = "_modes_build", modes_gravity = "_modes_gravity", tell_modes = "_tell_modes", places, native, run, span_rows, controller, motor, tunables,
+    modes_build = "_modes_build", modes_gravity = "_modes_gravity", tell_modes = "_tell_modes", span_rows, controller, motor, tunables,
     // The heads, the fill and the leave.
-    heads, give, post_head, delta = "_delta", follow, ready_to,
+    delta = "_delta", ready_to,
 });
 
 thread_local! {
@@ -411,7 +411,7 @@ pub(super) fn fill(fill: Option<Obj>, keys: impl FnOnce() -> Variant) -> Option<
 pub(super) fn leave(leave: Option<Obj>, delta: f64) -> Option<Obj> {
     let mut leave = leave?;
     NAMES.with(|k| {
-        let Some(mut native) = held::<Object>(&leave, &k.native_now) else {
+        let Some(native) = held::<Object>(&leave, &k.native_now) else {
             static LEAVE: crate::stock::Stock =
                 crate::stock::Stock::new("fc_roster_leave.gd", &["ready"]);
             if !LEAVE.extends(&leave) || LEAVE.own(&leave) != 0 {
@@ -643,7 +643,7 @@ impl Passes {
             return None;
         }
         let walk = global("res://game/fc_roster_walk.gd");
-        let mut native = made(&mut held::<Object>(&rows, &k.roster)?)?;
+        let native = made(&mut held::<Object>(&rows, &k.roster)?)?;
         let body = global("res://game/fc_player_sim.gd")?;
         let wide = global("res://game/fc_arsenal_switches.gd")
             .is_some_and(|switches| read(&switches, &k.wide_lanes));

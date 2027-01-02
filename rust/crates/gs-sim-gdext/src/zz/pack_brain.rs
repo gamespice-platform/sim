@@ -28,14 +28,11 @@ names!(PackKeys {
     current,
     elapsed,
     forced = "_forced",
-    go_to,
-    has_target,
     hit = "_hit",
     hit_victims = "_hit_victims",
     impulse_to = "_impulse_to",
     land,
     landed = "_landed",
-    leap,
     locked_dir = "_locked_dir",
     locked_target = "_locked_target",
     lure,
@@ -50,7 +47,6 @@ names!(PackKeys {
     speed_scale,
     stagger_until = "_stagger_until",
     survivor_alive,
-    target_position,
     targets_within = "_targets_within",
     tick_bleeds = "_tick_bleeds",
     ticklure = "_ticklure",
@@ -570,7 +566,7 @@ impl GSSimZzPackBrain {
             let Some(npc) = KEYS.with(|zk| held::<Object>(&brain, &zk.npc)) else {
                 return;
             };
-            let Some(mut body) = held::<Node3D>(&npc, &k.node) else {
+            let Some(body) = held::<Node3D>(&npc, &k.node) else {
                 return;
             };
             let mut b = brain.clone();

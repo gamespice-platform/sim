@@ -1,4 +1,6 @@
 //! Keep the resident vehicle present through its removal signals, then break the chassis link.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::vehicle_mind::destructible;
 static LIFE: Stock = Stock::new(
@@ -119,7 +121,7 @@ pub(super) fn remove(spawner: &mut Obj, id: i64, reason: &StringName, destroy: b
                 .any(|v| v.at("kind") == kind.to_variant() && v.at("id").to::<i64>() == id)
         };
         if !queued {
-            let mut row = vdict! {"kind":&kind,"id":id};
+            let mut row = vdict! {"kind" => &kind,"id" => id};
             row.set(if destroy { "by" } else { "reason" }, reason);
             queue.push(&row);
         }

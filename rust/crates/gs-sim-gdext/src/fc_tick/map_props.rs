@@ -203,6 +203,7 @@ impl GSSimFcSystems {
         field.call("blast", vslice![at, radius, amount, 12.0, by]);
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn map_exploded(
         &self,
         _id: i64,

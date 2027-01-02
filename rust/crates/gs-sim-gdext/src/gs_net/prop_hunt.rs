@@ -1,5 +1,7 @@
 //! Prop Hunt's bridge drives a complete round turn once, before the snapshot.
 //! An empty server runs the same turn even with no player behaviour to drive it.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     game_io,
     game_link::{Route, send},
@@ -210,12 +212,12 @@ pub(crate) fn standing(game: &Obj, side: i64) -> i64 {
     else {
         return 0;
     };
-    let count = all.bind().left(
+
+    all.bind().left(
         game.get("players").to::<AnyDictionary>(),
         game.get("sides").to::<AnyDictionary>(),
         side,
-    );
-    count
+    )
 }
 fn clock(bridge: &Obj) -> PackedByteArray {
     let Some(mut game) = obj(bridge, "game") else {

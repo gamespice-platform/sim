@@ -1,4 +1,6 @@
 //! Workbench input, paced requests and the local or remote feed.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod remote;
 use crate::stock::Stock;
 use godot::classes::{
@@ -135,7 +137,7 @@ fn pump(host: &mut Obj) {
     };
     host.set("_tokens_ms", &now.to_variant());
     let free = host.get("owner").booleanize() || rate <= 0.;
-    let mut queue = host.get("_queue");
+    let queue = host.get("_queue");
     while !queue.call("is_empty", &[]).booleanize() && (free || tokens >= 1.) {
         if !free {
             tokens -= 1.;
@@ -490,10 +492,7 @@ fn client_message(host: &mut Obj, m: &Obj) {
             let was = host.get("allowed").booleanize();
             let allowed = m.get("allowed").booleanize();
             host.set("allowed", &allowed.to_variant());
-            host.set(
-                "owner",
-                &(allowed && text.to_string() == "owner").to_variant(),
-            );
+            host.set("owner", &(allowed && text == "owner").to_variant());
             if !allowed {
                 host.get("_queue").call("clear", &[]);
             }

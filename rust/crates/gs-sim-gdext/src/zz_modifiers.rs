@@ -137,7 +137,7 @@ impl ZzModifiers {
             }
             order.push(&id);
         }
-        let mut definitions = worn.motor.get(&self.k.modifier_defs).to::<AnyDictionary>();
+        let definitions = worn.motor.get(&self.k.modifier_defs).to::<AnyDictionary>();
         definitions.set(&id, &modifier.to_variant());
         if scale < NO_SLOW {
             self.put_on(&mut worn, &id)

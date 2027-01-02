@@ -186,7 +186,7 @@ pub(super) fn progress(game: &mut Obj) {
         water,
         flags,
     );
-    for row in seen.as_slice().chunks_exact(3) {
+    for row in seen.as_slice().as_chunks::<3>().0 {
         let Some(mut player) = seats
             .get(row[0] as usize)
             .and_then(|v| v.try_to::<Obj>().ok())
@@ -266,7 +266,7 @@ pub(super) fn impact(game: &mut Obj, player: &Obj, prop: &Obj, by: StringName) {
     damage.set("tick", &tick.to_variant());
     damage.set(
         "context",
-        &vdict! {"why":&StringName::from("thrown")}.to_variant(),
+        &vdict! {"why" => &StringName::from("thrown")}.to_variant(),
     );
     crate::gs_combat::direct::apply(&mut combat, damage);
     let shove = Vector3::new(velocity.x, 0.0, velocity.z).normalized() * (speed * 0.6).min(12.0)

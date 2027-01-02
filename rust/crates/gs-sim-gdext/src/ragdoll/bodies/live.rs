@@ -208,7 +208,7 @@ impl GSSimRagdollBodies {
             velocity,
         )?;
         made.connect("sound", &this.callable("sound").bindv(&varray![&yard]));
-        let mut bodies = bodies;
+        let bodies = bodies;
         bodies.push(&made.to_variant());
         let mut tick = yard
             .get("_yard")

@@ -1,5 +1,7 @@
 //! The stock wire classes share the snapshot codec. A reader borrows its packet for each
 //! operation. A writer owns its bytes through the entire message, including nested frames.
+// scripts read these properties by their underscore names
+#![allow(non_snake_case)]
 use godot::prelude::*;
 use gs_sim_snapshot::{MAX_BYTES, Reader, Writer};
 
@@ -292,6 +294,7 @@ impl GSSimNetReader {
 pub struct GSSimNetWriter {
     pub(crate) bits: Writer,
     #[var(get = is_overflowed, no_set)]
+    #[allow(dead_code)] // Scripts read the property; its getter answers from `bits`.
     overflowed: bool,
     #[var(get = bit_length, no_set)]
     _bit_pos: i64,

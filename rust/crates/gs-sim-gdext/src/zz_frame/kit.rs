@@ -194,7 +194,7 @@ fn sound(holder: &Gd<Node3D>, name: &str) -> Option<Gd<AudioStream>> {
 }
 
 fn pin() -> Option<Gd<AudioStream>> {
-    let mut sound =
+    let sound =
         godot::tools::try_load::<Script>("res://addons/gs_weapon/core/gs_weapon_sound.gd").ok()?;
     let id = StringName::from("pin_pull");
     let mut counts = sound.get("_counts").to::<VarDictionary>();

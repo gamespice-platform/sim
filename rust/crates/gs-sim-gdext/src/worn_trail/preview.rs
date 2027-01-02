@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::classes::{Control, IControl, RenderingServer, Texture2D};
 use godot::prelude::*;
@@ -56,7 +58,7 @@ fn geometry(view: &mut Gd<Control>) -> VarDictionary {
         .map(|v| Vector2::new(v.uv[0], v.uv[1]))
         .collect();
     let alphas: PackedFloat32Array = strip.iter().map(|v| v.color[3]).collect();
-    vdict! {"vertices":&vertices,"uvs":&uvs,"alphas":&alphas}
+    vdict! {"vertices" => &vertices,"uvs" => &uvs,"alphas" => &alphas}
 }
 
 #[derive(GodotClass)]
@@ -90,7 +92,7 @@ impl IControl for GSSimTrailPreviewNode {
         let dim = view.get("dim").booleanize();
         let mut tint = view.get("color").to::<Color>();
         if dim {
-            tint = tint * Color::from_rgba(0.55, 0.55, 0.6, 0.7);
+            tint *= Color::from_rgba(0.55, 0.55, 0.6, 0.7);
         }
         let colors: PackedColorArray = alphas
             .as_slice()

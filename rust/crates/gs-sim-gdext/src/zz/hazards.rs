@@ -831,6 +831,7 @@ impl GSSimZombieHazards {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn explode_game(
         mut game: Obj,
         at: Vector3,

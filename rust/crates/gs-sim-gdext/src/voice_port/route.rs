@@ -1,4 +1,6 @@
 //! Shared voice transport. Host-supplied callbacks remain valid for custom games.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 #[path = "chat.rs"]
 mod chat;
@@ -31,7 +33,7 @@ fn handler(callback: &Callable, method: &str, hook: &Stock, mask: u32) -> Option
     callback.object().filter(|owner| stock(hook, owner, mask))
 }
 fn mute_check(router: &Obj, peer: i64) -> bool {
-    if let Some(mut registry) = field(router, "_registry_script") {
+    if let Some(registry) = field(router, "_registry_script") {
         let mut sources = registry.get("_services").to::<VarDictionary>();
         let key = StringName::from("gs_mute_source");
         let source = if let Some(value) = sources.get(&key) {

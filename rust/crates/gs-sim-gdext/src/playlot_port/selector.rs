@@ -206,7 +206,7 @@ pub(super) fn release(client: &mut Obj) {
         return;
     }
     // A tap: what R always did.
-    if buttons::rig(client).is_none() && tool(client) != StringName::from("toolgun") {
+    if buttons::rig(client).is_none() && tool(client) != "toolgun" {
         client.call("_unfreeze_all", &[]);
         return;
     }

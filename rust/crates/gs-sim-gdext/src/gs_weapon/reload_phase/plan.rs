@@ -28,6 +28,7 @@ impl<'a> Plan<'a> {
     pub fn offset(&mut self, id: &str, w: f64, gun: &str, anchor: &str, offset: Vector3) {
         self.hands(id, w, gun, anchor, offset, "grip", Vector3::ZERO)
     }
+    #[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
     pub fn hands(
         &mut self,
         id: &str,
@@ -236,7 +237,7 @@ impl<'a> Plan<'a> {
         }
         self.seq.set(
             "own_out",
-            &varray![(if gone { 0.0 } else { start }), seat].to_variant(),
+            &varray![if gone { 0.0 } else { start }, seat].to_variant(),
         );
         let rock = Vector3::new(num(&self.spec, "rock", 0.) as f32, 0., 0.);
         if !gone {

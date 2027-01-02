@@ -67,7 +67,9 @@ impl Surface {
             .ok()?;
         let triangles: Vec<_> = indices
             .as_slice()
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| [t[0] as usize, t[1] as usize, t[2] as usize])
             .collect();
         if triangles.iter().flatten().any(|i| *i >= vertices.len()) {
@@ -289,7 +291,7 @@ fn centred(mesh: &Gd<Mesh>, xf: Transform3D) -> Option<Shape> {
         }
         let tangents = ArrayType::TANGENT.ord() as usize;
         if let Ok(mut values) = arrays.at(tangents).try_to::<PackedFloat32Array>() {
-            for row in values.as_mut_slice().chunks_exact_mut(4) {
+            for row in values.as_mut_slice().as_chunks_mut::<4>().0 {
                 let vector = Vector3::new(row[0], row[1], row[2]);
                 let turn = (xf.basis * vector).normalized_or_zero();
                 row[..3].copy_from_slice(&[turn.x, turn.y, turn.z]);

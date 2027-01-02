@@ -396,15 +396,14 @@ fn stock(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
         .and_then(|v| v.try_to::<AnyArray>().ok())
         .filter(|a| !a.is_empty())
         && let Some(mut script) = constant(&view, "ZzMeshCut").try_to::<Obj>().ok()
-    {
-        if let (Some(source), Some(skin)) = (
+        && let (Some(source), Some(skin)) = (
             mesh.get_mesh()
                 .and_then(|m| m.try_cast::<godot::classes::ArrayMesh>().ok()),
             mesh.get_skin(),
-        ) {
-            let cut = mesh::cut(&mut script, source, &skin, &skeleton, &cut);
-            mesh.set_mesh(&cut);
-        }
+        )
+    {
+        let cut = mesh::cut(&mut script, source, &skin, &skeleton, &cut);
+        mesh.set_mesh(&cut);
     }
     let material = material::make(&mut view, &look).to_variant();
     mesh.set("material_override", &material);

@@ -8,6 +8,8 @@
 //! `is_running` and `last_status` are written to a script node when they change. `_running_child` is written by
 //! [`GSSimNpcAiTree::hand_over`], which a script `tick` or `abort` of a planned node calls first; the walk then reads
 //! all three back before it goes on. Every method takes `&self`, so a callable may call back in during a walk.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 mod plan;
 mod rules;

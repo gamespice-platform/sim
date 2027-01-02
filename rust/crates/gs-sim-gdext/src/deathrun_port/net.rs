@@ -220,7 +220,7 @@ impl GSSimDeathrunNet {
         crate::calls::hit("GSSimDeathrunNet.server_tick");
         bridge.set("_tick", &tick.to_variant());
         bridge.set("_game_ticked_for", &(-1).to_variant());
-        if let Some(mut net) = m::held(&bridge, "net") {
+        if let Some(net) = m::held(&bridge, "net") {
             bridge.set("_in_server_tick", &true.to_variant());
             crate::net_frame::server_tick(net.clone(), tick);
             bridge.set("_in_server_tick", &false.to_variant());
@@ -249,7 +249,7 @@ impl GSSimDeathrunNet {
     /// The whole world, once a tick.
     #[func]
     fn ensure_ticked(&self, mut bridge: Gd<Object>, tick: i64) {
-        let Some(mut game) = m::held(&bridge, "game") else {
+        let Some(game) = m::held(&bridge, "game") else {
             return;
         };
         if m::int(&bridge, "_game_ticked_for") == tick {
@@ -358,7 +358,7 @@ impl GSSimDeathrunNet {
             }
         }
         // Into the local history before predicting: reconciliation replays it.
-        if let Some(mut inputs) = m::local_inputs(&mut net) {
+        if let Some(mut inputs) = m::local_inputs(&net) {
             crate::gs_net::input_path::keep(&mut inputs, &packet);
         }
         if let Some(mut mine) = mine {
@@ -372,7 +372,7 @@ impl GSSimDeathrunNet {
             }
         }
         if let Some(mut out) = m::held(&bridge, "link") {
-            link.send(&mut net, &mut out, &packet, copies);
+            link.send(&net, &mut out, &packet, copies);
         }
         // One predicted player; the course is posed by its own controller at each tick it simulates.
         if m::int(&bridge, "_client_ticked_for") != tick {
@@ -412,7 +412,7 @@ impl GSSimDeathrunNet {
     #[func]
     pub(crate) fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
         crate::calls::hit("GSSimDeathrunNet.simulate");
-        let Some(mut player) = m::held(&behaviour, "player") else {
+        let Some(player) = m::held(&behaviour, "player") else {
             return;
         };
         if m::held(&behaviour, "identity").is_some_and(|i| i.get("is_authoritative").booleanize()) {

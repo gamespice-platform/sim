@@ -1,5 +1,7 @@
 //! The independent parts of a Fatal Contact frame. The engine calls these nodes in scene
 //! order, including while the main client has stopped drawing during a level change.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::AnyArray;
 use godot::classes::{GeometryInstance3D, Node3D};
@@ -364,7 +366,7 @@ impl GSSimFcHurtVoicesNode {
             .filter(|f| f.is_valid())
             .map_or(Variant::nil(), |f| f.call(&[]));
         let drops = watch.bind_mut().drops(players.clone(), local, true, 0.0);
-        for row in drops.as_slice().chunks_exact(4) {
+        for row in drops.as_slice().as_chunks::<4>().0 {
             let Some(player) = players.get(row[0] as usize) else {
                 continue;
             };
@@ -382,10 +384,9 @@ impl GSSimFcHurtVoicesNode {
             if !lethal
                 && (own
                     || object(&game, "hurt_rules").is_some_and(|r| r.get("others").booleanize()))
+                && let Ok(body) = player.try_to::<Gd<Object>>()
             {
-                if let Ok(body) = player.try_to::<Gd<Object>>() {
-                    voice::grunt(&mut view, &mut game, &body, row[1], own);
-                }
+                voice::grunt(&mut view, &mut game, &body, row[1], own);
             }
         }
     }

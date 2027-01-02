@@ -251,6 +251,7 @@ fn expire(gib: &mut Gd<RigidBody3D>, life: f64) {
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn spawn(
     sk: &Gd<Skeleton3D>,
     model: &Gd<Node>,
@@ -372,6 +373,7 @@ impl GSSimNpcLimbs {
         cut_face(r as f32, dir)
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn spawn_gib(
         sk: Gd<Skeleton3D>,
         model: Gd<Node>,

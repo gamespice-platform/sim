@@ -30,7 +30,6 @@ names!(Keys {
     sampler,
     spawner = "_spawner",
     state,
-    tick,
     tick_rate,
     toys,
 });

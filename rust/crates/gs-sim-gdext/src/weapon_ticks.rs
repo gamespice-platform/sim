@@ -145,10 +145,12 @@ impl GSSimWeaponTicks {
         if lies && at("until") > 0.0 && now >= at("until") {
             spawner::remove(spawner, slot.at("inst").to(), &StringName::default());
             spawner::schedule(spawner, site, slot);
-        } else if !lies && at("ready") >= 0.0 && now >= at("ready") {
-            if !spawner::try_spawn(spawner, site, slot) {
-                return now + FULL_RETRY;
-            }
+        } else if !lies
+            && at("ready") >= 0.0
+            && now >= at("ready")
+            && !spawner::try_spawn(spawner, site, slot)
+        {
+            return now + FULL_RETRY;
         }
         let lies = at("inst") != 0.0;
         let next = at(if lies { "until" } else { "ready" });

@@ -5,7 +5,7 @@ use crate::gs_player::death;
 use crate::{
     game_frame::{num, obj},
     stock::Stock,
-    zz_asks::{constant, dict, list, now, player, player_for_entity},
+    zz_asks::{constant, dict, now, player, player_for_entity},
     zz_tick::{GSSimZzTick, Obj, as_obj, flag, int},
 };
 use godot::prelude::*;
@@ -158,7 +158,7 @@ fn bile_on(horde: &mut Obj, victim: &StringName, seconds: f64) {
     let Some(cfg) = obj(horde, "config") else {
         return;
     };
-    let mut bile = dict(horde, "_bile");
+    let bile = dict(horde, "_bile");
     let fresh = !bile.contains_key(victim);
     let until = bile
         .get(victim)

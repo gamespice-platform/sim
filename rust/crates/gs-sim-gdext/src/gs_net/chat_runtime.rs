@@ -1,5 +1,7 @@
 //! GameSpice Chat's bounded history, message copies and local mute matching.
 //! The history indexes share the message object but callers get deep copies.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::{any_dict::element, stock::Stock};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::WeakRef;
@@ -141,7 +143,7 @@ fn trim(history: &Obj, channel: &StringName) {
             .call("_trim_channel", &[channel.to_variant()]);
         return;
     }
-    let Some(mut bucket) = bucket(history, channel) else {
+    let Some(bucket) = bucket(history, channel) else {
         return;
     };
     let cap = limit(history, channel).max(0) as usize;
@@ -161,7 +163,7 @@ fn trim_total(history: &Obj) {
     if cap <= 0 {
         return;
     }
-    let mut order = history.get("_order");
+    let order = history.get("_order");
     let count = order.to::<AnyArray>().len();
     for _ in cap as usize..count {
         let dropped = order.call("pop_front", &[]);
@@ -181,9 +183,9 @@ pub(super) fn append(history: &Obj, message: Obj) {
     if limit(history, &channel) <= 0 {
         return;
     }
-    let mut order = history.get("_order");
-    let mut bucket = bucket(history, &channel).unwrap_or_else(|| {
-        let mut fresh = order.call("duplicate", &[]);
+    let order = history.get("_order");
+    let bucket = bucket(history, &channel).unwrap_or_else(|| {
+        let fresh = order.call("duplicate", &[]);
         fresh.call("clear", &[]);
         history
             .get("_by_channel")
@@ -393,7 +395,7 @@ fn apply_voices(host: &Obj) {
 }
 fn set_roster(mut host: Obj, rows: AnyArray, you: i64) {
     host.set("you", &you.to_variant());
-    let mut roster = host.get("roster");
+    let roster = host.get("roster");
     roster.call("clear", &[]);
     for value in rows.iter_shared() {
         let Ok(row) = value.try_to::<AnyDictionary>() else {

@@ -1,4 +1,6 @@
 //! `GS2DController`: its ticks out of a frame's time, one tick, and the node put where the state is.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::Node2D;
 use godot::prelude::*;

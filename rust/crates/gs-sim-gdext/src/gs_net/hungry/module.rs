@@ -239,7 +239,7 @@ pub(super) fn eat_ratio(hunters: &Obj) -> f64 {
         .map_or(1.25, |rules| num(&rules, "eat_ratio"))
 }
 pub(super) fn hunt(mut hunters: Obj, delta: f64) {
-    let (Some(world), Some(mut spawner), Some(mut director), Some(wrapper)) = (
+    let (Some(world), Some(spawner), Some(director), Some(wrapper)) = (
         obj(&hunters, "world"),
         obj(&hunters, "spawner"),
         obj(&hunters, "director"),
@@ -353,7 +353,7 @@ pub(super) fn hunt(mut hunters: Obj, delta: f64) {
     for id in ids.iter_shared() {
         hunters.emit_signal("hunter_changed", std::slice::from_ref(&id));
     }
-    let mut live = hunters.get("_hunters");
+    let live = hunters.get("_hunters");
     for id in ids.iter_shared() {
         if rows
             .get(&id)

@@ -155,18 +155,7 @@ names!(Keys {
     spawns,
     tick,
     // The stats and the noise.
-    board = "_board",
-    emit,
-    expires_at,
-    extent,
     feed,
-    id,
-    kind,
-    made_at,
-    next_id = "_next_id",
-    owner,
-    position,
-    radius,
     stats,
 });
 
@@ -530,13 +519,13 @@ impl Walk {
             progress.call(&k.report_shot, std::slice::from_ref(shot));
             return;
         }
-        let files = (shot
+        let files = shot
             .try_to::<Gd<Object>>()
             .ok()
             .and_then(|shot| shot.get(&k.penetrations).try_to::<AnyArray>().ok())
             .is_some_and(|walls| !walls.is_empty())
             && alive::<Object>(progress, &k.feed).is_some()
-            && alive::<Object>(progress, &k.stats).is_some());
+            && alive::<Object>(progress, &k.stats).is_some();
         if files {
             report_shot(progress, shot)
         }

@@ -2,7 +2,6 @@
 use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter, bits_for_step};
 use crate::snapshot::{to_value, to_variant};
 use crate::stock::Stock;
-use godot::classes::Resource;
 use godot::prelude::*;
 use gs_sim_snapshot::{Decl, Kind, Reader, Writer, to_int};
 

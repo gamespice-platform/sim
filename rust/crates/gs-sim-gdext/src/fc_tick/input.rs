@@ -16,8 +16,8 @@ const AIM: i64 = 1 << 8;
 const KEYS_READ: i64 = DROP | USE | AIM;
 
 names!(Keys {
-    is_authority, knives, weapon_drops, rules, auto_pickup, count, buttons, input_idle, input_held, windup, drop_held,
-    use_held, use_retry, keys_idle, keys_ran, input, charge_of, input_fast, wiring = "FcWeaponDropWiring",
+    is_authority, knives, weapon_drops, rules, auto_pickup, buttons, input_idle, input_held, windup, drop_held,
+    use_held, use_retry, keys_idle, keys_ran, input_fast, wiring = "FcWeaponDropWiring",
 });
 
 thread_local! {

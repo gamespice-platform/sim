@@ -1,5 +1,7 @@
 //! The main thread packs a world's contacts once per version. Workers read the same
 //! snapshot, with contact views resolved only for the rows they actually see.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Os;
 use godot::prelude::*;
@@ -497,7 +499,7 @@ pub(crate) fn route(world: &Obj, from: Vector3, to: Vector3, team: i64) -> Optio
     let mut rides = PackedInt32Array::new();
     rides.resize(points.len());
     rides.fill(-1);
-    Some(vdict! {"points": &points, "rides": &rides}.to_variant())
+    Some(vdict! {"points" => &points, "rides" => &rides}.to_variant())
 }
 
 pub(crate) fn ladder(world: &Obj, ride: i32) -> Option<Variant> {
@@ -511,10 +513,7 @@ pub(crate) fn ladder(world: &Obj, ride: i32) -> Option<Variant> {
         return Some(VarDictionary::new().to_variant());
     }
     let links = hook.object()?;
-    if !LINKS.extends(&links)
-        || LINKS.own(&links) != 0
-        || hook.method_name()? != StringName::from("ladder_of")
-    {
+    if !LINKS.extends(&links) || LINKS.own(&links) != 0 || hook.method_name()? != "ladder_of" {
         return None;
     }
     let rows = links.get("ladders").try_to::<Array<VarDictionary>>().ok()?;

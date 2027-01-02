@@ -1,4 +1,6 @@
 //! Draw the menu gradients and the 2D avatar pieces on their owning canvas.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use godot::classes::{Control, IControl, INode2D, Node2D, Texture2D};
 use std::f32::consts::TAU;

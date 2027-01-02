@@ -1,4 +1,6 @@
 //! Weapon grip and support hand placement, including the running fist and magazine hand.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::MeshInstance3D;
 use godot::prelude::*;
 
@@ -39,6 +41,7 @@ struct Reach {
     fore_radius: f32,
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn place(
     mut arms: Gd<Node3D>,
     grip: Vector3,
@@ -96,6 +99,7 @@ impl GSSimAwArms {
     }
 
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn reach_arms(
         this: Gd<Self>,
         grip: Vector3,

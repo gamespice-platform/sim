@@ -1,5 +1,7 @@
 //! Packed contacts are published once per tick. Only contacts a reader actually asks for
 //! are written onto their persistent views. Several brains can ask for a row at once.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
@@ -54,6 +56,7 @@ type Table = Gd<GSSimBotContactTable>;
 #[godot_api]
 impl GSSimBotContactTable {
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     pub(crate) fn take(
         mut this: Table,
         version: i64,

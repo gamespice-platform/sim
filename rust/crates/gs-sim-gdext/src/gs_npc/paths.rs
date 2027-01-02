@@ -14,7 +14,6 @@ names!(Keys {
     queries = "_queries",
     goals = "_goals",
     filters = "_filters",
-    query_class = "_query_class",
     filter_class = "_filter_class",
     nav,
     limits,

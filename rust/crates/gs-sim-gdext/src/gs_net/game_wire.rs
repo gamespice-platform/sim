@@ -1,5 +1,7 @@
 //! Reliable GameSpice Game messages. The registry and a direct write/read
 //! use the same codecs. Subclasses can still override the public wire hooks.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter, write_text};
 use crate::{
     net_glue::{fail, fail_with, flag, success, whole},

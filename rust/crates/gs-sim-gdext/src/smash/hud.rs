@@ -249,7 +249,7 @@ fn score(hud: &mut Obj, game: &mut Obj) {
     else {
         return;
     };
-    let args = vdict! {"up":up,"left":alive,"sides":sides};
+    let args = vdict! {"up" => up,"left" => alive,"sides" => sides};
     let line = texts
         .call(
             "t",

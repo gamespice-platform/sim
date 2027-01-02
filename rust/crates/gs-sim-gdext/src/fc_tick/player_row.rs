@@ -1,5 +1,7 @@
 //! The resident row's lifetime follows a player's motor and health node. Only a changed
 //! roster is rebound. Signals write directly into the table between roster changes.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -279,6 +281,7 @@ fn signals(row: &Row, health: Option<Obj>, arsenal: Option<Obj>, on: bool, k: &K
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn bind(
     row: &mut Row,
     mut table: Table,

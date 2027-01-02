@@ -1,4 +1,6 @@
 //! Immediate gag and double-tap mute share the voice manager's speaker state.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{manager, object};
 use crate::stock::Stock;
 use godot::classes::{Engine, INode, InputEvent, Node, Time};

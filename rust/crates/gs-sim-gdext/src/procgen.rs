@@ -3,6 +3,8 @@
 //! number from the step's stream, which is left where the last draw put it.
 //!
 //! A step answers nothing when it worked, or `[message, detail]` when it refuses the map.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::random::unit_at;
 use godot::builtin::AnyArray;
@@ -109,7 +111,7 @@ fn kind_of(marker: &VarDictionary) -> String {
 }
 
 fn mark(doc: &Obj, kind: &str, (x, y): steps::Cell, room: Option<usize>) {
-    let mut marker = vdict! { "kind": kind, "cell": Vector2i::new(x, y) };
+    let mut marker = vdict! { "kind" => kind, "cell" => Vector2i::new(x, y) };
     if let Some(room) = room {
         marker.set("room", room as i64);
     }
@@ -445,7 +447,7 @@ impl INode for GSSimProcgenRunnerNode {
             }
             let name = step.get("step_name");
             runner.emit_signal("step_started", vslice![name, index, steps.len() as i64]);
-            let stream = root.call("stream", &[name.clone()]);
+            let stream = root.call("stream", std::slice::from_ref(&name));
             let Ok(mut result) = step
                 .call("apply", vslice![doc, stream])
                 .try_to::<Gd<Object>>()

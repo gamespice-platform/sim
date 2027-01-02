@@ -1,5 +1,7 @@
 //! A command's layout and override checks are made once per script. A derived
 //! reader or writer keeps control of the corresponding side of the wire.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use std::cell::Cell;
 
 use super::{GSSimInputRead, GSSimInputWire, GSSimNetReader, GSSimNetWriter, Kind, Obj};
@@ -113,8 +115,8 @@ pub(super) fn describe(input: &Obj, script: &Gd<Script>, mut report: Option<&mut
     if let Some(owner) = report.as_deref_mut() {
         owner.set("layout", &layout.to_variant());
         owner.set("names", &names.to_variant());
-        let mut paths = owner.get("_paths");
-        let mut heads = owner.get("_heads");
+        let paths = owner.get("_paths");
+        let heads = owner.get("_heads");
         for name in names.as_slice() {
             paths.call("append", vslice![NodePath::from(name)]);
             if !name.is_empty() {

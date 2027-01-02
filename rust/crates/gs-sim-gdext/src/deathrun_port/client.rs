@@ -1,5 +1,7 @@
 //! Deathrun draws the same course time and player interpolation on each frame. The spectator
 //! camera takes precedence over the local eye. The gun uses the actual command sent this tick.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Names, Obj};
 use crate::game_frame::{num, obj};
 use crate::gs_weapon::{aw_view, zee::aim};

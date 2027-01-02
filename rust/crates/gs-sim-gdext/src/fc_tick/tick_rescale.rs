@@ -50,7 +50,7 @@ fn each(table: &Variant, change: impl Fn(&Variant) -> Variant) {
         return;
     };
     for key in keys.iter_shared() {
-        let value = change(&table.call("get", &[key.clone()]));
+        let value = change(&table.call("get", std::slice::from_ref(&key)));
         table.call("set", &[key, value]);
     }
 }

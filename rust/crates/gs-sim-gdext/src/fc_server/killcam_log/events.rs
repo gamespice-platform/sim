@@ -18,6 +18,7 @@ static SHOTS: Stock = Stock::new("fc_killcam_shots.gd", &["take", "play_shot", "
 #[godot_api(secondary)]
 impl GSSimFcKillcamLog {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn replay_event(
         &self,
         player: Obj,
@@ -56,6 +57,7 @@ impl GSSimFcKillcamLog {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn replay_row(
         mut player: Obj,
         a: AnyArray,

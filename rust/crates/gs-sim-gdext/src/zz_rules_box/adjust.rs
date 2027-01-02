@@ -92,7 +92,7 @@ fn record(team: &mut Obj, player: &Obj, amount: f64, time: f64) {
         return;
     };
     let id = player.get("player_id");
-    let mut ledger = dict(team, "_ledger");
+    let ledger = dict(team, "_ledger");
     let mut rows = ledger
         .get(&id)
         .and_then(|v| v.try_to::<VarArray>().ok())
@@ -115,7 +115,7 @@ fn record(team: &mut Obj, player: &Obj, amount: f64, time: f64) {
         ("team_damage_vote", "_voted_at"),
     ] {
         let limit = num(&config, threshold);
-        let mut times = dict(team, history);
+        let times = dict(team, history);
         let last = times.get(&id).map_or(f64::NEG_INFINITY, |v| float(&v));
         if limit <= 0. || total < limit || time - last < window {
             continue;
@@ -152,7 +152,7 @@ fn team_hit(game: &mut Obj, shot: &mut Obj) {
     if reflects(&mut team, &by) {
         let victim_now = shot.get("attacker");
         shot.set("victim", &victim_now);
-        let mut context = dict(shot, "context");
+        let context = dict(shot, "context");
         context.set("why", &StringName::from("reflected"));
         context.set("reflected_from", &victim.get("entity_id"));
     }

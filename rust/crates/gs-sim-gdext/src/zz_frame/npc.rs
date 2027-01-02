@@ -91,7 +91,7 @@ fn enter(world: &mut Obj, key: i64, kind: StringName, variant: i64, body: Option
         world.call("add_zombie", vslice![key, kind, variant, body]);
         return;
     }
-    let mut rows = dict(world, "_zombies");
+    let rows = dict(world, "_zombies");
     let Some(mut body) = body else { return };
     if rows.contains_key(key) {
         return;

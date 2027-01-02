@@ -255,6 +255,7 @@ fn grow_dot(weapon: &Model, holder: &Model, aim: Transform3D) {
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn measured(
     fit: &mut Gd<Script>,
     art: &Obj,

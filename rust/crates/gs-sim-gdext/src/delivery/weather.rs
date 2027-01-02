@@ -96,7 +96,7 @@ pub(super) fn refresh(game: &mut Obj, force: bool) {
     let storm = num(&config, "storm_chance");
     let fog = num(&config, "fog_chance");
     let documents = dict(game, "documents");
-    let mut weather = dict(game, "weather");
+    let weather = dict(game, "weather");
     let forced = game.get("forced_weather").to::<VarDictionary>();
     for (id, value) in dict(game, "routes").iter_shared() {
         let Ok(mut road) = value.try_to::<Obj>() else {
@@ -149,6 +149,7 @@ impl GSSimDeliveryTick {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn zone_weather(
         seed: i64,
         zone_id: GString,

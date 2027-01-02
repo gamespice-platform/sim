@@ -1,4 +1,6 @@
 //! Hungario's visible arena, food, hunters, riders and beacon layers.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, flag, monster, monsters, num, obj, whole};
 use crate::hunger_canvas::GSSimHungerCanvas;
 use crate::hunger_level::GSSimHungerLevel;

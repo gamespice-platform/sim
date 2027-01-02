@@ -237,7 +237,7 @@ fn instances(parts: &[Part]) -> Option<Gd<MultiMeshInstance3D>> {
 }
 
 fn flip(indices: &mut [i32]) {
-    for tri in indices.chunks_exact_mut(3) {
+    for tri in indices.as_chunks_mut::<3>().0 {
         tri.swap(1, 2);
     }
 }
@@ -285,7 +285,7 @@ impl Surface {
             .get(TANGENT)
             .and_then(|v| v.try_to::<PackedFloat32Array>().ok())
         {
-            for row in tangents.as_mut_slice().chunks_exact_mut(4) {
+            for row in tangents.as_mut_slice().as_chunks_mut::<4>().0 {
                 let t = (xf.basis * Vector3::new(row[0], row[1], row[2])).normalized_or_zero();
                 row[0] = t.x;
                 row[1] = t.y;
@@ -607,7 +607,7 @@ impl GSSimMapPropBatch {
         collect(node, xf, &mut collected);
         collected
             .into_iter()
-            .map(|part| vdict! {"mi":&part.mi,"xf":part.xf}.to_variant())
+            .map(|part| vdict! {"mi" => &part.mi,"xf" => part.xf}.to_variant())
             .collect()
     }
 

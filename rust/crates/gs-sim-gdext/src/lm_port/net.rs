@@ -1,5 +1,7 @@
 //! `GSSimLookAtMeNet`: Look At Me's bridge tick on both ends and one predicted player's step (`LmNetBridge`,
 //! `LmPlayerNet`).
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 pub(crate) mod events;
 use super::look::GSSimLookAtMeLook;
@@ -269,14 +271,14 @@ impl GSSimLookAtMeNet {
         packet.set("tick", &tick.to_variant());
         packet.set("delta", &dt.to_variant());
         packet.set("move", &command.to_variant());
-        if let Some(mut inputs) = m::local_inputs(&mut net) {
+        if let Some(mut inputs) = m::local_inputs(&net) {
             crate::gs_net::input_path::keep(&mut inputs, &packet);
         }
         if let Some(mut mine) = m::mine(&bridge, "local_key") {
             mine.set("last_move", &command.to_variant());
         }
         if let Some(mut out) = m::held(&bridge, "link") {
-            link.send(&mut net, &mut out, &packet, copies);
+            link.send(&net, &mut out, &packet, copies);
         }
         if m::int(&bridge, "_client_ticked_for") != tick {
             bridge.set("_client_ticked_for", &tick.to_variant());

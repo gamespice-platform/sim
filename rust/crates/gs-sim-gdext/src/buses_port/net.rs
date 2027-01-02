@@ -254,7 +254,7 @@ impl GSSimBusesNet {
         packet.set("delta", &dt.to_variant());
         packet.set("move", &command.to_variant());
         // Into the local history before predicting: reconciliation replays it.
-        if let Some(mut inputs) = m::local_inputs(&mut net) {
+        if let Some(mut inputs) = m::local_inputs(&net) {
             crate::gs_net::input_path::keep(&mut inputs, &packet);
         }
         if let Some(mut mine) = m::mine(&bridge, "local_player_id") {
@@ -265,7 +265,7 @@ impl GSSimBusesNet {
             }
         }
         if let Some(mut out) = m::held(&bridge, "link") {
-            link.send(&mut net, &mut out, &packet, copies);
+            link.send(&net, &mut out, &packet, copies);
         }
         // One predicted player, and nothing else: crates and buses are drawn from snapshots.
         if m::int(&bridge, "_client_ticked_for") != tick {

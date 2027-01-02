@@ -112,10 +112,8 @@ pub(super) fn receive(kind: i64, r: &mut Reader, game: &Obj) {
                 crate::gs_net::drop_mirror::settled(&mut drops, id, at);
             }
         }
-        28 => {
-            if !r.exhausted {
-                crate::gs_net::drop_mirror::removed(&mut drops, id);
-            }
+        28 if !r.exhausted => {
+            crate::gs_net::drop_mirror::removed(&mut drops, id);
         }
         _ => {}
     }

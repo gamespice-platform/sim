@@ -1,5 +1,7 @@
 //! File and shared-cache wire formats. A layered store's asynchronous local and
 //! remote calls still resume through its await points.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, Script, Stock, fail, field, now, obj, record, success, table};
 use godot::classes::{DirAccess, FileAccess, Json, RefCounted};
 use godot::prelude::*;

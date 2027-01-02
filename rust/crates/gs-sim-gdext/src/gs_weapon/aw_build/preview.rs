@@ -172,7 +172,7 @@ fn tick(preview: &mut Preview, callback: &Callable) {
             continue;
         }
         if let Some(art) = path_of(&rows, &id) {
-            if DisplayServer::singleton().get_name().to_string() == "headless" {
+            if DisplayServer::singleton().get_name() == "headless" {
                 texture(preview, &id);
                 break;
             }

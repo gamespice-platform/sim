@@ -79,13 +79,11 @@ impl GSSimFcInbox {
         let mut probe = Probe::new(probe);
         if let (Some(predictor), Some(before)) = (held::<Object>(&net, &k.predictor), before)
             && self.replays(&net) != Some(before)
-        {
-            if let Ok(native) = predictor
+            && let Ok(native) = predictor
                 .get("_native")
                 .try_to::<Gd<crate::predict::GSSimPredictor>>()
-            {
-                probe.count("replay_n", native.bind().last_replay_ticks().to_variant());
-            }
+        {
+            probe.count("replay_n", native.bind().last_replay_ticks().to_variant());
         }
         probe.add("snapshot", since);
         received

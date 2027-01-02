@@ -119,10 +119,11 @@ fn numbers(given: &Variant, kind: i64) -> [f64; 9] {
 /// The command object a script hook is handed.
 fn given_object(chassis: &mut Obj, given: &Variant, kind: i64) -> Variant {
     let made = object(chassis, given);
-    if given.try_to::<Obj>().is_err() && matches!(kind, JET | HELI) {
-        if let Ok(mut cmd) = made.try_to::<Obj>() {
-            cmd.set("throttle", &(-1.0).to_variant());
-        }
+    if given.try_to::<Obj>().is_err()
+        && matches!(kind, JET | HELI)
+        && let Ok(mut cmd) = made.try_to::<Obj>()
+    {
+        cmd.set("throttle", &(-1.0).to_variant());
     }
     made
 }

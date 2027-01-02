@@ -109,7 +109,7 @@ pub(super) fn carry(
     body.set("_poser", &Variant::nil());
     let mut holder = part.get("body").to::<Body>();
     let inverse = holder.get_global_transform().affine_inverse();
-    let mut offsets = part.get("bone_offsets").to::<AnyArray>();
+    let offsets = part.get("bone_offsets").to::<AnyArray>();
     let mut roles = Vec::new();
     for &bone in bones {
         offsets.push(&(inverse * cloud.world[bone as usize]).to_variant());
@@ -143,7 +143,7 @@ pub(super) fn carry(
     }
     if holder.is_class("RigidBody3D") {
         if reshape {
-            for mut child in holder.get_children().iter_shared() {
+            for child in holder.get_children().iter_shared() {
                 if child.is_class("CollisionShape3D") {
                     holder.remove_child(&child);
                     child.free();

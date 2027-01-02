@@ -18,15 +18,15 @@ names! {
     _eye_view_body, _killview_eye_killer, _view_reads_only, _muzzle_of_entity, _on_launched, _on_knocked,
     _on_detonated, _on_thrown, _stop_death_eyes, _new_free_cam, mouse_drives_view,
     // The game and gs-spectate.
-    projectiles, spectate, manager, map_io, is_spectating, is_roaming, can_roam, camera_for, view, mode,
-    target, move_free, camera_world, camera_mask, position, look, step, transform,
+    projectiles, spectate, manager, map_io, is_spectating, view, mode,
+    target, camera_world, camera_mask, position,
     // The projectile layer.
     muzzle_of, launched, knocked, detonated,
     // The player.
     player_id, camera, body_mesh, controller, tunables, mouse_sensitivity, weapons, view_model,
     // The HUD, the death eyes, the prompt and the helpers.
-    drop_click_notice, roam_hint, use_hint, blood_dead, running, pose, headshot, aim_from, r#use, in_reach,
-    clip, pickup_view, fc_replay_camera,
+    drop_click_notice, roam_hint, use_hint, blood_dead, pose, headshot, r#use,
+    pickup_view, fc_replay_camera,
 }
 
 thread_local! {

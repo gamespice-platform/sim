@@ -79,7 +79,7 @@ fn handler(boxes: &mut Obj, effect: &StringName) -> Option<Obj> {
         return as_obj(&boxes.call("_handler", vslice![*effect]));
     }
     let key = GString::from(effect);
-    let mut handlers = dict(boxes, "_handlers");
+    let handlers = dict(boxes, "_handlers");
     if let Some(v) = handlers.get(&key) {
         return as_obj(&v);
     }
@@ -275,11 +275,10 @@ fn start(
         if crate::zz_own::says_again(handler, &["on_stack"]) {
             handler.clone().call("on_stack", vslice![*boxes, *fx]);
         }
-    } else if once::start(boxes, game, handler, fx, ctx, &id, &mut data) {
-        return;
-    } else if simple(boxes, game, handler, fx, ctx, &id, &mut data) {
-        return;
-    } else if crate::zz_own::says_again(handler, &["on_start"]) {
+    } else if !once::start(boxes, game, handler, fx, ctx, &id, &mut data)
+        && !simple(boxes, game, handler, fx, ctx, &id, &mut data)
+        && crate::zz_own::says_again(handler, &["on_start"])
+    {
         handler.clone().call("on_start", vslice![*boxes, *fx, *ctx]);
     }
 }

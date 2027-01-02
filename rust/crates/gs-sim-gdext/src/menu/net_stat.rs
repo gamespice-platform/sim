@@ -1,4 +1,6 @@
 //! Live network and frame statistics. A long frame closes one bucket.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod clock;
 mod paint;
 use crate::{
@@ -234,7 +236,7 @@ fn push(panel: &mut Gd<Control>, mut meter: Option<Obj>) {
         set(&mut o, "_base_pin", p);
         set(&mut o, "_base_pout", q);
     }
-    let bucket = vdict! {"in":&arrived,"out":&departed,"pin":pin,"pout":pout,"frame_ms":worst.get(0).unwrap_or_default() as f64/1000.,"parts":&worst,"rtt":rtt,"fresh":fresh};
+    let bucket = vdict! {"in" => &arrived,"out" => &departed,"pin" => pin,"pout" => pout,"frame_ms" => worst.get(0).unwrap_or_default() as f64/1000.,"parts" => &worst,"rtt" => rtt,"fresh" => fresh};
     buckets.push(&bucket);
     let capacity = int(&o, "_capacity").max(1);
     while buckets.len() > capacity as usize {
@@ -265,12 +267,12 @@ fn push(panel: &mut Gd<Control>, mut meter: Option<Obj>) {
         .map(|mut clock| clock.bind_mut().summary(1.))
         .unwrap_or_default();
     let rs = RenderingServer::singleton();
-    let mut f = vdict! {"connected":meter.is_some(),"fps":&clock.get_or_nil("fps"),"frame_ms":&clock.get_or_nil("mean_ms"),
-    "clock":&clock,"draw_calls":rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME) as i64,
-    "objects":rs.get_rendering_info(RenderingInfo::TOTAL_OBJECTS_IN_FRAME) as i64,
-    "primitives":rs.get_rendering_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME) as i64,
-    "pixels_3d":pixels(panel),"in_rate":sums[0]/seconds,"out_rate":sums[1]/seconds,
-    "in_pps":sums[2]/seconds,"out_pps":sums[3]/seconds};
+    let mut f = vdict! {"connected" => meter.is_some(),"fps" => &clock.get_or_nil("fps"),"frame_ms" => &clock.get_or_nil("mean_ms"),
+    "clock" => &clock,"draw_calls" => rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME) as i64,
+    "objects" => rs.get_rendering_info(RenderingInfo::TOTAL_OBJECTS_IN_FRAME) as i64,
+    "primitives" => rs.get_rendering_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME) as i64,
+    "pixels_3d" => pixels(panel),"in_rate" => sums[0]/seconds,"out_rate" => sums[1]/seconds,
+    "in_pps" => sums[2]/seconds,"out_pps" => sums[3]/seconds};
     prediction(&mut o, &mut f);
     if let Some(m) = meter.as_ref() {
         f.set("transport", &name);
@@ -407,7 +409,7 @@ fn prediction(o: &mut Obj, fig: &mut VarDictionary) {
     let earlier = then.at(1).to::<VarDictionary>();
     let per =
         |key: &str| (float(&current.get_or_nil(key)) - float(&earlier.get_or_nil(key))) / seconds;
-    fig.set("net",&vdict!{"snapshots":per("snapshots"),"snapshot_ms":per("snapshot_usec")/1000.,
-        "reconciles":per("reconciles"),"reconcile_ms":per("reconcile_usec")/1000.,
-        "replayed":per("replayed_ticks"),"predict_ms":per("predict_usec")/1000.,"lead":&current.get_or_nil("lead_ticks")});
+    fig.set("net",&vdict!{"snapshots" => per("snapshots"),"snapshot_ms" => per("snapshot_usec")/1000.,
+        "reconciles" => per("reconciles"),"reconcile_ms" => per("reconcile_usec")/1000.,
+        "replayed" => per("replayed_ticks"),"predict_ms" => per("predict_usec")/1000.,"lead" => &current.get_or_nil("lead_ticks")});
 }

@@ -1,5 +1,7 @@
 //! Prop Hunt's authority or offline turn. The movement pass sees the pending
 //! disguise requests before the guns, toys, reveals, taunts and match clock.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 pub(crate) mod blast;
 pub(crate) mod clock;
 mod death;
@@ -360,7 +362,7 @@ fn step(game: &mut Obj, delta: f64) {
     if !playable && whole(game, "phase") == 0 {
         return;
     }
-    if let Some(mut matched) = obj(game, "match_node") {
+    if let Some(matched) = obj(game, "match_node") {
         #[cfg(feature = "rank")]
         crate::match_tick::tick(&matched, tick);
         #[cfg(not(feature = "rank"))]

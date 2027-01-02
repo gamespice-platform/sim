@@ -336,7 +336,7 @@ fn blast(game: &mut Obj, at: Vector3, radius: f64, amount: f64, force: f64, by: 
         damage.set("tick", &game.get("_tick"));
         damage.set(
             "context",
-            &vdict! {"why":&StringName::from("blast")}.to_variant(),
+            &vdict! {"why" => &StringName::from("blast")}.to_variant(),
         );
         crate::gs_combat::direct::apply(&mut combat, damage);
         let velocity = state.get("velocity").to::<Vector3>()

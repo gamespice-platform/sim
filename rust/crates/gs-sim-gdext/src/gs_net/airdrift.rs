@@ -1,5 +1,7 @@
 //! AirDrift sends a neutral move during a map transfer, keeps the prior view
 //! angles, and excludes the transfer from both prediction and the input history.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     game_io,
     game_link::{Route, send},
@@ -263,7 +265,7 @@ fn ensure(mut bridge: Obj, tick: i64) {
     if whole(&bridge, "_game_ticked_for") == tick {
         return;
     }
-    let Some(mut game) = obj(&bridge, "game") else {
+    let Some(game) = obj(&bridge, "game") else {
         return;
     };
     bridge.set("_game_ticked_for", &tick.to_variant());
@@ -353,7 +355,7 @@ fn timers(mut bridge: Obj, tick: i64) {
     if whole(&bridge, "_timers_fed_for") == tick {
         return;
     }
-    let Some(mut game) = obj(&bridge, "game") else {
+    let Some(game) = obj(&bridge, "game") else {
         return;
     };
     bridge.set("_timers_fed_for", &tick.to_variant());

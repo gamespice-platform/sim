@@ -63,10 +63,8 @@ names!(Keys {
     pg_box,
     pg_npc_id,
     picked,
-    pickup_radius_for,
     player_id,
     players,
-    players_in_reach,
     projectiles,
     reach,
     rules,
@@ -74,7 +72,6 @@ names!(Keys {
     spawner,
     spawns,
     state,
-    take_for,
     target,
     toys,
     used,
@@ -234,7 +231,7 @@ fn takers(k: &Keys, layer: &Gd<Object>, lift: f64) -> Vec<Variant> {
     }
     let game = alive::<Object>(layer, &k.game);
     let rules = alive::<Object>(&drops, &k.rules);
-    let (Some(game), Some(mut rules)) = (game, rules) else {
+    let (Some(game), Some(rules)) = (game, rules) else {
         return Vec::new();
     };
     let players = read_dict(&game, &k.players);

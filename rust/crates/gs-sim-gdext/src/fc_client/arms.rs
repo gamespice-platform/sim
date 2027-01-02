@@ -19,7 +19,7 @@ names! {
     // The host.
     arms, body, camera, fallback, _depth, draw_at_gun_depth,
     // The rig, its figure and its hands.
-    look, _build_stage, _arms, _skeleton, _hands, _mesh, tick,
+    look, _build_stage, _arms, _skeleton, _hands, _mesh,
     // The view model.
     view_layer,
     // The cuff script.
@@ -169,7 +169,7 @@ impl GSSimFcArms {
         };
         let n = NAMES.with(Rc::clone);
         let host: Script = host.upcast();
-        let Some(mut arms) = field::<Script>(&host, &n.arms) else {
+        let Some(arms) = field::<Script>(&host, &n.arms) else {
             return true;
         };
         let model = model_of(&host);
@@ -184,10 +184,10 @@ impl GSSimFcArms {
         };
         let camera =
             field::<Script>(&host, &n.body).and_then(|body| field::<Script>(&body, &n.camera));
-        if let Some(mut fallback) = field::<Script>(&host, &n.fallback) {
-            if !fallback::tick(&mut fallback, &arms, &model, &camera, depth) {
-                return false;
-            }
+        if let Some(mut fallback) = field::<Script>(&host, &n.fallback)
+            && !fallback::tick(&mut fallback, &arms, &model, &camera, depth)
+        {
+            return false;
         }
         // Not while dead: a tick counts as a drawn frame, so the next life's first grip would be eased in from the dead
         // hand's pose.

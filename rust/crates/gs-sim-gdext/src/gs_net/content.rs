@@ -1,4 +1,6 @@
 //! Profile discovery keeps tier precedence independent of directory enumeration order.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::classes::{DirAccess, FileAccess, Os, RefCounted, Script};
 use godot::prelude::*;
@@ -275,10 +277,7 @@ fn listing(set: &mut Obj) -> PackedStringArray {
                 }
             }
             for child in DirAccess::get_directories_at(&dir).as_slice() {
-                if paths(&dir, child)[1..]
-                    .iter()
-                    .any(|file| FileAccess::file_exists(file))
-                {
+                if paths(&dir, child)[1..].iter().any(FileAccess::file_exists) {
                     found.insert(child.to_string());
                 }
             }

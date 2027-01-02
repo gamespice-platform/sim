@@ -50,11 +50,11 @@ names!(Keys {
     native_timers, place_calls, place_rows, place_moved,
     profile,
     // The motor batch.
-    add, reserve, native, roster_flags, answered, told, finish, skip, ready_to, count_lane,
+    add, reserve, roster_flags, answered, finish, skip, ready_to,
     // The event table.
-    slots_ready, mark_side, native_table, derive, clear, ints, side, row_count, count,
+    ints, side, row_count, count,
     // The controller.
-    controller, begin_tick, end_tick, dispatch_events, motor, state, current_command, tunables, drive,
+    controller, begin_tick, end_tick, motor, state, current_command, tunables, drive,
     started = "_started",
     before_surface = "_before_surface",
     external_velocity = "_external_velocity",
@@ -937,7 +937,7 @@ impl Pass<'_> {
 
     /// A lane's whole tick in one pass of the roster tick; its LANE_ bits, `None` when it may not be offered.
     fn walk(&mut self, delta: f64) -> Option<i64> {
-        let k = self.k;
+        let _k = self.k;
         if !self.slots || !self.flat {
             return None;
         }
@@ -1104,7 +1104,7 @@ impl GSSimControllerBatch {
     fn pass(
         &self,
         roster: Object3,
-        mut batch: Object3,
+        batch: Object3,
         mut events: Object3,
         tick: i64,
     ) -> Option<Pass<'_>> {

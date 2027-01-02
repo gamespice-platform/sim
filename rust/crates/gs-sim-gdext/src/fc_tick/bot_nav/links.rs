@@ -178,7 +178,7 @@ fn ladders(world: &mut Obj, nav: &mut Obj, start: i64) -> bool {
         set(&mut links, "drops", false);
         let mut rows = Array::<VarDictionary>::new();
         for bounds in boxes.iter_shared() {
-            rows.push(&vdict! {"box":bounds});
+            rows.push(&vdict! {"box" => bounds});
         }
         set(&mut links, "ladders", rows);
         set(world, "_ladder_join", links.clone());

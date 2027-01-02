@@ -60,7 +60,7 @@ fn swimmable(game: &Obj, material: &Variant) -> bool {
     let Ok(surface_of) = game.get("_surface_of").try_to::<Callable>() else {
         return false;
     };
-    let swims = object(&surface_of.call(&[material.clone()]))
+    let swims = object(&surface_of.call(std::slice::from_ref(material)))
         .is_some_and(|s| flag(&s, "liquid") && real(&s, "density") <= SWIM_DENSITY);
     KNOWN.with_borrow_mut(|known| known.insert(id, swims));
     swims
@@ -257,7 +257,7 @@ fn senses(
         if rows.booleanize() {
             let candidates = game.get("npc_candidates_all");
             let count = crate::net_glue::len(&candidates);
-            look(&mut senses, &rows, candidates, now, count as i64);
+            look(&mut senses, &rows, candidates, now, count);
             rows.call("clear", &[]);
         }
     }
@@ -283,6 +283,7 @@ fn session_may_noclip(module: &Obj, player_id: &str) -> bool {
         .map_or(GString::from("noclip"), |config| {
             config.get("noclip_flag").stringify()
         });
+    let (cheats, root) = (GString::from("cheats"), GString::from("root"));
     wanted.is_empty()
         || session
             .get("permissions")
@@ -290,11 +291,7 @@ fn session_may_noclip(module: &Obj, player_id: &str) -> bool {
             .unwrap_or_default()
             .as_slice()
             .iter()
-            .any(|held| {
-                *held == wanted
-                    || *held == GString::from("cheats")
-                    || *held == GString::from("root")
-            })
+            .any(|held| *held == wanted || *held == cheats || *held == root)
 }
 
 fn read_table(of: &Obj, field: &str) -> Option<AnyDictionary> {

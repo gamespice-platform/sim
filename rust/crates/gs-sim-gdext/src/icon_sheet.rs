@@ -66,8 +66,8 @@ fn sprite(set: &mut Obj, key: &Variant) -> Option<Gd<Texture2D>> {
     let mut atlas = AtlasTexture::new_gd();
     atlas.set_atlas(&sheet);
     atlas.set_region(Rect2::new(
-        rect.position.cast_float(),
-        rect.size.cast_float(),
+        rect.position.to_vector2(),
+        rect.size.to_vector2(),
     ));
     cache.set(key, &atlas);
     Some(atlas.upcast())
@@ -109,7 +109,7 @@ fn silhouette(tex: &Gd<Texture2D>, tint: Color) -> Option<Gd<Texture2D>> {
     image.convert(Format::RGBA8);
     let mut pixels = image.get_data();
     let rgb = [tint.r, tint.g, tint.b].map(|c| (c.clamp(0., 1.) * 255.).round() as u8);
-    for pixel in pixels.as_mut_slice().chunks_exact_mut(4) {
+    for pixel in pixels.as_mut_slice().as_chunks_mut::<4>().0 {
         pixel[..3].copy_from_slice(&rgb);
         pixel[3] = (tint.a.clamp(0., 1.) * f32::from(pixel[3])).round() as u8;
     }

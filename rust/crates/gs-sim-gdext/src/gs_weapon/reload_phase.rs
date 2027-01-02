@@ -101,6 +101,7 @@ fn point(
         .map_or(Vector3::ZERO, |v| v.to())
         + offset
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn add(
     seq: &Obj,
     phase: StringName,
@@ -456,6 +457,7 @@ fn send(seq: &mut Obj, zee: bool) {
         seq.set("_composed", &ok.to_variant());
     }
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(super) fn compose(
     seq: &mut Obj,
     art: &Obj,
@@ -480,6 +482,7 @@ pub(super) fn compose(
     }
     stock(seq, Some(art), anchors, magazine, left, share, seconds, zee)
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn stock(
     seq: &mut Obj,
     art: Option<&Obj>,
@@ -640,6 +643,7 @@ fn stock(
 #[godot_api(secondary)]
 impl GSSimRigHooks {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn reload_compose(
         mut seq: Obj,
         art: Option<Obj>,
@@ -698,6 +702,7 @@ impl GSSimRigHooks {
         Plan::new(&mut seq, zee).magazine(part, pistol)
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn reload_add(
         seq: Obj,
         phase: StringName,

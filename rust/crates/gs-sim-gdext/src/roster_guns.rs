@@ -520,7 +520,7 @@ impl GSSimRosterGuns {
     }
 
     /// The slot `arsenal` has up; an overriding script answers for itself.
-    fn slot_up(&mut self, mut arsenal: Gd<Object>, is_stock: &Callable) -> Option<i64> {
+    fn slot_up(&mut self, arsenal: Gd<Object>, is_stock: &Callable) -> Option<i64> {
         let stock = arsenal.get_script().is_some_and(|s| {
             *self.stock.entry(s.instance_id()).or_insert_with(|| {
                 is_stock

@@ -335,7 +335,7 @@ fn accept(host: &mut Obj, mut tcp: Gd<StreamPeerTcp>) {
     } else {
         conn.set("stream", &tcp.to_variant());
     }
-    let mut connections = host.get("_conns");
+    let connections = host.get("_conns");
     if connections.call("size", &[]).to::<i64>() >= number(host, "max_connections") {
         add(host, "rejected");
         if let Some(mut factory) = field(host, "_response_script")
@@ -371,7 +371,7 @@ pub(crate) fn poll(host: &mut Obj) {
             accept(host, tcp);
         }
     }
-    let mut connections = host.get("_conns");
+    let connections = host.get("_conns");
     let mut at = 0;
     while at < connections.call("size", &[]).to::<i64>() {
         let Some(mut conn) = connections

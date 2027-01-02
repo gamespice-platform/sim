@@ -96,7 +96,7 @@ names!(Keys {
     gate_abilities = "_gate_abilities", repeat_command = "_repeat_command", accept_command = "_accept_command",
     pre = "_on_pre_simulate", post = "_on_post_simulate", consume = "_consume_external_velocity", place = "_publish",
     apply_collider = "_apply_collider", report_changes = "_report_changes", record_row = "_record_event_row",
-    early = "_emit_early_edges", late = "_emit_late_edges", step_up = "_step_up", turn = "_view_turn",
+    early = "_emit_early_edges", late = "_emit_late_edges",
     position_two_back = "_position_two_back", previous_state = "_previous_state", before_f = "_before_f",
     before_surface = "_before_surface", before_launches = "_before_launches", before_dashes = "_before_dashes",
     before_wall_jumps = "_before_wall_jumps", external_velocity = "_external_velocity", replaying = "_replaying",
@@ -123,7 +123,7 @@ names!(Keys {
     // A command.
     new, buttons, yaw, pitch, moved = "move",
     // The event table.
-    slots_ready, record_slot, mark_side, rows, side, row_count,
+    record_slot, rows, side, row_count,
     // The statistics.
     observe, ticks, jumps, perfect_jumps, measured_jumps, strafes, sync_measures, sync_hits, max_speed, max_jump_speed,
     speed_sum = "_speed_sum", last_strafe = "_last_strafe", last_yaw = "_last_yaw", had_yaw = "_had_yaw",
@@ -790,10 +790,8 @@ impl GSSimFpsControllerTick {
         let f = columns(&state, k)?;
         keep_before(c, &state, &motor, f.as_slice(), k);
         clock.lap(&self.laps, 0);
-        if own & PRE != 0 {
-            if !crate::walk_hooks::before(c, tick) {
-                let _ = c.call(&k.pre, &[tick.to_variant(), delta.to_variant()]);
-            }
+        if own & PRE != 0 && !crate::walk_hooks::before(c, tick) {
+            let _ = c.call(&k.pre, &[tick.to_variant(), delta.to_variant()]);
         }
         events_begin(c, &mut motor, own & PRE != 0);
         let replaying: bool = read(c, &k.replaying);
@@ -903,10 +901,8 @@ impl GSSimFpsControllerTick {
             watch(c, &state, &motor, delta);
         }
         clock.lap(&self.laps, 5);
-        if own & POST != 0 {
-            if !crate::walk_hooks::after(c, tick, delta) {
-                let _ = c.call(&k.post, &[tick.to_variant(), delta.to_variant()]);
-            }
+        if own & POST != 0 && !crate::walk_hooks::after(c, tick, delta) {
+            let _ = c.call(&k.post, &[tick.to_variant(), delta.to_variant()]);
         }
         if rows.is_none() {
             c.emit_signal(&k.simulated, &[tick.to_variant(), state.to_variant()]);

@@ -64,7 +64,7 @@ pub(super) fn speed(client: &mut Obj, me: &Obj) -> f64 {
     if CLIENT.own(client) & 8 != 0 {
         return client.call("_speed_of", vslice![*me]).to();
     }
-    let Some(mut truck) = obj(me, "truck") else {
+    let Some(truck) = obj(me, "truck") else {
         return 0.;
     };
     if client.get("_offline").booleanize() {

@@ -1,6 +1,8 @@
 //! `GSSimSampler`: gs-player-controller's device samplers (`GSFpsSampler`, `GSFpsTouchSampler`, `GSTpsSampler`).
 //! One call reads the local player's actions, folds the mouse in and fills the command. The scripts keep the
 //! bindings, the settings and the events between two samples.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;

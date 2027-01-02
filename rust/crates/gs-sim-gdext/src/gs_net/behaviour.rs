@@ -198,7 +198,7 @@ impl GSSimNetBehaviourNode {
         };
         let all = count(&script);
         loop {
-            if script.get_global_name() == StringName::from("GSNetBehaviour") {
+            if script.get_global_name() == "GSNetBehaviour" {
                 return all > count(&script);
             }
             if !script.is_class("GDScript") {
@@ -215,16 +215,13 @@ impl GSSimNetBehaviourNode {
         let mut behaviour = this.upcast::<Object>();
         let mut current = behaviour.get_script();
         let mut direct = false;
-        while let Some(mut script) = current {
+        while let Some(script) = current {
             if script.get_path().to_string().rsplit('/').next() == Some(file.to_string().as_str()) {
                 let own = script.get_script_method_list();
                 let all = behaviour.get_script().unwrap().get_script_method_list();
                 let count = |list: &Array<VarDictionary>, name: &str| {
                     list.iter_shared()
-                        .filter(|row| {
-                            row.get("name")
-                                .is_some_and(|n| n.stringify().to_string() == name)
-                        })
+                        .filter(|row| row.get("name").is_some_and(|n| n.stringify() == name))
                         .count()
                 };
                 direct = ["_net_apply_input", "_net_simulate"]

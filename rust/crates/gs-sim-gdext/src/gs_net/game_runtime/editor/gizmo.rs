@@ -1,4 +1,6 @@
 //! Projected edit handles and labels.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, camera, field, flag};
 use crate::stock::Stock;
 use godot::classes::{Camera3D, Control, Font, IControl, camera_3d::ProjectionType};

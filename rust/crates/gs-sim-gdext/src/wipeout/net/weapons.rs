@@ -88,10 +88,8 @@ pub(super) fn receive(wire: &mut Obj, kind: i64, r: &mut Reader, layer: Option<O
                 crate::gs_net::drop_mirror::settled(&mut drops, id, at);
             }
         }
-        GONE => {
-            if !r.exhausted {
-                crate::gs_net::drop_mirror::removed(&mut drops, id);
-            }
+        GONE if !r.exhausted => {
+            crate::gs_net::drop_mirror::removed(&mut drops, id);
         }
         _ => {}
     }

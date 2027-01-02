@@ -280,7 +280,8 @@ pub(crate) fn add_ride(nav: &mut Obj, from: Vector3, to: Vector3, id: i64, cost:
         );
         return;
     }
-    let mut ride = vdict! {"id":id,"from":from,"to":to,"cost":cost,"rid":Rid::Invalid};
+    let mut ride =
+        vdict! {"id" => id,"from" => from,"to" => to,"cost" => cost,"rid" => Rid::Invalid};
     rows(nav, "_rides").push(&ride);
     nav.set("_ride_graph", &Variant::nil());
     let map = map(nav);
@@ -404,7 +405,7 @@ fn step_edges(nav: &mut Obj, job: &mut VarDictionary, until: i64) -> bool {
     let first = number(job, "first_id");
     let mut id = first + number(job, "added");
     let cost = float(&job.get_or_nil("cost"));
-    for endpoints in edges.as_slice().chunks_exact(2) {
+    for endpoints in edges.as_slice().as_chunks::<2>().0 {
         add_ride(nav, endpoints[0], endpoints[1], id, cost);
         id += 1;
     }
@@ -490,7 +491,7 @@ fn jobs(nav: &Obj, links: &Obj) -> Rows {
         ("hops", 4000000, 800, 3.),
         ("stitches", 6000000, 600, 3.),
     ] {
-        let mut job = vdict! {"kind":&StringName::from(name),"first_id":id,"generation":generation,"added":0,"done":!navigation::live(nav),"limit":limit,"cost":cost};
+        let mut job = vdict! {"kind" => &StringName::from(name),"first_id" => id,"generation" => generation,"added" => 0,"done" => !navigation::live(nav),"limit" => limit,"cost" => cost};
         match name {
             "lifts" => job.set("rows", &lifts),
             "stitches" => {
@@ -528,7 +529,7 @@ pub(crate) fn step(links: &mut Obj, nav: &mut Obj, mut until: i64) -> bool {
         set(
             links,
             "_stepping",
-            vdict! {"joined":0,"off_mesh":0,"stranded":0},
+            vdict! {"joined" => 0,"off_mesh" => 0,"stranded" => 0},
         );
         links.get("off_mesh").call("clear", &[]);
         cursor = 0;
@@ -610,10 +611,10 @@ pub(crate) fn step(links: &mut Obj, nav: &mut Obj, mut until: i64) -> bool {
             let added = number(&job, "added");
             let kind = job.get_or_nil("kind").stringify();
             stats.set(&kind, added);
-            if kind == GString::from("drops") {
+            if kind == "drops" {
                 set(links, "dropped", added);
             }
-            if kind == GString::from("hops") {
+            if kind == "hops" {
                 set(links, "hopped", added);
             }
             if !pending.is_empty() && past(until) {
@@ -683,7 +684,7 @@ fn teleport(nav: &mut Obj, links: &Obj, stats: &mut VarDictionary, index: usize)
     if !from.is_finite() {
         stats.set("off_mesh", number(stats, "off_mesh") + 1);
         let center = bounds.position + bounds.size * 0.5;
-        rows(links,"off_mesh").push(&vdict!{"entity": &row.get_or_nil("entity"),"box":bounds,"gap":navigation::closest(nav,center).distance_to(center)});
+        rows(links,"off_mesh").push(&vdict!{"entity" => &row.get_or_nil("entity"),"box" => bounds,"gap" => navigation::closest(nav,center).distance_to(center)});
         return;
     }
     let to = point(&row, "to");
@@ -728,7 +729,7 @@ fn platform(nav: &mut Obj, links: &Obj, index: usize) -> i64 {
             let id = 3_000_000 + legs.len() as i64;
             let (from, to) = (points[a], points[b]);
             add_ride(nav, from, to, id, 0.01);
-            legs.push(&vdict!{"from":from,"to":to,"platform":index as i64,"stop_from":a as i64,"stop_to":b as i64,"id":id});
+            legs.push(&vdict!{"from" => from,"to" => to,"platform" => index as i64,"stop_from" => a as i64,"stop_to" => b as i64,"id" => id});
         }
     }
     (legs.len() - before) as i64

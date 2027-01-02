@@ -386,7 +386,7 @@ fn chase(z: &Z) -> bool {
 /// Hops over what holds a walking common up, and has it moved when hops do not help.
 fn unstick(z: &Z, toward: Vector3) {
     let k = z.k;
-    let Some(mut body) = z.body.clone() else {
+    let Some(body) = z.body.clone() else {
         return;
     };
     let wish = z.wish();

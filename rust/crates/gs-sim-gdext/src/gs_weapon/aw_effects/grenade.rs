@@ -122,14 +122,11 @@ fn burn(
     at: Vector3,
     seconds: f64,
 ) -> Option<Gd<AudioStreamPlayer3D>> {
-    let Some(stream) = sound
+    let stream = sound
         .get("_fire")
         .to::<VarDictionary>()
         .get(&weapon)
-        .and_then(|v| v.try_to::<Gd<AudioStream>>().ok())
-    else {
-        return None;
-    };
+        .and_then(|v| v.try_to::<Gd<AudioStream>>().ok())?;
     let mut voice = AudioStreamPlayer3D::new_alloc();
     voice.set_stream(&stream);
     voice.set_bus("SFX");

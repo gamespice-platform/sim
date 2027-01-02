@@ -1,4 +1,6 @@
 //! The router admits, filters, routes and records a line under the same channel rules.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod audience;
 use super::{chat_filter, chat_runtime, moderation};
 use crate::{

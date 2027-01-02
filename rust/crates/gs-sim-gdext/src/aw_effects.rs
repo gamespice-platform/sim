@@ -1,4 +1,6 @@
 //! Weapon effects retain their own engine process priorities, pause modes and sleep switches.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::prelude::*;
 
 use crate::shot_frame::GSSimShotFrame;

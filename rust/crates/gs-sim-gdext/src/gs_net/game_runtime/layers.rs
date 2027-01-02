@@ -1,4 +1,6 @@
 //! Map layer documents and ordered per-peer frame queues.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
 use godot::classes::{INode, Json, Node};
@@ -592,17 +594,16 @@ fn may(host: &mut Obj, peer: i64, op: &str, tell: bool) -> bool {
         && tell
         && let Some(mut limiter) = field(host, "_warns")
         && crate::gs_combat::resolve::allow_peer(&mut limiter, peer)
+        && let Some(mut logger) = field(host, "_layer_log")
     {
-        if let Some(mut logger) = field(host, "_layer_log") {
-            logger.call(
-                "warn",
-                vslice![
-                    host.get("CHANNEL"),
-                    "map layer request refused",
-                    vdict! {"peer"=>peer,"op"=>op}
-                ],
-            );
-        }
+        logger.call(
+            "warn",
+            vslice![
+                host.get("CHANNEL"),
+                "map layer request refused",
+                vdict! {"peer"=>peer,"op"=>op}
+            ],
+        );
     }
     yes
 }

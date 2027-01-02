@@ -1,5 +1,7 @@
 //! Delivery's local world, client, camera controls, sound and HUD callbacks.
-use super::{frame, game, hud, input, sound::GSSimDeliverySound, tick::GSSimDeliveryTick};
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
+use super::{frame, game, input, sound::GSSimDeliverySound, tick::GSSimDeliveryTick};
 use crate::game_frame::obj;
 use crate::stock::Stock;
 use godot::classes::{
@@ -228,11 +230,11 @@ fn action(client: &mut Obj, me: &Option<Obj>, id: &str) {
         "use" => {
             let can = if CLIENT.own(client) & 192 != 0 {
                 client.call("use_prompt", &[]).to_string().starts_with('E')
-                    || client.call("use_action", &[]).stringify().len() != 0
+                    || !client.call("use_action", &[]).stringify().is_empty()
             } else {
                 let choice = super::choice::client(client);
                 choice.at("text").to_string().starts_with('E')
-                    || choice.at("action").stringify().len() != 0
+                    || !choice.at("action").stringify().is_empty()
             };
             if can {
                 super::controls::act(client, "use", VarDictionary::new());

@@ -56,7 +56,7 @@ names! {
     weapons, mirrored, mirror_slot, mirror_switching, mirror_fired, mirror_fire_kind, dealt, _seen_fire_seq, has_gun,
     weapon_drawn, weapon_id, blood, attacks, _attacks_drawn, held_id, grab, carried, carrying,
     // Its controller and state.
-    state, render_state, position, velocity, yaw, pitch, mode, crouch_fraction,
+    state, render_state, position, velocity, yaw, pitch,
     // Its rig.
     arsenal, _slots, _current, _switch_done_tick, def, id, fire_seq, fire_kind,
     // Its figure and the person in it.
@@ -65,7 +65,7 @@ names! {
     // A disguise.
     prop_id, size, roll, locked,
     // A beacon and the crowd's torches.
-    local_view, advance, set_lit, beam_ids, place_beams,
+    local_view, set_lit, beam_ids, place_beams,
     // The figures' batch.
     animate_all,
 }
@@ -353,7 +353,7 @@ impl GSSimRoundFrame {
     }
 }
 
-pub(crate) fn render_state(mut controller: Obj, method: &StringName) -> Variant {
+pub(crate) fn render_state(controller: Obj, _method: &StringName) -> Variant {
     #[cfg(all(
         feature = "killview",
         feature = "motor",

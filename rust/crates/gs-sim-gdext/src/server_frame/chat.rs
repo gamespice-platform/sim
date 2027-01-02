@@ -1,4 +1,6 @@
 //! A submitted line is filtered, charged, offered to pre-hooks, and routed to the eligible peers.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, events, packets, packets::GSSimServerClientLink, sessions, whole};
 use crate::{game_frame::obj, stock::Stock};
 use godot::classes::{Node, Script, Time};

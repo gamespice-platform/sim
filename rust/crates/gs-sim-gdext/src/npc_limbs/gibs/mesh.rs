@@ -109,7 +109,7 @@ fn trimmed(
         let after = posed(sk, skin, &arrays);
         let tris = indices(&arrays, after.len());
         let mut kept = Vec::with_capacity(tris.len());
-        for tri in tris.as_slice().chunks_exact(3) {
+        for tri in tris.as_slice().as_chunks::<3>().0 {
             let e0 = longest(was.as_slice(), tri);
             let e1 = longest(after.as_slice(), tri);
             if e1 <= e0 * grow || e1 - e0 <= floor {
@@ -355,7 +355,7 @@ fn surface(
     };
     let mut cut = Cut::default();
     let mut remap = HashMap::new();
-    for tri in indices(arrays, verts.len()).as_slice().chunks_exact(3) {
+    for tri in indices(arrays, verts.len()).as_slice().as_chunks::<3>().0 {
         let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
         match ids.iter().filter(|i| flags[**i]).count() {
             0 => continue,

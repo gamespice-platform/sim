@@ -1,5 +1,7 @@
 //! The kill view's rows of the players the batch cannot read (mirrors, lent cameras, a state a script wrote): the walk
 //! and the twelve aux floats (fc_kill_pov.gd's slot layout).
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::Engine;
 use godot::prelude::*;
@@ -52,6 +54,7 @@ impl GSSimFcKillviewRows {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn hit(
         &self,
         attacker: i64,

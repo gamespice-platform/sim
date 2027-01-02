@@ -1,6 +1,10 @@
 //! `GSSimCrowdLod`: the base class of `GSGameCrowdLod`. It keeps where the camera is and what it sees, and judges a
 //! whole crowd from that. The presets, the settings key and the console variable stay in the script, whose `near`,
 //! `far`, `shadow_until` and `enabled` are read here.
+// scripts read these properties by their underscore names
+#![allow(non_snake_case)]
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::Camera3D;
 use godot::prelude::*;

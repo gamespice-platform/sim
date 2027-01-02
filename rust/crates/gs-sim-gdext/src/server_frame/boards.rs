@@ -316,7 +316,7 @@ pub(super) fn snapshot(server: &mut Obj, viewer: Option<&Obj>, fit: bool) -> Var
         } else {
             manager.get("_current_map").stringify()
         };
-        if map.len() == 0
+        if map.is_empty()
             && let Some(descriptor) = current
         {
             map = super::descriptor::display(&descriptor);

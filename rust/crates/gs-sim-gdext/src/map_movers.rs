@@ -359,11 +359,6 @@ impl Now {
         self.io.clone()
     }
 
-    /// The runtime, as an argument.
-    pub(crate) fn io(&self) -> Variant {
-        self.io.to_variant()
-    }
-
     fn travel(&self, node: &mut Gd<Object>, back: i64) -> f64 {
         let args = [(self.tick - back).to_variant(), self.rate.to_variant()];
         node.call("_travel_at", &args)

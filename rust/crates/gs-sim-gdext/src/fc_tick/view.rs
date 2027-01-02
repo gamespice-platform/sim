@@ -41,7 +41,7 @@ impl GSSimFcClientFrame {
         }
 
         for v in bodies.iter_shared() {
-            let Some(mut player) = as_object(&v) else {
+            let Some(player) = as_object(&v) else {
                 continue;
             };
             if !player.has_signal("mirror_weapon_changed") {

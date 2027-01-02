@@ -37,15 +37,15 @@ impl GSSimServerFrameNode {
             return;
         }
         #[cfg(feature = "net_history")]
-        if transport.is_class("GSSimTransportNode") && DUAL.own(&transport) & 4 == 0 {
-            if let Some(side) = crate::gs_core::transport::demux(&transport)
-                && let Ok(mut demux) = side
-                    .get("native")
-                    .try_to::<Gd<crate::gs_core::net_demux::GSSimUdpDemux>>()
-            {
-                demux.bind_mut().remove_handler(handle);
-                return;
-            }
+        if transport.is_class("GSSimTransportNode")
+            && DUAL.own(&transport) & 4 == 0
+            && let Some(side) = crate::gs_core::transport::demux(&transport)
+            && let Ok(mut demux) = side
+                .get("native")
+                .try_to::<Gd<crate::gs_core::net_demux::GSSimUdpDemux>>()
+        {
+            demux.bind_mut().remove_handler(handle);
+            return;
         }
         if let Ok(mut demux) = transport.call("demux", &[]).try_to::<Obj>() {
             demux.call("remove_handler", vslice![handle]);
@@ -74,7 +74,7 @@ impl GSSimServerFrameNode {
                 return port;
             }
         }
-        if transport.call("scheme", &[]).stringify().to_string() == "udp" {
+        if transport.call("scheme", &[]).stringify() == "udp" {
             obj(&server, "config").map_or(0, |config| whole(&config, "port"))
         } else {
             0

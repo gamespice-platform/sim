@@ -235,7 +235,7 @@ fn matching_time(
 ) -> f64 {
     let low = usize::from(feet[0].y > feet[1].y);
     let (mut best, mut least) = (0.0, f64::INFINITY);
-    for (i, pair) in walk.chunks_exact(2).take(MATCH_STEPS).enumerate() {
+    for (i, pair) in walk.as_chunks::<2>().0.iter().take(MATCH_STEPS).enumerate() {
         let at = [*to_figure * pair[0], *to_figure * pair[1]];
         // The planted foot must be the clip's lower one too: a run's flight would lift it off the ground.
         if (at[0].y <= at[1].y) != (low == 0) {

@@ -5,7 +5,7 @@
 use godot::classes::{Engine, Node3D};
 use godot::prelude::*;
 
-use super::{hands, object, shots};
+use super::{hands, shots};
 use crate::fc_prop_guns::{carry_one, hold_one};
 use crate::names::{alive, held, names, read, read_array, write};
 use crate::stock::Stock;
@@ -275,7 +275,7 @@ fn toy_tick(k: &Keys, mut toy: Gd<Object>, player: &Gd<Object>, delta: f64) {
         .ok()
         .filter(|body| body.is_inside_tree())
         .and_then(|body| body.get_world_3d())
-        .and_then(|mut world| world.get_direct_space_state());
+        .and_then(|world| world.get_direct_space_state());
     let with = [
         space.to_variant(),
         from.to_variant(),

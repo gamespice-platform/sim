@@ -106,8 +106,8 @@ impl GSSimFcTransportNode {
         let Some(receiver) = receive(&bridge) else {
             return failure(&bridge, "GameSpice Sim is missing or too old.");
         };
-        let value = receiver.bind().take(bridge, peer_id, payload, 4);
-        value
+
+        receiver.bind().take(bridge, peer_id, payload, 4)
     }
 
     #[func(gd_self)]
@@ -136,8 +136,8 @@ impl GSSimFcTransportNode {
         let Some(inbox) = inbox(&bridge) else {
             return failure(&bridge, "GameSpice Sim is missing or too old.");
         };
-        let answer = inbox.bind().snapshot(node, payload);
-        answer
+
+        inbox.bind().snapshot(node, payload)
     }
 
     #[func(gd_self)]
@@ -147,8 +147,8 @@ impl GSSimFcTransportNode {
         let Some(inbox) = inbox(&bridge) else {
             return failure(&bridge, "GameSpice Sim is missing or too old.");
         };
-        let answer = inbox.bind().event(node, payload);
-        answer
+
+        inbox.bind().event(node, payload)
     }
 
     #[func(gd_self)]
@@ -217,8 +217,8 @@ impl GSSimFcTransportNode {
         let Ok(sender) = bridge.get("_send_native").try_to::<Gd<GSSimFcSend>>() else {
             return PackedByteArray::new();
         };
-        let bytes = sender.bind().encode(bridge, kind, body);
-        bytes
+
+        sender.bind().encode(bridge, kind, body)
     }
 
     #[func(gd_self)]

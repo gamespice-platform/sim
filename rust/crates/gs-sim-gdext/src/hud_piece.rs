@@ -1,4 +1,6 @@
 //! The common HUD cover check with a native path for animated down markers.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod animation;
 pub(crate) mod ink;
 mod labels;

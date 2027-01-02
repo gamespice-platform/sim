@@ -345,8 +345,8 @@ pub(crate) fn dispatch(call: &Callable, args: &[Variant]) -> Option<bool> {
 }
 
 fn own(owner: &mut Obj, node: &Obj, input: &Variant, param: &Variant, actor: &Variant) -> bool {
-    let entity = int(&node, "index");
-    if !table(&owner, "_by_entity").contains_key(entity) {
+    let entity = int(node, "index");
+    if !table(owner, "_by_entity").contains_key(entity) {
         #[cfg(feature = "movers")]
         return copy_door(owner, node, &input.to_string(), actor);
         #[cfg(not(feature = "movers"))]
@@ -358,12 +358,12 @@ fn own(owner: &mut Obj, node: &Obj, input: &Variant, param: &Variant, actor: &Va
     if actor.try_to::<Vector3>().is_ok() {
         owner.set("_activator", actor);
     }
-    let busy = int(&owner, "_logic_busy");
+    let busy = int(owner, "_logic_busy");
     owner.set("_logic_busy", &(busy + 1).to_variant());
-    let tick = if INPUT.own(&owner) & 2048 != 0 {
+    let tick = if INPUT.own(owner) & 2048 != 0 {
         owner.call("_logic_tick", &[]).to()
     } else {
-        int(&owner, "_logic_base") + obj(&owner, "_logic").map_or(0, |io| int(&io, "now"))
+        int(owner, "_logic_base") + obj(owner, "_logic").map_or(0, |io| int(&io, "now"))
     };
     apply(owner, entity, &input.stringify().to_string(), param, tick);
     owner.set("_logic_busy", &busy.to_variant());

@@ -1,4 +1,6 @@
 //! Voice capture, playout and packet admission on the engine thread.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::stock::Stock;
 use godot::classes::{
@@ -83,7 +85,7 @@ pub(super) fn stock_read(source: &mut Obj, count: i64) -> PackedFloat32Array {
         }
         return take(source, "_pending", pending, count);
     }
-    let Ok(mut capture) = source.get("_capture").try_to::<Gd<AudioEffectCapture>>() else {
+    let Ok(capture) = source.get("_capture").try_to::<Gd<AudioEffectCapture>>() else {
         return PackedFloat32Array::new();
     };
     if !source.get("_running").booleanize() {
@@ -226,7 +228,7 @@ pub(super) fn discard(manager: &Obj, peer: i64) {
     }
 }
 pub(super) fn mark(manager: &Obj, key: &str, peer: i64, on: bool) {
-    let mut set = manager.get(key);
+    let set = manager.get(key);
     if on {
         set.call("set", &[peer.to_variant(), true.to_variant()]);
     } else {

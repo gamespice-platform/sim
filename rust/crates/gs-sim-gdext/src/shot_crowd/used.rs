@@ -96,10 +96,10 @@ fn landed_on_body(fx: &mut Gd<Node3D>, at: Vector3) {
 
 /// Puts `node` and all under it that draws, lights aside, on the layers `bits`.
 fn on_layers(node: &Gd<Node>, bits: u32) {
-    if let Ok(mut drawn) = node.clone().try_cast::<VisualInstance3D>() {
-        if drawn.clone().try_cast::<Light3D>().is_err() {
-            drawn.set_layer_mask(bits);
-        }
+    if let Ok(mut drawn) = node.clone().try_cast::<VisualInstance3D>()
+        && drawn.clone().try_cast::<Light3D>().is_err()
+    {
+        drawn.set_layer_mask(bits);
     }
     for child in node.get_children().iter_shared() {
         on_layers(&child, bits);
@@ -331,7 +331,8 @@ impl GSSimShotCrowd {
         let def = def_of(&of, shot.id);
         let name = flash_name(&def);
         let (category, grow) = Self::pack_look(crowd, lit);
-        let suppressed = *lit == StringName::from(SUPPRESSED);
+        let quiet_name = StringName::from(SUPPRESSED);
+        let suppressed = *lit == quiet_name;
         if !shot.local {
             let shared = Self::shared_flash(crowd, &category, &name, suppressed);
             if let Some(mut shared) = shared {

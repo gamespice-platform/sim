@@ -1,5 +1,7 @@
 //! Peer-to-peer membership, signal delivery and host migration. A signaller may emit a
 //! message synchronously during join, before the session has entered its joining state.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
 use godot::classes::{Node, Time};
@@ -141,14 +143,12 @@ fn tick(session: &mut Obj) {
     let Some(mut config) = obj(session, "config") else {
         return;
     };
-    if state == StringName::from("idle") {
+    if state == "idle" {
         return;
     }
     let start = number(session, "_started_ms");
     let now = time();
-    if state == StringName::from("joining")
-        && now - start > (num(&config, "connect_timeout_sec") * 1000.) as i64
-    {
+    if state == "joining" && now - start > (num(&config, "connect_timeout_sec") * 1000.) as i64 {
         session.set("_state", &StringName::from("idle").to_variant());
         let relay = if CONFIG.own(&config) != 0 {
             config.call("has_relay", &[]).booleanize()

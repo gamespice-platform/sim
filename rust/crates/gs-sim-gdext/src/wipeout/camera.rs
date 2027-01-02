@@ -1,5 +1,5 @@
 //! The spectator's view selects which body is hidden before the round's interpolation.
-use super::map::{child, flag, num, real};
+use super::map::{child, num, real};
 use super::view::GSSimWipeoutView;
 use crate::stock::Stock;
 use godot::builtin::EulerOrder;

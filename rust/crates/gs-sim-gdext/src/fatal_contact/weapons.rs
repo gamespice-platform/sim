@@ -67,6 +67,7 @@ pub(super) fn receive(bridge: &Obj, kind: i64, reader: Gd<GSSimNetReader>) {
         _ => {}
     }
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn pack(
     bridge: &Obj,
     id: i64,
@@ -150,6 +151,7 @@ fn update(bridge: &mut Obj, id: i64) {
 #[godot_api(secondary)]
 impl GSSimFcTransportNode {
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn _weapon_drop_body(
         this: Gd<Self>,
         id: i64,

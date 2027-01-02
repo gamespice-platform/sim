@@ -31,7 +31,7 @@ fn forward(node: &mut Obj, event: Gd<InputEvent>, shift: f32) {
         node.call("_forward", vslice![event, shift]);
         return;
     }
-    let Some(mut sampler) = obj(node, "_touch_sampler") else {
+    let Some(sampler) = obj(node, "_touch_sampler") else {
         return;
     };
     let event = shifted(event, shift);

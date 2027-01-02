@@ -75,7 +75,6 @@ names!(Keys {
     config,
     consumables,
     drops,
-    hands,
     players,
     progress,
     tick_rate,

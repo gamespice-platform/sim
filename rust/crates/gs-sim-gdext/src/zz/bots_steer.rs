@@ -355,13 +355,7 @@ impl Drive {
         if hops as f64 > self.conf("bot_hops_before_nudge") {
             let heading = bot.cmd.right() * bot.cmd.walk.x + bot.cmd.forward() * bot.cmd.walk.y;
             bot.note("hops", 0i64);
-            if super::bots::paths::escape(
-                &mut self.owner,
-                &bot.who,
-                heading,
-                bot.cmd.yaw as f64,
-                false,
-            ) {
+            if super::bots::paths::escape(&mut self.owner, &bot.who, heading, bot.cmd.yaw, false) {
                 bot.note("nudges", bot.number("nudges", 0) + 1);
             }
         }
@@ -375,7 +369,7 @@ impl Drive {
     }
 
     pub fn relocate(&mut self, bot: &Bot, goal: Vector3) -> bool {
-        super::bots::paths::escape(&mut self.owner, &bot.who, goal, bot.cmd.yaw as f64, true)
+        super::bots::paths::escape(&mut self.owner, &bot.who, goal, bot.cmd.yaw, true)
     }
 
     /// Whether a stand-in moves faster than a stroll.

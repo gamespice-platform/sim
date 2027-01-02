@@ -41,7 +41,7 @@ fn food(world: &mut Obj, monster: &mut Obj, piece: &Obj, id: i64) -> bool {
         return false;
     };
     let gained = field::food_mass(&mut field, id)
-        * if monster.get("trait_id").stringify().to_string() == "greedy" {
+        * if monster.get("trait_id").stringify() == "greedy" {
             1.15
         } else {
             1.

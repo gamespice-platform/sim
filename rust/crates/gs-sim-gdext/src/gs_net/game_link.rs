@@ -1,5 +1,7 @@
 //! Shared game's packet route. The game's node keeps its RPC declarations, channel and counters.
 //! Socket sends go straight to Godot's RPC, loopback goes to its callable.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::game_frame::obj;
 use crate::net_glue::{add, flag, whole};

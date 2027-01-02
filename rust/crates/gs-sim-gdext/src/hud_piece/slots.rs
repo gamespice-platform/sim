@@ -1,4 +1,4 @@
-use super::ink::{self, CLEAR, DEFAULT, Piece, alpha, colour, label, plate, text, width};
+use super::ink::{self, CLEAR, Piece, alpha, colour, label, plate, text, width};
 use super::paint::{i, n, on};
 use crate::stock::Stock;
 use godot::classes::{Texture2D, canvas_item::TextureFilter};
@@ -470,7 +470,7 @@ fn style(p: &Piece) -> Option<Gd<Object>> {
 }
 
 fn halo(p: &mut Piece, slot: &VarDictionary, at: Vector2, height: f32, opacity: f32) {
-    let Some(mut style) = style(p) else {
+    let Some(style) = style(p) else {
         if SLOTS.own(p) & 2 != 0 {
             p.call("_stack_backdrop", vslice![*slot, at, height, opacity, 90.]);
         }

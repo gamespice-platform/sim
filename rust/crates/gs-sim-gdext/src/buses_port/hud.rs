@@ -125,13 +125,12 @@ pub(super) fn frame(hud: &mut Obj, delta: f64) {
         format!("{}:{:02}", seconds / 60, seconds % 60)
     };
     let target = status(hud, &mut game, player.as_ref(), blind);
-    if let Some(mut strip) = obj(hud, "strip") {
-        if strip.get("clock") != text.to_variant()
+    if let Some(mut strip) = obj(hud, "strip")
+        && (strip.get("clock") != text.to_variant()
             || flag(&strip, "clock_low") != (left <= 10.0)
-            || strip.get("target") != target.to_variant()
-        {
-            strip.call("show_clock", vslice![text, left <= 10.0, target]);
-        }
+            || strip.get("target") != target.to_variant())
+    {
+        strip.call("show_clock", vslice![text, left <= 10.0, target]);
     }
     if let Some(health) = player.as_ref().and_then(|p| obj(p, "health"))
         && let Some(mut vitals) = obj(hud, "vitals")

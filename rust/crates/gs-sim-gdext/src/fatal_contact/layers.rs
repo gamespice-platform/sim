@@ -2,7 +2,7 @@
 //! same argument order as the stock native packet handlers.
 use super::{dispatch::GSSimFcTransportNode, seats, world_wire};
 use crate::game_frame::obj;
-use crate::net_glue::{at, flag, int, len, whole};
+use crate::net_glue::{at, flag, len, whole};
 use crate::stock::Stock;
 use godot::prelude::*;
 type Obj = Gd<Object>;

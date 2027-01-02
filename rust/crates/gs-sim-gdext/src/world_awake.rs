@@ -855,10 +855,10 @@ impl GSSimWorldAwake {
                 continue;
             }
             let model = this.bind_mut().slot(at[0] as i64).map(|s| s.model);
-            if let Some(mut model) = model.and_then(node::<Node>) {
-                if !crate::gs_weapon::zee::awake_lost(&mut model.clone().upcast()) {
-                    model.call("on_awake_lost", &[]);
-                }
+            if let Some(mut model) = model.and_then(node::<Node>)
+                && !crate::gs_weapon::zee::awake_lost(&mut model.clone().upcast())
+            {
+                model.call("on_awake_lost", &[]);
             }
         }
         let done = this.bind_mut().finish(delta);

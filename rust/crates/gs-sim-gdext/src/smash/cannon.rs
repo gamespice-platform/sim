@@ -336,7 +336,7 @@ fn drop_prop(cannon: &mut Obj, from: Vector3, inherited: Vector3, tier: i64) -> 
 }
 
 pub(super) fn drop(game: &Obj, copter: &Obj) {
-    let (Some(mut cannon), Some(config), Ok(mut body)) = (
+    let (Some(mut cannon), Some(config), Ok(body)) = (
         obj(game, "cannon"),
         obj(game, "config"),
         copter.get("node").try_to::<Gd<RigidBody3D>>(),

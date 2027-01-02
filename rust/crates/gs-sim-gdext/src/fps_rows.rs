@@ -426,6 +426,7 @@ pub(crate) fn input(m: &mut Obj, state: &Obj, command: &Obj, delta: f64, out: &m
 #[godot_api(secondary)]
 impl GSSimFpsSettle {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn fill(
         &self,
         mut motor: Obj,

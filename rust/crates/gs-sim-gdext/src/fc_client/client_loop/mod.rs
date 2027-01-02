@@ -42,31 +42,31 @@ names!(Names {
     // The frame's parts.
     overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, fire_mode, arsenal, knives,
     bind_view, blood, voice, link,
-    look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
+    look, controller, _own_view, present_own_body, camera,
     listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, unsent, _replay,
-    frame, replaying, cover_shell_hud, walkers_on_change, shared, sprites, visible, show_weapon,
-    set_alive, texture, id, make,
+    walkers_on_change, shared, sprites, visible,
+    texture, id,
     // Settings and rules.
-    settings, get_string, get_bool, get_value, first_person_body, view_rules, own_body, movement_rules,
+    settings, first_person_body, view_rules, own_body, movement_rules,
     player_props, bindings, key_for, launch_key_text, spectate, player_id,
     // The bodies.
     present_lod_enabled, lod_frustum, lod_scale, lod_crowd_players, lod_crowd_scale, _lod_players, figure_draw_range,
-    occlusion_enabled, _crowd_lod, _make_lod, _crowd_ids, classify_nodes, gathered_ids, sweep, sync_team, _port_figures,
-    open_figures, _held_side, held_side, open_shots, waiting, flush_shots, fire_budget_usec, fire_max_wait, _crowd_draw,
-    crowd_draw, open, _port_present, crowd_present, crowd_close, present_all, present_remote_paused, _names, _tell, step,
-    viewer_id, viewer_team, _figures, close,
+    occlusion_enabled, _crowd_lod, _make_lod, _crowd_ids, _port_figures,
+    _held_side, held_side, fire_budget_usec, fire_max_wait, _crowd_draw,
+    crowd_draw, _port_present, present_remote_paused, _names, _tell, step,
+    viewer_id, viewer_team, _figures,
     figure_budget_usec, figure_max_wait, follow_events, follow_dirty, _follow_seen, follow, version,
     follow_team_bodies, config, team_bodies, team_body_dirs, ffa_bodies, colour, is_spectator,
     _registered_for, team_avatars, team_tint, team_body_a, team_body_b, fp_body, mode, shown_mode,
     // The tick.
     new, tick, commands, shot, apply,
-    clock, advance, client_tick, send_input,
+    clock, advance, send_input,
     // The presentation's own frame.
-    announcer, pending, next_line, sound_id, _shot_queue, _shot_slice, _bake_ids, _bake_slice, _chat_screen, _chat_frame,
+    announcer, _shot_queue, _shot_slice, _bake_ids, _bake_slice, _chat_screen, _chat_frame,
     _fit_chat,
     // The sway.
-    _aim, _took, make_state, sway_rules, rules, scale, sway_moves_aim, aim_held, fitting_ref, ids,
-    yaw, pitch, _gun, _fitted, _kind, _steady, _bind_gun, audio, play, stun, tunables, sprint_toggle, dash_enabled,
+    _aim, _took, make_state, sway_rules, rules, scale, sway_moves_aim, aim_held,
+    yaw, pitch, _gun, _fitted, _kind, _steady, _bind_gun, audio, stun, tunables, sprint_toggle, dash_enabled,
     is_pressed, set_button, takes_key, _sprint_on, level, gun, _owed,
     // The net draw.
     _drawn_tick, _drawn_received, _drawn_newest, interpolator, _timeline,
@@ -78,11 +78,11 @@ names!(Names {
     scoreboard_warm, _game, match_node, scoreboard, _records, _warmed, present, spectating,
     // The networked client's tick, and the held sprite.
     _tick, projectiles, _live, air, bullet_mirrors, count, _world, combat, _behaviours,
-    tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, _local_inputs,
-    predictor, _own_command, fill,
-    _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, _own_id,
-    buttons, manager, native, _walk, _seen_dead,
-    identity, predicted, latency, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
+    tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, _local_inputs,
+    predictor, _own_command,
+    _shot_targets, _roster, _registry, _stale, _known, registry, _own_id,
+    buttons, native, _walk, _seen_dead,
+    identity, predicted, latency, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
     moves = "move", fires = "fire", input_copies = "INPUT_COPIES", resent_taps = "RESENT_TAPS_MAX",
 });
 

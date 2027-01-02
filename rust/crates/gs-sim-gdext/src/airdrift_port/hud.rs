@@ -1,5 +1,7 @@
 //! The runner's HUD keeps the local inventory and blind overlay even when the timer,
 //! splits, keys and movement status belong to a spectator's target.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::game_hud::{blind, clock, draw_timer, label};
 use crate::net_glue::{flag, whole};

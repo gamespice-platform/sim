@@ -46,8 +46,8 @@ names!(Keys {
     ads_rules, authority, _sprint_rotation, pose,
     collision_mask, wall_shot_mask, wall_extra_mask, tick_rate, tick, sprinting, sprint_shot_follows_barrel,
     sprint_blocks_aim, origin, direction, speed, extra, strafe, id, params, tuning, buttons, sprint_rotation, aim_enabled,
-    aim_time, aim_scoped, hip_muzzle, fitting_ref, is_idle_for, is_cooling_for, idle_tick_row,
-    cooling_tick_row, for_def, cancel_reload, cooldown_ticks, used, kind, shot, shots,
+    aim_time, aim_scoped, is_idle_for, is_cooling_for, idle_tick_row,
+    cooling_tick_row, for_def, cooldown_ticks, used, kind, shot, shots,
     quickscope, ads_progress, accuracy_class, disabled,
     spread, spread_moving, spread_airborne, bloom, recoil_pitch, recoil_yaw, spread_aim, spread_hip, recoil_aim,
     use_it = "use",
@@ -194,7 +194,7 @@ impl<'a> Held<'a> {
     }
 
     fn art(&mut self, rig: &Rig) -> Option<Gd<Object>> {
-        let k = self.k;
+        let _k = self.k;
         self.art
             .get_or_insert_with(|| {
                 if rig.aw {

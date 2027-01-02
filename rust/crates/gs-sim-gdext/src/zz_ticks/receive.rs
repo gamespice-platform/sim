@@ -145,12 +145,12 @@ pub(super) fn drop_zombie_mirror(bridge: &mut Obj, net_id: i64, killed: bool, de
     let mirrors = bridge.get("_zombie_mirrors");
     let id = net_id.to_variant();
     let held = at(&mirrors, &id);
-    mirrors.call("erase", &[id.clone()]);
+    mirrors.call("erase", std::slice::from_ref(&id));
     let Some(mut behaviour) = held.as_ref().and_then(alive) else {
         return;
     };
     if let Some(mut registry) = obj(bridge, "net").and_then(|net| obj(&net, "registry")) {
-        registry.call("unregister", &[id.clone()]);
+        registry.call("unregister", std::slice::from_ref(&id));
     }
     let Some(mut body) = alive(&behaviour.get("body")) else {
         return;
@@ -436,7 +436,7 @@ fn release_toys(this: &Gd<GSSimZzNetworkNode>) {
             && let Some(mut registry) = obj(net, "registry")
         {
             let id = identity.get("net_id");
-            if registry.call("has", &[id.clone()]).booleanize() {
+            if registry.call("has", std::slice::from_ref(&id)).booleanize() {
                 if flag(net, "is_server") {
                     GSSimZzNetworkNode::_unregister(this.clone(), real(&id) as i64);
                 } else {

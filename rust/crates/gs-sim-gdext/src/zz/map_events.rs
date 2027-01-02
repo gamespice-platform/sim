@@ -7,7 +7,7 @@ use crate::{
     zz_tick::{GSSimZzTick, Obj, flag, int},
 };
 use godot::builtin::AnyDictionary;
-use godot::classes::{MeshInstance3D, Node3D, RandomNumberGenerator};
+use godot::classes::{MeshInstance3D, RandomNumberGenerator};
 use godot::prelude::*;
 
 static GAME: Stock = Stock::new(
@@ -165,7 +165,7 @@ fn setting(game: &mut Obj, row: &AnyDictionary, rule: bool) {
     if own & 16 != 0 {
         game.call(
             "_apply_map_setting",
-            vslice![vdict! {"key":key,"value":value}],
+            vslice![vdict! {"key" => key,"value" => value}],
         );
         return;
     }

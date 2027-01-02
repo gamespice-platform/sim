@@ -20,7 +20,7 @@ fn rows(doc: Variant) -> Option<AnyArray> {
 }
 fn collect(doc: Variant, out: AnyArray, mut seen: VarDictionary, mut script: Obj) {
     let Some(rows) = rows(doc) else { return };
-    let mut list = out.to_variant();
+    let list = out.to_variant();
     for value in rows.iter_shared() {
         let Ok(entry) = value.try_to::<VarDictionary>() else {
             continue;

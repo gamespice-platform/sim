@@ -161,7 +161,7 @@ pub(crate) fn release(fc: &mut Obj, id: i64) {
 }
 
 pub(crate) fn hold_owner(check: &Callable) -> Option<Obj> {
-    if check.method_name()?.to_string() != "near_use" || check.get_bound_arguments_count() != 0 {
+    if check.method_name()? != "near_use" || check.get_bound_arguments_count() != 0 {
         return None;
     }
     let owner = check.object()?;

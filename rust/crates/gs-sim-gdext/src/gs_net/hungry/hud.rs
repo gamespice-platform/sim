@@ -1,4 +1,6 @@
 //! Hungario's HUD reads the local monster and the same arena as the renderer.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, flag, monster, monsters, num, obj, whole};
 use crate::game_hud::{blind, label};
 use crate::stock::Stock;
@@ -126,7 +128,7 @@ fn clock(hud: &Obj, world: &Obj) {
     } else {
         format!("{}:{:02}", time / 60, time % 60)
     };
-    let low = seconds >= 0. && seconds <= 10.;
+    let low = (0. ..=10.).contains(&seconds);
     let target = if seconds < 0. { state } else { GString::new() };
     if !STRIP.extends(&strip) || STRIP.own(&strip) != 0 {
         strip.call("show_clock", vslice![text, low, target]);

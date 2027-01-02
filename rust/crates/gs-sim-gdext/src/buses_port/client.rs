@@ -1,5 +1,7 @@
 //! Frame order for the bowl. The camera follows the pose that was drawn,
 //! and the listener and flashlight follow the camera.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     blast,
     draw::GSSimBusesDraw,

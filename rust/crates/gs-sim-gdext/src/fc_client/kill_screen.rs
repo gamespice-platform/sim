@@ -53,10 +53,6 @@ const HOLD_CHECK: f64 = 0.5;
 /// Most ticks spent fitting one rig in a frame (GSPlayerViewArms shows one past its own FIT_TICKS).
 const FIT_TICKS_MOST: usize = 8;
 
-fn tell(of: &Script, name: &StringName, args: &[Variant]) {
-    of.clone().call(name, args);
-}
-
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFcKillScreen {

@@ -34,7 +34,6 @@ names!(Keys {
     layout,
     look_scale,
     mask_of,
-    net,
     notice,
     physics,
     platform,
@@ -242,7 +241,7 @@ fn roof(
     };
     let Some(space) = camera
         .get_world_3d()
-        .and_then(|mut world| world.get_direct_space_state())
+        .and_then(|world| world.get_direct_space_state())
     else {
         return;
     };
@@ -400,8 +399,7 @@ pub(super) fn beacons(client: &Gd<Object>, delta: f64) {
     let Some(game) = super::child(client, "playlot") else {
         return;
     };
-    let eyes = super::child(client, "player")
-        .filter(|player| super::client::mode(player) != StringName::from("tp"));
+    let eyes = super::child(client, "player").filter(|player| super::client::mode(player) != "tp");
     let pings = super::faces::GSSimPlaylotFaces::new_gd().bind().beacons(
         game.get("players").to(),
         eyes.to_variant(),

@@ -1,4 +1,6 @@
 //! Network and offline signals share local perspective, feed formatting and the same effects.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     Obj,
     client::{GSSimHungryClientNode, centre, local},

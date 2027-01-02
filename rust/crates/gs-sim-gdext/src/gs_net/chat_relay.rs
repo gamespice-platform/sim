@@ -1,4 +1,6 @@
 //! One bounded queue, with a guard against relaying a site line back to its origin.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::{game_frame::obj, stock::Stock};
 use godot::classes::Node;
 use godot::prelude::*;

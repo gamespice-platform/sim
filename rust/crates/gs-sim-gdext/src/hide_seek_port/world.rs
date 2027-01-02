@@ -1,5 +1,7 @@
 //! Hide and Seek's round, collision and movement order, for offline play
 //! and the authoritative network turn.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{brain::GSSimHideBrain, rounds::GSSimHideRound};
 use crate::catching::GSSimCatching;
 use crate::game_frame::{num, obj, rows_ready};
@@ -308,7 +310,7 @@ fn bind_catching(game: &mut Obj, config: &Obj) -> bool {
         .try_cast::<Node3D>()
         .ok()
         .and_then(|node| node.get_world_3d())
-        .and_then(|mut world| world.get_direct_space_state());
+        .and_then(|world| world.get_direct_space_state());
     let (mut wall_mask, mut solid_mask) = (1, 1);
     if let Some(mut physics) = obj(game, "physics") {
         let mut layer = |name: &str| {
@@ -582,7 +584,7 @@ fn step(game: &mut Obj, delta: f64) {
         flag(game, "remote_playable")
     };
     if (playable || whole(game, "phase") != 0)
-        && let Some(mut matched) = obj(game, "match_node")
+        && let Some(matched) = obj(game, "match_node")
     {
         #[cfg(feature = "rank")]
         crate::match_tick::tick(&matched, tick);
@@ -753,7 +755,7 @@ impl GSSimHsGame {
             .and_then(|mut toys| toy_rules::launch_for(&mut toys, feet, velocity))
             .map_or_else(
                 VarDictionary::new,
-                |(out, index)| vdict! { "velocity": out, "index": index },
+                |(out, index)| vdict! { "velocity" => out, "index" => index },
             )
     }
     /// A turning roundabout under a person: `{offset, yaw, index}` or empty.

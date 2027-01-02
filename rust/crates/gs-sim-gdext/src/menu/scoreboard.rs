@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod cursor;
 mod update;
 use super::*;
@@ -253,7 +255,7 @@ pub(super) fn request(feed: &mut Obj, want: bool) {
         crate::server_frame::packets::reply(
             feed,
             &StringName::from("scoreboard.want"),
-            vdict! {"open":want,"paged":true},
+            vdict! {"open" => want,"paged" => true},
             0,
         );
     }

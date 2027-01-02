@@ -72,7 +72,7 @@ fn stock(kind: &Stock, node: &Obj) -> bool {
 
 fn value(node: &Obj, name: &str, default: f64) -> f64 {
     let v = key(node, name);
-    if v.len() == 0 { default } else { v.to_float() }
+    if v.is_empty() { default } else { v.to_float() }
 }
 
 fn text(node: &Obj, name: &str, default: &str) -> GString {
@@ -597,7 +597,7 @@ fn sound(io: &mut Obj, node: &mut Obj, name: &str, param: &GString) -> bool {
         "playsound" | "stopsound" | "togglesound" => {
             let on = name == "playsound" || name == "togglesound" && !flag(node, "playing");
             node.set("playing", &on.to_variant());
-            if node.get("stand_in").stringify().len() == 0 {
+            if node.get("stand_in").stringify().is_empty() {
                 crate::map_entities::missing(io, "sound.silent");
                 return true;
             }

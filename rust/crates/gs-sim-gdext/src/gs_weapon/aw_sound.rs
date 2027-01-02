@@ -165,7 +165,7 @@ fn barrel(def: &Gd<Object>) -> Option<StringName> {
             .get_path()
             .to_string()
             .ends_with("/gs_weapon_ballistics.gd")
-    }) || def.get("behaviour_path").stringify().to_string()
+    }) || def.get("behaviour_path").stringify()
         != "res://addons/gs_weapon/behaviour/gs_weapon_hitscan.gd"
     {
         return None;

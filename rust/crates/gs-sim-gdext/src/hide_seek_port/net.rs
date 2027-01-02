@@ -1,5 +1,7 @@
 //! `GSSimHideSeekNet`: Hide n Seek's bridge tick on both ends and one predicted player's step (`HsNetBridge`,
 //! `HsPlayerNet`).
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::prelude::*;
 
@@ -113,7 +115,7 @@ impl GSSimHideSeekNet {
         crate::calls::hit("GSSimHideSeekNet.server_tick");
         bridge.set("_tick", &tick.to_variant());
         bridge.set("_game_ticked_for", &(-1).to_variant());
-        if let Some(mut net) = m::held(&bridge, "net") {
+        if let Some(net) = m::held(&bridge, "net") {
             // The toys where the physics left them, before the snapshot goes.
             if let Some(mut toys) = self.toy_net.clone() {
                 if toys
@@ -213,7 +215,7 @@ impl GSSimHideSeekNet {
         let Some(link) = self.link.as_ref() else {
             return;
         };
-        let Some(mut inputs) = m::local_inputs(&mut net) else {
+        let Some(mut inputs) = m::local_inputs(&net) else {
             return;
         };
         // A tick already sent (the clock stepped back) keeps its first command, the one the server took.
@@ -263,7 +265,7 @@ impl GSSimHideSeekNet {
         }
         // Sent after predict_tick, which neutralises the command in place under the prediction hold.
         if let Some(mut out) = m::held(&bridge, "link") {
-            link.send(&mut net, &mut out, &packet, copies);
+            link.send(&net, &mut out, &packet, copies);
         }
     }
 
@@ -414,12 +416,12 @@ pub(crate) fn alive(game: &mut Obj, side: i64) -> i64 {
     else {
         return 0;
     };
-    let count = round.bind().left(
+
+    round.bind().left(
         game.get("players").to::<AnyDictionary>(),
         game.get("sides").to::<AnyDictionary>(),
         side,
-    );
-    count
+    )
 }
 fn clock(bridge: &Obj) -> PackedByteArray {
     let Some(mut game) = m::held(bridge, "game") else {

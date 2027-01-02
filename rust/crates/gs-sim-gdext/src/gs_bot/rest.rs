@@ -117,7 +117,6 @@ names!(Names {
     rules_id = "_rules_id",
     set_move = "_set_move",
     settings,
-    sight_callable,
     state,
     style,
     style_cover = "_style_cover",
@@ -131,7 +130,6 @@ names!(Names {
     walkable_fn,
     walkable_near,
     waypoint = "_waypoint",
-    waypoints,
     yaw,
 });
 

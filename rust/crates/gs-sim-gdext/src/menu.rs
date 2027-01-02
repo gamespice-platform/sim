@@ -1,5 +1,7 @@
 //! Shared menu input and pointer ownership. A held scoreboard owns its release even
 //! when chat or another overlay opened after the press.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod controls;
 mod indicators;
 mod launch;

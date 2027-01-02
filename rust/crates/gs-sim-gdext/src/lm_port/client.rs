@@ -1,5 +1,7 @@
 //! Look At Me's frame. A single clock sample precedes prediction and the
 //! house follows its interpolated occupants, with its own player's eye last.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{look::GSSimLookAtMeLook, tick::GSSimLookAtMeTick, world};
 use crate::witches::{
     GSSimWitchDraw,
@@ -213,14 +215,14 @@ fn told(host: &mut Obj, player: &Obj, director: &Obj) -> Option<AnyDictionary> {
             Callable::from_object_method(&native, "open_ahead").bindv(&varray![&host.get("camera")])
         });
     let told = vdict! {
-        "meter": view.meter,
-        "level": view.level.unwrap_or(0),
-        "who": view.who,
-        "eye": view.eye,
-        "feet": view.feet,
-        "forward": view.forward,
-        "caught": view.caught,
-        "clear": &clear.map_or_else(Variant::nil, |clear| clear.to_variant()),
+        "meter" => view.meter,
+        "level" => view.level.unwrap_or(0),
+        "who" => view.who,
+        "eye" => view.eye,
+        "feet" => view.feet,
+        "forward" => view.forward,
+        "caught" => view.caught,
+        "clear" => &clear.map_or_else(Variant::nil, |clear| clear.to_variant()),
     };
     Some(told.upcast_any_dictionary())
 }

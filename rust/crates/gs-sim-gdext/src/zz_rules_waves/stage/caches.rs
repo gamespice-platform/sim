@@ -1,6 +1,6 @@
 //! A cache gets one draw from its tier and one med item. Keep the wave's
 //! generator order even when a shop rule bars the weapon from the floor.
-use super::{Obj, as_obj, flag, num, obj, whole, zz_asks};
+use super::{Obj, as_obj, flag, obj, whole, zz_asks};
 use crate::{stock::Stock, zz::loot, zz_tick::rows};
 use godot::classes::RandomNumberGenerator;
 use godot::prelude::*;

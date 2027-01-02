@@ -502,7 +502,7 @@ fn stock_carry(toy: &mut Obj, feet: Vector3, delta: f64) -> Option<(Vector3, f64
 fn carried(ride: Option<(Vector3, f64)>) -> VarDictionary {
     ride.map_or_else(
         VarDictionary::new,
-        |(offset, yaw)| vdict! { "offset": offset, "yaw": yaw },
+        |(offset, yaw)| vdict! { "offset" => offset, "yaw" => yaw },
     )
 }
 

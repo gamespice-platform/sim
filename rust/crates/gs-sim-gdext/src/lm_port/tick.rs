@@ -62,11 +62,9 @@ names!(Keys {
     harm_gate,
     config,
     native_walk,
-    slam_clear,
     players,
     levels,
     rows = "_rows",
-    ready,
     witches = "_witches",
     witch_levels = "_witch_levels",
     witch_slots = "_witch_slots",
@@ -77,8 +75,6 @@ names!(Keys {
     watch = "_watch",
     listen = "_listen",
     level_of,
-    before_tick,
-    simulate,
     put_back = "_put_back",
     fire_events,
     check_warps = "_check_warps",
@@ -501,14 +497,14 @@ impl GSSimLookAtMeTick {
             game.call(&k.put_back, &[player]);
         }
         if !native {
-            for mut player in playing.iter_shared().filter_map(|v| object(&v)) {
+            for player in playing.iter_shared().filter_map(|v| object(&v)) {
                 super::world::single(player, tick, delta);
             }
             return playing;
         }
         // This machine's own keys, and a script that overrides the step before the walk.
         for (at, player) in at.as_slice().iter().zip(asked.iter_shared()) {
-            let Some(mut player) = object(&player) else {
+            let Some(player) = object(&player) else {
                 continue;
             };
             let moves = super::world::before(player, tick, delta);

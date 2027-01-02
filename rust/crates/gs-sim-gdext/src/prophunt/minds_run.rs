@@ -45,7 +45,7 @@ impl GSSimPropMinds {
             .try_cast::<Node3D>()
             .ok()
             .and_then(|node| node.get_world_3d())
-            .and_then(|mut world| world.get_direct_space_state());
+            .and_then(|world| world.get_direct_space_state());
         ray.bind_mut().bind(
             space,
             mask,

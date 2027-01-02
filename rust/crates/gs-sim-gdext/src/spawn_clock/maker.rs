@@ -191,7 +191,7 @@ pub(super) fn freed(s: &mut Gd<Object>, at: usize) {
                 list.remove(at);
             }
         }
-        if s.get(&k.respawn).stringify() == GString::from("on_pickup") {
+        if s.get(&k.respawn).stringify() == "on_pickup" {
             let due = read::<f64>(s, &k.clock) + delay(s, read(s, &k.respawn_delay));
             if let Ok(mut list) = s.get(&k.due).try_to::<Array<f64>>() {
                 list.push(due);

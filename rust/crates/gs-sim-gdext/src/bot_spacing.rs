@@ -23,7 +23,7 @@ macro_rules! names {
 
 names! {
     // A player.
-    controller, state, health, alive, position, player_id, is_grounded, team_of, _f,
+    controller, state, health, alive, player_id, is_grounded, team_of, _f,
     // A command.
     r#move, yaw, pitch, buttons, duplicate_command,
     // A net.

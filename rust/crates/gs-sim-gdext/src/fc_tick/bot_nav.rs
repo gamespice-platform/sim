@@ -1,5 +1,7 @@
 //! What a bot asks of the map it walks on in Fatal Contact (fc_bots_world_nav.gd): the routes, the mesh and the places.
 //! The map's load itself (bake, edge and ladder join, a slice a frame) is the script's, called until it is done.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
 mod links;
@@ -51,7 +53,6 @@ names!(Names {
     brains,
     budgets = "_budgets",
     by_id = "_by_id",
-    closest,
     demo_stats,
     drops_fn,
     find,
@@ -62,7 +63,6 @@ names!(Names {
     guarded = "_guarded",
     is_baking,
     is_imported,
-    joined,
     joining = "_joining",
     kept_contacts = "_contacts",
     kept_world = "_world",
@@ -75,19 +75,14 @@ names!(Names {
     map,
     nav = "_nav",
     nav_map = "_nav_map",
-    path,
     pickup,
     route,
-    route_as,
     route_detail,
-    route_waits,
     searches_per_tick,
     surf = "_surf",
     surf_looked = "_surf_looked",
     tick = "_tick",
     walkable_fn,
-    warm,
-    weight_waypoints,
     config,
 });
 
@@ -201,7 +196,7 @@ impl GSSimFcBotNav {
 
     /// Starts the bake and steps the join; true once the map's edges are all in.
     #[func]
-    pub(super) fn warm(&self, mut world: Gd<Object>) -> bool {
+    pub(super) fn warm(&self, world: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFcBotNav.warm");
         NAMES.with(|k| {
             let Some(nav) = self.nav_of(k, &world) else {
@@ -218,7 +213,7 @@ impl GSSimFcBotNav {
 
     /// Whether an imported map's mesh is still baking or its edges still joining (each call steps that).
     #[func]
-    pub(crate) fn is_route_pending(&self, mut world: Gd<Object>) -> bool {
+    pub(crate) fn is_route_pending(&self, world: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFcBotNav.is_route_pending");
         NAMES.with(|k| {
             let Some(nav) = held::<Object>(&world, &k.nav) else {
@@ -294,7 +289,7 @@ impl GSSimFcBotNav {
         NAMES.with(|k| {
             self.nav_of(k, &world)
                 .filter(mesh_ready)
-                .map_or(Vector3::INF, |mut nav| {
+                .map_or(Vector3::INF, |nav| {
                     #[cfg(all(feature = "navpoly", feature = "navroute"))]
                     {
                         navigation::closest(&nav, at)
@@ -494,7 +489,7 @@ impl GSSimFcBotNav {
         to: Vector3,
     ) -> Option<PackedVector3Array> {
         let ends = [from.to_variant(), to.to_variant()];
-        let found = if let Some(mut nav) = self.nav_of(k, world) {
+        let found = if let Some(nav) = self.nav_of(k, world) {
             #[cfg(all(feature = "navpoly", feature = "navroute"))]
             {
                 return navigation::joined(&nav, from, to)

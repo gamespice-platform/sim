@@ -1,4 +1,6 @@
 //! The nodes that own the Zee pack's frame callbacks.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::view::GSSimZeeView;
 use crate::stock::Stock;
 use crate::weapon_fx::charge::GSSimChargeFx;

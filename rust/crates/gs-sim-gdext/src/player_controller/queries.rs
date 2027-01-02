@@ -240,7 +240,7 @@ impl GSSimBodyQueries {
     }
 
     /// A script's `GSFpsBody.Hit` in the layout [`packed`] writes.
-    fn from_script(&self, answer: &Variant) -> PackedFloat64Array {
+    fn read_script_hit(&self, answer: &Variant) -> PackedFloat64Array {
         let k = &self.keys;
         let Ok(hit) = answer.try_to::<Obj>() else {
             return PackedFloat64Array::new();
@@ -307,7 +307,7 @@ impl GSSimBodyQueries {
         let (kind, own) = bodies::kind(body);
         if !stock && own & bodies::SWEEP != 0 {
             let answer = body.call("sweep", vslice![c.at, motion, c.height, c.radius]);
-            return self.from_script(&answer);
+            return self.read_script_hit(&answer);
         }
         if kind != Kind::Hull {
             let Some(mut native) = bodies::native_of(body, kind, own) else {
@@ -369,7 +369,7 @@ impl GSSimBodyQueries {
         let (kind, own) = bodies::kind(body);
         if !stock && own & bodies::REST != 0 {
             let answer = body.call("rest_contact", vslice![c.at, c.height, c.radius]);
-            return self.from_script(&answer);
+            return self.read_script_hit(&answer);
         }
         if kind == Kind::Hull {
             let Some(mut inner) = held::<Object>(body, &k.inner) else {

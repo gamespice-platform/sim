@@ -9,6 +9,7 @@ use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};
 type Obj = Gd<Object>;
 static BRIDGE: Stock = Stock::new("fc_net_bridge.gd", &["_knife_body", "_follow_weapon_packs"]);
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn encode(
     id: i64,
     owner: i64,
@@ -135,6 +136,7 @@ pub struct GSSimFcKnifeWire {}
 #[godot_api]
 impl GSSimFcKnifeWire {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn write_knife(
         id: i64,
         owner: i64,

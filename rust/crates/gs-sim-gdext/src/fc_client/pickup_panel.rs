@@ -44,7 +44,11 @@ fn title(client: InstanceId, id: &Variant) -> GString {
         .and_then(|client| obj(&client.upcast(), "player"))
         .and_then(|player| obj(&player, "arsenal"))
         .and_then(|arsenal| obj(&arsenal, "catalogue"))
-        .and_then(|mut all| all.call("get_def", &[id.clone()]).try_to::<Obj>().ok());
+        .and_then(|mut all| {
+            all.call("get_def", std::slice::from_ref(id))
+                .try_to::<Obj>()
+                .ok()
+        });
     match def {
         Some(mut def) if !DEF.extends(&def) || DEF.own(&def) != 0 => {
             def.call("name_or_id", &[]).stringify()
@@ -171,10 +175,10 @@ pub(super) fn show(client: &mut Gd<Node>, pressed: bool, delta: f64, replaying: 
         view.set("key_text", &key.to_variant());
     }
     // One ring: the crosshair's. The panel's own circle stays off, or two rings fill at once.
-    if !info.is_empty() || view.get("visible").booleanize() {
-        if let Ok(mut view) = view.clone().try_cast::<Node3D>() {
-            crate::port_gs_weapon::prompt::show(&mut view, &info, 0.0);
-        }
+    if (!info.is_empty() || view.get("visible").booleanize())
+        && let Ok(mut view) = view.clone().try_cast::<Node3D>()
+    {
+        crate::port_gs_weapon::prompt::show(&mut view, &info, 0.0);
     }
     if let Some(mut crosshair) = hud.and_then(|hud| obj(&hud, "crosshair")) {
         crosshair.set("hold_progress", &hold.get("progress"));

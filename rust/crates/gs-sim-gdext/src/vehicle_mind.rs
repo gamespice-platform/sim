@@ -234,7 +234,7 @@ fn sane(value: f64, low: f64, high: f64) -> f64 {
 fn clear(body: &Gd<RigidBody3D>, from: Vector3, ends: [Vec3; 5]) -> Clear {
     let mut past = Array::<Rid>::new();
     past.push(body.get_rid());
-    let mut body = body.clone();
+    let body = body.clone();
     for other in body.get_collision_exceptions().iter_shared() {
         past.push(other.get_rid());
     }
@@ -264,7 +264,7 @@ fn clear(body: &Gd<RigidBody3D>, from: Vector3, ends: [Vec3; 5]) -> Clear {
 fn say_stuck(position: Vector3, waypoint: i64, of: usize) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
         let more = vdict! {
-            "position": position.snapped(Vector3::new(0.1, 0.1, 0.1)), "waypoint": waypoint, "of": of as i64,
+            "position" => position.snapped(Vector3::new(0.1, 0.1, 0.1)), "waypoint" => waypoint, "of" => of as i64,
         };
         let text = "a driven vehicle is stuck; reversing out";
         log.call(
@@ -530,7 +530,7 @@ impl GSSimVehicleMind {
         )
         .map_or_else(
             VarDictionary::new,
-            |(vehicle, seat)| vdict! { "vehicle": &vehicle, "seat": &seat },
+            |(vehicle, seat)| vdict! { "vehicle" => &vehicle, "seat" => &seat },
         )
     }
 
@@ -562,7 +562,7 @@ impl GSSimVehicleMind {
         );
         let aim = act.aim.map_or_else(Variant::nil, |aim| aim.to_variant());
         let command = act.command.map_or_else(Variant::nil, |c| c.to_variant());
-        vdict! { "command": &command, "aim": &aim, "fire": act.fire, "leave": act.leave }
+        vdict! { "command" => &command, "aim" => &aim, "fire" => act.fire, "leave" => act.leave }
     }
 }
 

@@ -92,10 +92,8 @@ fn apply_drop(kind: i64, r: &mut Reader, drops: &mut Obj) {
                 crate::gs_net::drop_mirror::settled(drops, id, at);
             }
         }
-        28 => {
-            if !r.exhausted {
-                crate::gs_net::drop_mirror::removed(drops, id);
-            }
+        28 if !r.exhausted => {
+            crate::gs_net::drop_mirror::removed(drops, id);
         }
         _ => {}
     }

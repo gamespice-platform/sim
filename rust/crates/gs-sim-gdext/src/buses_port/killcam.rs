@@ -70,8 +70,8 @@ fn apply(native: &Gd<GSSimBusesDraw>, host: &mut Obj, sample: VarDictionary) {
             .to::<VarDictionary>()
     } else if behind {
         let stage = GSSimKillcamStage::new_gd();
-        let placed = stage.bind().behind(framing, eye, fov, target, delta);
-        placed
+
+        stage.bind().behind(framing, eye, fov, target, delta)
     } else {
         vdict! {"transform" => eye, "fov" => fov}
     };

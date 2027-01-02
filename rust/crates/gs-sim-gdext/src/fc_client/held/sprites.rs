@@ -1,6 +1,6 @@
 //! First-person and held sprites share the same weapon sheet and visibility rules.
 use super::*;
-use godot::classes::{Sprite3D, Texture2D};
+use godot::classes::Sprite3D;
 static SPRITE: Stock = Stock::new("fc_sprite_weapon.gd", &["show_weapon", "set_alive", "make"]);
 pub(crate) fn create(script: &Script, mode: i64) -> Option<Gd<Node3D>> {
     if let Ok(resource) = script.clone().try_cast::<godot::classes::Script>()

@@ -1,5 +1,7 @@
 //! GSBoundedBuffer's FIFO. The queue stays on the owner so save and telemetry
 //! callers can inspect the same live state between pushes.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::net_glue::{flag, whole};
 use godot::prelude::*;
 type Obj = Gd<Object>;

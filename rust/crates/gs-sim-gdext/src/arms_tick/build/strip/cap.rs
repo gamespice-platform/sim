@@ -65,6 +65,7 @@ fn append(arrays: &mut VarArray, n: usize, plan: &[Copy]) {
                     let width=data.len()/n;
                     for $item in plan {
                         for $column in 0..width {
+                            #[allow(unused_mut)] // Only some $adjust blocks write it.
                             let mut $value=data[$item.from*width+$column];
                             $adjust
                             data.push($value);
@@ -111,7 +112,9 @@ pub(super) fn cut(mut arrays: VarArray, cut: Vector2) -> VarArray {
     }
     let inside: Vec<_> = rest
         .as_slice()
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|p| p[3] < 1.5 && p[0].abs() < cut.x && p[1] > cut.y)
         .collect();
     let mut kept = PackedInt32Array::new();
@@ -120,7 +123,7 @@ pub(super) fn cut(mut arrays: VarArray, cut: Vector2) -> VarArray {
     let mut removed = HashSet::new();
     let mut sum = Vector3::ZERO;
     let mut count = 0;
-    for tri in index.as_slice().chunks_exact(3) {
+    for tri in index.as_slice().as_chunks::<3>().0 {
         let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
         let pairs = [(a, b), (b, c), (c, a)];
         if inside[a] || inside[b] || inside[c] {

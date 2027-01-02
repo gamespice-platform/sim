@@ -14,7 +14,7 @@ fn key(p: Vector2) -> [i32; 2] {
 fn loops(edges: &Loop) -> Vec<Loop> {
     let mut points = Vec::new();
     let mut ends = HashMap::<[i32; 2], Vec<usize>>::new();
-    for edge in edges.as_slice().chunks_exact(2) {
+    for edge in edges.as_slice().as_chunks::<2>().0 {
         let a = edge[0] * MM;
         let b = edge[1] * MM;
         if a.distance_squared_to(b) < 1e-8 {
@@ -129,7 +129,7 @@ pub(super) fn room(outline: &Loop) -> Vector2 {
         high = high.max(p.y);
     }
     let mut best = Vector2::ZERO;
-    let mut geo = Geometry2D::singleton();
+    let geo = Geometry2D::singleton();
     for k in 1..40 {
         let p = Vector2::new(0.0, low + (high - low) * k as f32 / 40.);
         if !geo.is_point_in_polygon(p, outline) {
@@ -211,7 +211,8 @@ impl End {
         for t in Geometry2D::singleton()
             .triangulate_polygon(outline)
             .as_slice()
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
         {
             let a = outline[t[0] as usize];
             let positive = (outline[t[1] as usize] - a).cross(outline[t[2] as usize] - a) > 0.0;
@@ -277,7 +278,7 @@ impl End {
         let rim = self.bevel(&rim, z + 1.4, r, &[(0., 0., -55.), (0.1, -1.2, -55.)], well);
         self.face(&rim, z + 0.2, well);
         let screw = clear * 0.16;
-        let mut geo = Geometry2D::singleton();
+        let geo = Geometry2D::singleton();
         for side in [-1., 1.] {
             let at = middle + Vector2::new(0., side * (r + screw * 2.4));
             if round(at, screw * 1.6)

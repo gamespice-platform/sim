@@ -1,7 +1,7 @@
 //! One stock body list shared by the sound nodes and the game that owns them.
 use super::*;
 use crate::audio::GSSimSurfProbe;
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::AnyArray;
 
 static STEPS: Stock = Stock::new(
     "gs_audio_footsteps.gd",
@@ -163,7 +163,7 @@ fn write_steps(owner: &Obj, native: &Gd<GSSimAudioSteps>) {
     let water = native.bind().splash_state();
     for (i, (key, row)) in keys
         .iter_shared()
-        .zip(state.as_slice().chunks_exact(6))
+        .zip(state.as_slice().as_chunks::<6>().0.iter())
         .enumerate()
     {
         let Some(st) = states.get(&key) else {
@@ -244,10 +244,10 @@ fn keep(
                 .unwrap_or_else(|| opts.to::<Callable>().bindv(&varray![&key]).to_variant())
         };
         followed.set(&key, &binding);
-        if let Some(old) = tracked.get(&key) {
-            if asked.is_none() || old.call("get", vslice!["sliding"]) == binding {
-                continue;
-            }
+        if let Some(old) = tracked.get(&key)
+            && (asked.is_none() || old.call("get", vslice!["sliding"]) == binding)
+        {
+            continue;
         }
         changes = true;
     }
@@ -304,7 +304,7 @@ fn add_row(
     if walking {
         tracked.set(
             body,
-            &vdict! {"last":pos,"travelled":0f64,"air":0f64,"grounded":true,"opts":&how},
+            &vdict! {"last" => pos,"travelled" => 0f64,"air" => 0f64,"grounded" => true,"opts" => &how},
         );
         return;
     }

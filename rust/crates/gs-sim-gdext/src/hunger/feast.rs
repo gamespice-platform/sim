@@ -61,7 +61,7 @@ impl GSSimHungerFeast {
             let ratio = read::<f64>(&rules, &k.eat_ratio);
             let overlap = read::<f64>(&rules, &k.eat_overlap);
             let mut eaten: Vec<i64> = Vec::new();
-            for pair in pairs.as_slice().chunks_exact(2) {
+            for pair in pairs.as_slice().as_chunks::<2>().0 {
                 if eaten.contains(&pair[0]) || eaten.contains(&pair[1]) {
                     continue;
                 }

@@ -227,7 +227,7 @@ pub(crate) fn shove(
         return;
     }
     #[cfg(feature = "weapon")]
-    let row = if let Ok(mut rays) = boxes.clone().try_cast::<crate::drop_rays::GSSimDropRays>() {
+    let row = if let Ok(rays) = boxes.clone().try_cast::<crate::drop_rays::GSSimDropRays>() {
         rays.bind().raycast(from, from + seg)
     } else {
         return;

@@ -35,13 +35,13 @@ fn repair(arrays: &mut VarArray, sk: &Bones) {
         .iter()
         .enumerate()
     {
-        for j in 0..3 {
+        for (j, joint) in joints[f].iter_mut().enumerate() {
             let bone = sk.find_bone(&format!("{name}{}", j + 1));
             if bone < 0 {
                 return;
             }
             fingers[bone as usize] = Some(f);
-            joints[f][j] = bone;
+            *joint = bone;
         }
     }
     let mut dominant = vec![None; verts.len()];
@@ -70,7 +70,7 @@ fn repair(arrays: &mut VarArray, sk: &Bones) {
     }
     let mut kept = PackedInt32Array::new();
     let mut near = vec![Vec::new(); verts.len()];
-    for tri in indices.as_slice().chunks_exact(3) {
+    for tri in indices.as_slice().as_chunks::<3>().0 {
         let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
         if a >= verts.len() || b >= verts.len() || c >= verts.len() {
             return;

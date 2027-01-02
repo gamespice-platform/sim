@@ -220,7 +220,7 @@ fn begin(harvest: &mut Obj, ep: &Obj, state: &Obj) -> Option<Obj> {
     let sim = obj(harvest, "sim")?;
     let cfg = obj(harvest, "config")?;
     let mut run = make(harvest, "_run_type")?;
-    let rate = num(&ep, "rate");
+    let rate = num(ep, "rate");
     let delta = num(&sim, "delta");
     let hold = if rate <= 0. || delta <= 0. {
         1
@@ -496,7 +496,8 @@ fn finish(job: &mut Obj, ep: &Obj, cfg: &Obj, landed: bool) {
     };
     let ok = landed && rate >= num(cfg, "min_score");
     let score = if ok { rate } else { 0. };
-    let verdict = vdict! {"episode":ep,"ok":ok,"score":score,"landed":landed,"starts":start};
+    let verdict =
+        vdict! {"episode" => ep,"ok" => ok,"score" => score,"landed" => landed,"starts" => start};
     if let Ok(mut rows) = job.get("verdicts").try_to::<VarArray>() {
         rows.push(&verdict.to_variant());
     }

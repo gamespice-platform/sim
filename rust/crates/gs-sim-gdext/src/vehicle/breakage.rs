@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{GSSimVehicleBreakage, damage, wheeled};
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
@@ -106,7 +108,7 @@ fn frame(mut host: Obj, delta: f64) {
         }
     }
     let sparks = native.bind_mut().drag(delta, simulate);
-    for row in sparks.as_slice().chunks_exact(5) {
+    for row in sparks.as_slice().as_chunks::<5>().0 {
         let point = Vector3::new(row[1] as f32, row[2] as f32, row[3] as f32);
         host.emit_signal("scraping", vslice![row[0] as i64, point, row[4]]);
     }

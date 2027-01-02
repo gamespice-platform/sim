@@ -1,6 +1,8 @@
 //! gs-player-char's animation driver: one frame of the locomotion state, the clip it wants, the
 //! clip's own events and every sink under it.
 //!
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod sinks;
 use crate::stock::Stock;
 use godot::classes::{CharacterBody2D, CharacterBody3D, Node};

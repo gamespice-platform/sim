@@ -1,8 +1,6 @@
 //! Opening a box consumes its authored draw sequence. The wild and double
 //! rolls draw only from eligible types, and a refused placement stops the run.
-use super::{
-    Obj, Rng, TAU, dict, drop_box, drop_weight, flag, float, list, num, obj, pair, random_type,
-};
+use super::{Obj, Rng, TAU, dict, drop_box, drop_weight, float, list, num, obj, pair, random_type};
 use crate::{stock::Stock, zz_tick::GSSimZzTick};
 use godot::prelude::*;
 

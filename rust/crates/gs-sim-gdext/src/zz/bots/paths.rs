@@ -139,7 +139,7 @@ pub(super) fn pick(persona: &mut Obj, roll: f64, last: &StringName) -> StringNam
         weights.fill(1.);
         total = weights.len() as f64;
     }
-    if let Some(index) = BEHAVIOURS.iter().position(|name| last.to_string() == *name)
+    if let Some(index) = BEHAVIOURS.iter().position(|name| last == name)
         && total - weights[index] > 0.
     {
         total -= weights[index];
@@ -217,7 +217,7 @@ pub(super) fn post(owner: &mut Obj, seat: i64) -> Vector3 {
     let Some(mut map) = obj(owner, "game").and_then(|game| obj(&game, "map")) else {
         return Vector3::INF;
     };
-    let mut kept = dict(owner, "_spawn_posts");
+    let kept = dict(owner, "_spawn_posts");
     let key = varray![map.instance_id().to_i64(), seat];
     if let Some(at) = kept.get(&key) {
         return at.to();

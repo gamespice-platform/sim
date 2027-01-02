@@ -145,7 +145,7 @@ impl Drive {
         if bot.cmd.buttons & FIRE == 0 {
             return;
         }
-        let (Some(mut arsenal), Some(mut def)) = (bot.arsenal(), bot.held()) else {
+        let (Some(arsenal), Some(_def)) = (bot.arsenal(), bot.held()) else {
             return;
         };
         let threat = bot.memory.get("threat").and_then(object);

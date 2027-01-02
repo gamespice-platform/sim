@@ -1,4 +1,6 @@
 //! Poll pending scene loads and find material dependencies without instancing the scene.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::stock::Stock;
 use godot::classes::{
     INode, Material, Mesh, Node, PackedScene, Resource, ResourceLoader, Time,
@@ -147,7 +149,7 @@ fn turn(host: &mut Obj) {
                 .map(|script| {
                     script
                         .upcast::<Object>()
-                        .call("wait_sec_for", &[fallback.clone()])
+                        .call("wait_sec_for", std::slice::from_ref(&fallback))
                 })
                 .and_then(|v| v.try_to::<f64>().ok())
                 .unwrap_or_else(|| fallback.to::<f64>());

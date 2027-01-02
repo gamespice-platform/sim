@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use godot::classes::Node2D;
 use std::f32::consts::{FRAC_PI_2, TAU};

@@ -1,4 +1,6 @@
 //! Camera and viewer queries shared by the spectator host and client presentation.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::GSSimSpectateCamera;
 use godot::classes::{DisplayServer, Node, Os};
 use godot::prelude::*;

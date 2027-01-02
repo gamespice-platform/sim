@@ -137,7 +137,7 @@ impl GSSimCoinClient {
             if !client.get(&keys.touching).booleanize() {
                 return Vector2::ZERO;
             }
-            let (Some(mut game), Some(mut view)) = (
+            let (Some(game), Some(mut view)) = (
                 alive::<Object>(&client, &keys.game),
                 alive::<Object>(&client, &keys.view),
             ) else {
@@ -285,7 +285,7 @@ impl GSSimCoinClient {
     #[func]
     pub(crate) fn frame_alpha(&self, render_clock: Variant) -> f64 {
         crate::calls::hit("GSSimCoinClient.frame_alpha");
-        if let Ok(mut clock) = render_clock.try_to::<Gd<Object>>()
+        if let Ok(clock) = render_clock.try_to::<Gd<Object>>()
             && clock.is_instance_valid()
             && clock.has_method("render_alpha")
         {

@@ -1,5 +1,7 @@
 //! Game bridges share a packet entry point. A game's own receive or send hook
 //! still takes precedence when a bridge specialises the transport.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::game_link::{Route, send};
 use crate::game_frame::obj;
 use crate::net_glue::{fail, flag};
@@ -257,13 +259,13 @@ pub(crate) fn voice_frame(bridge: &Obj, method: &StringName, bytes: &PackedByteA
         return false;
     }
     if index < 7 {
-        if method.to_string() != "send_voice" {
+        if *method != "send_voice" {
             return false;
         }
         if obj(bridge, "net").is_none_or(|net| flag(&net, "is_server")) {
             return true;
         }
-    } else if method.to_string() != "send_voice_up" {
+    } else if *method != "send_voice_up" {
         return false;
     }
     if let Some(mut link) = obj(bridge, "link") {
@@ -807,8 +809,5 @@ pub(crate) fn send_chat(bridge: &mut Obj, peer: i64, wire: &VarDictionary) -> bo
         }
     }
     #[cfg(feature = "net_bits")]
-    if super::chat::send(bridge, peer, wire) {
-        return true;
-    }
-    false
+    super::chat::send(bridge, peer, wire)
 }

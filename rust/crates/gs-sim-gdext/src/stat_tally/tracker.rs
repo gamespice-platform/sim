@@ -61,7 +61,7 @@ fn emit(tracker: &Obj, tally: &Obj, fresh: PackedFloat64Array) {
     ) else {
         return;
     };
-    for row in fresh.as_slice().chunks_exact(3) {
+    for row in fresh.as_slice().as_chunks::<3>().0 {
         if let (Some(player), Some(name)) =
             (players.get(row[0] as usize), names.get(row[1] as usize))
         {
@@ -124,7 +124,7 @@ fn settle_now(tracker: &Obj, id: &StringName) {
     };
     let names = tally.get("_names").to::<PackedStringArray>();
     let cells = tally.get("_is_cell").to::<PackedByteArray>();
-    for row in sums.as_slice().chunks_exact(3) {
+    for row in sums.as_slice().as_chunks::<3>().0 {
         let index = row[0] as usize;
         let Some(name) = names.get(index) else {
             continue;
@@ -468,7 +468,7 @@ fn add_kind(
         .get("_kind_cells")
         .to::<Array<PackedStringArray>>()
         .push(&cells);
-    let kind_count = ((num(tally, "_kind_count") as i64 + 1).to_variant());
+    let kind_count = (num(tally, "_kind_count") as i64 + 1).to_variant();
     tally.set("_kind_count", &kind_count);
     kind
 }
@@ -593,7 +593,7 @@ fn hold(
         .set(id, true);
     let held = StringName::from("held");
     let mut why = sim.bind_mut().offer(slot, kind, value);
-    if why == StringName::from("ask") {
+    if why == "ask" {
         let seen = starts(&tally, kind, &session);
         let owed = starts(&tally, kind, &delta);
         why = sim.bind_mut().offer_from(slot, kind, value, seen, owed);

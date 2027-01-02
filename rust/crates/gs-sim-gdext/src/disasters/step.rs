@@ -577,9 +577,9 @@ impl<'a> Tick<'a> {
 
         state.set("target", &collider.to_variant());
         let message = vdict! {
-            "t": "strike",
-            "p": &varray![f64::from(at.x), f64::from(at.y), f64::from(at.z)],
-            "n": i64::from(rng.randi()),
+            "t" => "strike",
+            "p" => &varray![f64::from(at.x), f64::from(at.y), f64::from(at.z)],
+            "n" => i64::from(rng.randi()),
         };
         let args = [ev.node.to_variant(), message.to_variant()];
         self.manager.call(&k.broadcast, &args);

@@ -1,4 +1,6 @@
 //! `GS2DSampler`: the devices into this tick's command, and the touch edges it reads from.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::{
     DisplayServer, INode, Input, InputEvent, InputEventScreenDrag, InputEventScreenTouch, InputMap,
     Node, Node2D,
@@ -122,7 +124,7 @@ fn pointer(at: &Gd<Object>, origin: &Gd<Node2D>, keys: &Keys) -> Option<Vector2>
         let touch: Vector2 = read(at, &keys.touch_position);
         return Some(origin.get_canvas_transform().affine_inverse() * touch);
     }
-    if DisplayServer::singleton().get_name().to_string() == "headless" {
+    if DisplayServer::singleton().get_name() == "headless" {
         return None;
     }
     origin.get_viewport()?;

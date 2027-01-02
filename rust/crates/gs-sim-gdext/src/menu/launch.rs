@@ -1,4 +1,6 @@
 //! Frame callbacks of the native session, server watchdog, launch cover and start pages.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
 use godot::classes::input::MouseMode;

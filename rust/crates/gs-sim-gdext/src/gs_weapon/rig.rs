@@ -507,7 +507,7 @@ fn step(
 
 /// Hands the aim rules the held weapon's own row when it is not the one they have.
 pub(super) fn aim_row(rig: &Gd<Object>, def: &Gd<Object>, aw: bool, k: &Keys) {
-    let Some(mut rules) = held::<Object>(rig, &k.ads_rules) else {
+    let Some(rules) = held::<Object>(rig, &k.ads_rules) else {
         return;
     };
     let id = def.get(&k.id);

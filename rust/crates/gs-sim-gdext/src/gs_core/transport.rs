@@ -1,4 +1,6 @@
 //! A transport is a Resource, with an optional dual UDP/WebSocket peer at runtime.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::net_demux::GSSimUdpDemux;
 use crate::game_frame::obj;
 use crate::stock::Stock;

@@ -1,7 +1,7 @@
 //! Compute sort keys once per row. Favourites take precedence over the
 //! selected ordering, and an address breaks ties across delivery orders.
 use super::{Obj, Stock, entry, flag, obj, whole};
-use godot::{builtin::AnyArray, classes::Resource, prelude::*};
+use godot::{builtin::AnyArray, prelude::*};
 static FILTER: Stock = Stock::new(
     "gs_browser_filter.gd",
     &["matches", "apply_sort", "_has_tag", "_best"],
@@ -179,7 +179,7 @@ fn sort(filter: &mut Obj, entries: AnyArray, saved: &VarDictionary) {
             .then(points)
             .then(a.key.cmp(&b.key))
     });
-    let mut out = entries.to_variant();
+    let out = entries.to_variant();
     for (index, rank) in ranks.into_iter().enumerate() {
         out.call("set", vslice![index as i64, rank.row]);
     }
@@ -200,7 +200,7 @@ pub(super) fn filtered(browser: &Obj) -> AnyArray {
         saved.get("_favourites").to::<VarDictionary>()
     };
     let entries = browser.get("_entries").to::<VarDictionary>();
-    let mut rows = browser.get("_ordered_rows");
+    let rows = browser.get("_ordered_rows");
     rows.call("clear", &[]);
     for key in browser.get("_order").to::<Array<GString>>().iter_shared() {
         let Some(row) = entries.get(&key).and_then(|v| v.try_to::<Obj>().ok()) else {

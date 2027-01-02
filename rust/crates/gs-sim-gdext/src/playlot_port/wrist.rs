@@ -1,5 +1,7 @@
 //! `GSSimPlaylotWrist`: the multi-tool as it is worn, each drawn frame. The raise, the kick, the sway, the hologram's
 //! place, and the band's fit to the solved forearm. `playlot_multi_device.gd` builds the parts and paints them.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{Camera3D, Marker3D, MeshInstance3D, Node3D, Skeleton3D, StandardMaterial3D};
 use godot::prelude::*;

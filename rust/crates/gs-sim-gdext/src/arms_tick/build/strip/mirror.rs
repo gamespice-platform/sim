@@ -71,7 +71,7 @@ pub(super) fn mirror(arrays: &mut VarArray, sk: &Skel, skin: &SkinRef) {
     let mut copied = HashMap::new();
     let mut added = Vec::new();
     let mut kept = PackedInt32Array::new();
-    for tri in indices(arrays).as_slice().chunks_exact(3) {
+    for tri in indices(arrays).as_slice().as_chunks::<3>().0 {
         if tri.iter().all(|&v| vertex_side[v as usize] == 1) {
             continue;
         }
@@ -104,6 +104,7 @@ pub(super) fn mirror(arrays: &mut VarArray, sk: &Skel, skin: &SkinRef) {
                     let width=data.len()/n;
                     for &v in &added {
                         for $column in 0..width {
+                            #[allow(unused_mut)] // Only some $adjust blocks write it.
                             let mut $value=data[v*width+$column];
                             $adjust
                             data.push($value);

@@ -25,7 +25,6 @@ names!(MonsterKeys {
     cooldown = "_cooldown",
     d,
     director,
-    go_to,
     hit = "_hit",
     hit_victims = "_hit_victims",
     horde,
@@ -662,7 +661,7 @@ impl GSSimMonsterBrain {
                 held::<Object>(&m.b, &k.context),
             )
         });
-        if let Some(mut machine) = machine {
+        if let Some(machine) = machine {
             #[cfg(feature = "npc_ai_tree")]
             if let Some(context) = context {
                 MONSTER.with(|k| crate::gs_npc_ai::machine::go_to(machine, &context, &k.land));

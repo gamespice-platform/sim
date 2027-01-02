@@ -1,5 +1,7 @@
 //! The server's module turn. Its node lives under the GSModule and runs after the net input
 //! pass. The arena and wave director must both see the positions this tick just produced.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{child, flag, object, state_of};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;

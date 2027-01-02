@@ -208,7 +208,7 @@ fn hit(horde: &mut Obj, shot: &Obj) {
     } else {
         GSSimNpcLimbs {}.limb_at(limbs.clone(), point)
     };
-    if limb.is_empty() || (!head && limb == StringName::from("head")) {
+    if limb.is_empty() || (!head && limb == "head") {
         return;
     }
     let height = obj(&npc, "def")

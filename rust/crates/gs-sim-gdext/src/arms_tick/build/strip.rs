@@ -170,7 +170,7 @@ fn indices(array: &VarArray) -> PackedInt32Array {
 
 fn discard(index: &PackedInt32Array, hidden: &[bool]) -> PackedInt32Array {
     let mut kept = PackedInt32Array::new();
-    for tri in index.as_slice().chunks_exact(3) {
+    for tri in index.as_slice().as_chunks::<3>().0 {
         if tri.iter().all(|&i| hidden.get(i as usize) == Some(&false)) {
             for &i in tri {
                 kept.push(i);

@@ -284,7 +284,7 @@ impl GSSimPhClient {
         let mut host = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         count(&mut host).map_or_else(VarDictionary::new, |(magazine, reserve, slot, busy)| {
-            vdict! { "magazine": magazine, "reserve": reserve, "slot": slot, "busy": busy }
+            vdict! { "magazine" => magazine, "reserve" => reserve, "slot" => slot, "busy" => busy }
         })
     }
     #[func]

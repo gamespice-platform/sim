@@ -3,6 +3,8 @@
 //!
 //! The script keeps the settings (`zones`, `projectiles`, `senses`), the rows it is asked about and the signals. The
 //! zones call back into this object, so nothing here holds a bind across a call out.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;

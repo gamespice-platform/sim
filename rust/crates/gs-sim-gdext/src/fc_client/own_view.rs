@@ -58,13 +58,13 @@ const WALL_NORMAL: usize = 27;
 
 names! {
     _base_fov, _f, _fell, _first_person, _held_side, _make_body_motion, _make_first_person, _make_third_person_probe,
-    _own_shadow_figure, _scope_breath, _tp_probe, _view_fov_scale, apply, arsenal, attach_body_mesh, avatar,
+    _own_shadow_figure, _scope_breath, _tp_probe, _view_fov_scale, arsenal, attach_body_mesh, avatar,
     chase_view,
     body_mesh, body_motion, camera, camera_motion, camera_offset, camera_roll, collision_mask, controller, eye_height,
-    eye_position, figure, first_person, first_person_look_down_back, held, held_side, id,
-    is_alive, look_down_back_override, motor, native, own_body_mode,
+    figure, first_person, first_person_look_down_back, held, held_side, id,
+    look_down_back_override, motor, native, own_body_mode,
     own_shadow_layers, pitch, pose_skip_enabled, position, recoil_view, reload_hides_body, reset, resolve,
-    restore, state, third_person, third_person_mask,
+    state, third_person, third_person_mask,
     tunables, view, wall_normal,
 }
 

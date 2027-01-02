@@ -93,6 +93,7 @@ impl GSSimFcKillcamLog {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn place_body(
         mut player: Obj,
         feet: Vector3,

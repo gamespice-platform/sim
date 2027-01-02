@@ -11,7 +11,10 @@ fn load(path: &Variant, reading: bool) -> bool {
         return false;
     };
     cache
-        .call(if reading { "reading" } else { "request" }, &[path.clone()])
+        .call(
+            if reading { "reading" } else { "request" },
+            std::slice::from_ref(path),
+        )
         .booleanize()
 }
 fn queue(view: &mut Obj) -> bool {
@@ -39,7 +42,7 @@ fn queue(view: &mut Obj) -> bool {
 }
 fn part(view: &mut Obj, id: StringName) {
     let name = id.to_string();
-    let mut held = view.get("_kinds_held");
+    let held = view.get("_kinds_held");
     let node = match name.as_str() {
         "kind_plain" | "kind_glow" => {
             if let Some(mut parts) = script(PARTS) {

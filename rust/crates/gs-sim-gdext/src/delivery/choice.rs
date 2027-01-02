@@ -1,10 +1,7 @@
 //! The prompt, client use key and server use action share the same proximity rules.
 use super::nodes::GSSimDeliveryClientNode;
 use super::nodes::GSSimDeliveryNode;
-use super::{
-    game::{dict, int},
-    input, stand_in,
-};
+use super::{game::dict, input, stand_in};
 use crate::{
     game_frame::{num, obj},
     stock::Stock,
@@ -46,7 +43,7 @@ fn number(value: i64) -> String {
         String::new()
     };
     for (i, c) in digits.char_indices() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -68,7 +65,7 @@ fn name(doc: &VarDictionary, fallback: &str) -> String {
         .map_or_else(|| fallback.to_owned(), |v| v.stringify().to_string())
 }
 fn offer(action: &str, text: &str) -> VarDictionary {
-    vdict! {"action":action,"text":text}
+    vdict! {"action" => action,"text" => text}
 }
 fn seller(lot: &mut Obj, point: Vector3) -> StringName {
     if !LOT.extends(lot) || LOT.own(lot) & 1 != 0 {
@@ -209,7 +206,7 @@ fn choose(
     } else {
         obj(game, "lot").map_or_else(StringName::default, |mut lot| seller(&mut lot, here))
     };
-    if id.len() == 0 {
+    if id.is_empty() {
         for (_, value) in dict(game, "gates").iter_shared() {
             if let Ok(gate) = value.try_to::<Obj>()
                 && position(&gate).distance_to(here) < 30.

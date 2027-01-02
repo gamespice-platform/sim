@@ -97,9 +97,9 @@ impl GSSimWeaponTicks {
         }
         lying.remove(drop_id);
         if taken {
-            let mut picked = game.get("gungame_picked");
+            let picked = game.get("gungame_picked");
             picked.call("set", vslice![id, true]);
-            let mut counts = game.get("weapon_takes");
+            let counts = game.get("weapon_takes");
             let count = counts.call("get", vslice![id, 0i64]).to::<i64>();
             counts.call("set", vslice![id, count + 1]);
         }
@@ -166,7 +166,7 @@ impl GSSimWeaponTicks {
             "res://addons/zee_weapons/view/zee_world_model.gd",
         )
         .ok()?;
-        let mut model = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
+        let model = script.call("new", &[]).try_to::<Gd<Node3D>>().ok()?;
         #[cfg(feature = "world_hold")]
         crate::gs_weapon::hand_model::zee_world(&mut model.clone().upcast(), Some(art));
         #[cfg(not(feature = "world_hold"))]

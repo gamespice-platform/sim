@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     Obj, Script, Stock, build, increment, int, now, num, obj, rule, subject, table, window,
 };
@@ -194,7 +196,7 @@ fn record(ledger: &mut Obj, entry: &Obj) {
         ledger.call("record", vslice![*entry]);
         return;
     }
-    let mut rows = ledger.get("_entries");
+    let rows = ledger.get("_entries");
     rows.call("append", vslice![*entry]);
     increment(ledger, "_total");
     if entry.get("applied").booleanize() {

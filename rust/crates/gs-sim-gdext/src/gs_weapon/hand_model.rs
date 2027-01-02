@@ -387,7 +387,10 @@ fn first(view: &mut Obj, art: Option<Obj>, reuse: bool, zee: bool) -> Option<Obj
 pub(super) fn zee_model(view: &Obj, path: &Variant) -> Option<Model> {
     let mut provider = view.get("art_provider").try_to::<Obj>().ok()?;
     if !PROVIDER.extends(&provider) || PROVIDER.own(&provider) & 4 != 0 {
-        return provider.call("instantiate", &[path.clone()]).try_to().ok();
+        return provider
+            .call("instantiate", std::slice::from_ref(path))
+            .try_to()
+            .ok();
     }
     super::model_cache::instance(path, true)
 }
@@ -485,7 +488,7 @@ fn complete(view: &mut Obj, art: &Obj, zee: bool) {
         super::sight_fit::sight(view, art, true);
         super::hand_setup::magazine(view, art, true);
         add_art(view, art, true, false);
-        super::reach::reach(view, &art, zee);
+        super::reach::reach(view, art, zee);
     } else if !view.get("_reused").booleanize() {
         let custom = AW.own(view) & 4 != 0;
         for stage in 0i64..10 {

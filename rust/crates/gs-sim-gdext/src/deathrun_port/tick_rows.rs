@@ -16,7 +16,6 @@ names!(RowKeys {
     players,
     stage,
     asks_moves,
-    pose_at,
     after_players,
     ready,
     rules,

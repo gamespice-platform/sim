@@ -26,7 +26,7 @@ macro_rules! names {
 
 names! {
     // A player.
-    life, watching, controller, state, tunables, current_command, position, velocity, yaw, crouch_fraction, max_speed, r#move,
+    life, watching, controller, state, tunables, current_command, max_speed, r#move,
     walk_speed_scale, radius, stand_height, crouch_height,
     // A zombie's body.
     wish, speed_scale, bash_scale, at_prop,

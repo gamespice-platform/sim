@@ -14,13 +14,9 @@ names!(Keys {
     _shown_fit,
     _fx_origin_known,
     ads_rules,
-    set_def_row,
-    set_kick_params,
     _sprinting,
-    equip,
     equipped,
     spin_stop,
-    with_overrides,
     id,
     params,
     tags,
@@ -178,7 +174,7 @@ impl GSSimRigHooks {
                 view_art = empty_art(&mut rig);
             }
             if let Some(def) = def.as_ref()
-                && let Some(mut rules) = held::<Object>(&rig, &k.ads_rules)
+                && let Some(rules) = held::<Object>(&rig, &k.ads_rules)
             {
                 let row = params
                     .as_ref()

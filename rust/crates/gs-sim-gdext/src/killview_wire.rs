@@ -18,13 +18,13 @@ pub(crate) fn pack(clip: Variant, info: Variant, limit: i64) -> PackedByteArray 
         .unwrap_or_default();
     loop {
         let bytes = godot::global::var_to_bytes(
-            &vdict! {"clip":&thin.clone(),"info":&info.clone()}.to_variant(),
+            &vdict! {"clip" => &thin.clone(),"info" => &info.clone()}.to_variant(),
         );
         if bytes.len() as i64 <= limit || flat.len() / STRIDE <= 4 {
             return bytes;
         }
         let mut kept = PackedFloat32Array::new();
-        for row in flat.as_slice().chunks_exact(STRIDE).step_by(2) {
+        for row in flat.as_slice().as_chunks::<STRIDE>().0.iter().step_by(2) {
             kept.extend(row.iter().copied());
         }
         flat = kept;

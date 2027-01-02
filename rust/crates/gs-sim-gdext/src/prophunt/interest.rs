@@ -1,5 +1,7 @@
 //! `GSSimPropInterest`: who one client's snapshot is about (`PhInterest`), over every entity in one call.
 //! Everybody, except that a hunter is told of no prop and no toy while the props hide.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};

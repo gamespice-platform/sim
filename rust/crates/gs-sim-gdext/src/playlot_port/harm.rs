@@ -187,7 +187,7 @@ pub(super) fn hurt_monster(
             let limb = body.call("zhm_limb_hit", vslice![point, damage, push]);
             let lost = wound(&mut spawner, id, damage, by);
             let killed = !npc.is_instance_valid() || !crate::gs_npc_ai::npc::is_alive(&npc);
-            let head = limb.stringify() == GString::from("head");
+            let head = limb.stringify() == "head";
             confirm_hit(game, by, victim_id(KIND_NPC, id), lost, point, killed, head);
         }
     }

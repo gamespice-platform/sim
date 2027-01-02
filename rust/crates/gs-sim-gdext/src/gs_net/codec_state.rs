@@ -1,6 +1,8 @@
 //! `GSNetBehaviour.read_state`, `apply_unchanged` and `_encode` as one call each: the whole loop over the declarations,
 //! what it reads and what it writes back. The script is called for an overridden `_net_read_property` or
 //! `_net_write_property`, a change handler, `_net_state_applied`, and a value only a `GSNetVar` codec converts.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::AnyArray;
 use godot::classes::Object;

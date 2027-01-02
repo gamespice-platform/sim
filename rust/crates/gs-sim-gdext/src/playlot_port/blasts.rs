@@ -2,6 +2,8 @@
 //! blast hurts and shoves, who hears it, and how a projectile and its flash are drawn. The flight itself is `flight.rs`.
 //!
 //! The script keeps the settings (`authority`, `game`, `catalogue`, `rules`, `effects`, `_boards`) and the signals.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::collections::HashMap;
 
@@ -15,7 +17,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use super::{child, flag, number, object, vector};
+use super::{child, number, object, vector};
 use crate::any_dict::Opt;
 use crate::gs_fx::lights::GSSimFxMeshPool;
 use crate::gs_weapon::grenade::GSSimGrenade;
@@ -664,7 +666,7 @@ fn strike(
     for event in events.iter_shared() {
         if event
             .get("event")
-            .is_none_or(|name| name.stringify() != GString::from("damage"))
+            .is_none_or(|name| name.stringify() != "damage")
         {
             continue;
         }

@@ -89,7 +89,6 @@ pub(crate) mod outcome;
 mod picture;
 #[cfg(feature = "world_hold")]
 pub(crate) mod prop;
-pub(crate) use picture::GSSimRigPicture;
 pub(crate) mod record;
 mod rig;
 pub(crate) use rig::GSSimRigIdle;
@@ -129,7 +128,7 @@ pub(crate) fn projectile_model(
         use godot::prelude::*;
         let art = zee::table()?.get(id)?.try_to::<Gd<Object>>().ok()?;
         let path = art.get("model_path");
-        if path.stringify().len() == 0 {
+        if path.stringify().is_empty() {
             return None;
         }
         let mut model = model_cache::instance(&path, true)?;

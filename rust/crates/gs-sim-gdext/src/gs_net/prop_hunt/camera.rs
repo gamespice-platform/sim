@@ -75,7 +75,7 @@ pub(super) fn fly(host: &mut Obj) {
     };
     let blocked = crate::game_frame::GSSimGameFrame::platform_blocked(host);
     let input = Input::singleton();
-    let axis = |a: &str, b: &str| input.get_axis(a, b) as f32;
+    let axis = |a: &str, b: &str| input.get_axis(a, b);
     let wish = if covered || blocked {
         Vector3::ZERO
     } else {

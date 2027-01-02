@@ -320,7 +320,7 @@ fn spawn(
             (20., 45.)
         };
         at = ground::point(horde, near, far, true, &StringName::default());
-        if at == Vector3::INF && role == Kind::Brute && owner.to_string() == "wave" {
+        if at == Vector3::INF && role == Kind::Brute && owner == "wave" {
             at = ground::origin(horde);
         }
     }

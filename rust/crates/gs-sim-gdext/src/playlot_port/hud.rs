@@ -1,5 +1,7 @@
 //! Playlot's HUD reads the drawn player's own inventory, clock and map. The blind fades even
 //! when the player has gone. The two overlays cover the viewport in the HUD's local space.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{child, flag, object};
 use crate::game_hud::{blind, clock, cover, draw_timer, keys, label, weapon};
 use crate::stock::Stock;
@@ -191,7 +193,7 @@ fn prop_count(hud: &Obj, props: &Obj, id: &Variant) -> String {
         .filter_map(|prop| child(&prop, "def"))
         .filter(|def| {
             let group = def.get("limit_group").to::<StringName>();
-            group.is_empty() || group == StringName::from("props")
+            group.is_empty() || group == "props"
         })
         .count();
     let group = StringName::from("props");

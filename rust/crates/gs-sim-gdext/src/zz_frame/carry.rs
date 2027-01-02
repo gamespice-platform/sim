@@ -1,10 +1,7 @@
 //! A carry message may remove a weapon or deliver one the client missed.
 //! Keep fire modes when rebuilding the mirrored slots.
 use super::{GSSimZzFrame, Obj, gear, obj};
-use crate::{
-    gs_weapon::{carry, inventory},
-    zz_asks::dict,
-};
+use crate::gs_weapon::{carry, inventory};
 use godot::{classes::Json, prelude::*};
 
 fn grant(game: &Obj, arsenal: &mut Obj, id: &StringName, full: bool) {

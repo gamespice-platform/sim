@@ -1,5 +1,7 @@
 //! The controllers share GSPlayerComponent's script base. Their internal clocks inherit
 //! the parent's pause mode and use the controller's original process priority.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::InputEvent;
 use godot::prelude::*;

@@ -307,7 +307,7 @@ pub(crate) fn take(loot: &mut Obj, id: i64, player: &mut Obj) {
             };
             let cap = int(&config, "box_carry");
             if cap > 0 {
-                let mut carried = list(player, "carried");
+                let carried = list(player, "carried");
                 if carried.len() as i64 >= cap {
                     game.emit_signal(
                         "refused",

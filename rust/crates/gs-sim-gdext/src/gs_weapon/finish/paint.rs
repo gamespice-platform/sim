@@ -86,7 +86,7 @@ fn rough_copy(source: &Texture, channel: i64, side: i32) -> Option<Texture> {
     } else {
         0
     };
-    for rgba in sample.get_data().as_slice().chunks_exact(4) {
+    for rgba in sample.get_data().as_slice().as_chunks::<4>().0 {
         counts[rgba[offset] as usize] += 1;
     }
     let mut low = percentile(&counts, 65536 / 10);

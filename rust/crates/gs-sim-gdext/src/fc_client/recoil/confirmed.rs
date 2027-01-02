@@ -20,6 +20,7 @@ static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["shot_fx"]);
 #[godot_api(secondary)]
 impl GSSimFcRecoil {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn offline_confirmed(
         &self,
         attacker: i64,

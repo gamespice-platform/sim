@@ -36,7 +36,7 @@ fn key(path: &GString, area: Aabb, whole: bool) -> GString {
 }
 fn centre(
     view: &Obj,
-    art: &Obj,
+    _art: &Obj,
     weapon: &Model,
     holder: &Model,
     style: &StringName,
@@ -317,7 +317,7 @@ fn parts(surfaces: &[Surface], xf: Transform3D, box_: Aabb) -> Vec<Vec<bool>> {
                 id
             });
         }
-        for tri in s.indices.chunks_exact(3) {
+        for tri in s.indices.as_chunks::<3>().0 {
             let a = map[tri[0]];
             for &b in &tri[1..] {
                 let (a, b) = (root(&up, a), root(&up, map[b]));
@@ -398,7 +398,7 @@ fn cap(mesh: &mut Gd<ArrayMesh>, source: &Gd<Mesh>, index: i32, rim: &[(Vector3,
     let mut uses = HashMap::new();
     let mut edges = Vec::new();
     let mut uv = HashMap::new();
-    for triangle in rim.chunks_exact(3) {
+    for triangle in rim.as_chunks::<3>().0 {
         for i in 0..3 {
             let a = weld(triangle[i].0, 10000.);
             let b = weld(triangle[(i + 1) % 3].0, 10000.);
@@ -494,7 +494,7 @@ fn split(source: &Gd<Mesh>, xf: Transform3D, box_: Aabb, whole: bool) -> Option<
     for (index, s) in surfaces.iter().enumerate() {
         let mut keep = Vec::new();
         let mut take = Vec::new();
-        for tri in s.indices.chunks_exact(3) {
+        for tri in s.indices.as_chunks::<3>().0 {
             let inside = if let Some(flags) = &flags {
                 flags[index][tri[0]]
             } else {

@@ -15,10 +15,7 @@ pub(crate) fn listens(behaviour: &Obj) -> bool {
 }
 pub(crate) fn update(behaviour: &mut Obj, tick: i64, hook: u32) -> bool {
     #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
-    if super::player_update(behaviour, tick, hook) {
-        return true;
-    }
-    false
+    super::player_update(behaviour, tick, hook)
 }
 pub(super) fn session(id: &StringName) -> i64 {
     let text = id.to_string();
@@ -113,7 +110,7 @@ pub(super) fn event(bridge: &mut Obj, message: &Obj) {
                 bridge.emit_signal("roster_changed", &[id.to_variant()]);
             }
         }
-        5 => adopt_clock(&bridge, &mut r),
+        5 => adopt_clock(bridge, &mut r),
         7 => {
             let phase = r.read_bits(3);
             if !r.exhausted {
@@ -128,7 +125,7 @@ pub(super) fn event(bridge: &mut Obj, message: &Obj) {
             let why = StringName::from(&text(&mut r, 64));
             let weapon = StringName::from(&text(&mut r, 64));
             if r.bit_pos + 8 <= r.bytes.len() as i64 * 8 {
-                let death = read_death(&bridge, &mut r);
+                let death = read_death(bridge, &mut r);
                 if !r.exhausted
                     && let Some(mut player) = player(&game, id)
                 {
@@ -167,7 +164,7 @@ pub(super) fn event(bridge: &mut Obj, message: &Obj) {
             }
         }
         11 => {
-            let chat = crate::gs_net::chat::read(&bridge, &mut r);
+            let chat = crate::gs_net::chat::read(bridge, &mut r);
             if !r.exhausted {
                 bridge.emit_signal("chat_received", &[chat.to_variant()]);
             }
@@ -228,9 +225,9 @@ pub(super) fn event(bridge: &mut Obj, message: &Obj) {
                 );
             }
         }
-        19 => launch(&bridge, &game, &mut r),
+        19 => launch(bridge, &game, &mut r),
         20..=23 => {
-            if let Some(mut wire) = obj(&bridge, "weapon_net") {
+            if let Some(mut wire) = obj(bridge, "weapon_net") {
                 super::weapons::receive(&mut wire, kind, &mut r, obj(&game, "weapon_layer"));
             }
         }

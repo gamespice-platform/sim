@@ -145,8 +145,8 @@ pub(super) fn copy(body: &mut Body, meshes: &Array<Mesh>) {
     sk.set_global_transform(base);
     body.set("_skel", &sk.to_variant());
     body.set("_skel_base", &base.to_variant());
-    let mut copies = body.get("_skinned").to::<AnyArray>();
-    let mut rest = body.get("_skinned_rest").to::<AnyArray>();
+    let copies = body.get("_skinned").to::<AnyArray>();
+    let rest = body.get("_skinned_rest").to::<AnyArray>();
     let inverse = base.affine_inverse();
     for mesh in meshes.iter_shared() {
         let mut item = part::copy(&mesh);

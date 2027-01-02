@@ -1,4 +1,6 @@
 //! Hazard mirrors rebuild collision and effect rows together after a placement changes.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, client::GSSimHungryClientNode, obj, whole};
 use crate::stock::Stock;
 use godot::prelude::*;

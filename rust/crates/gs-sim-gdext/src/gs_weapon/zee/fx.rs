@@ -480,7 +480,7 @@ pub(crate) fn retire(pool: &mut Obj, row: VarDictionary, pooled: &Variant, max: 
                 ""
             };
             if !key.is_empty() {
-                let mut idle = pool.get(key).to::<godot::builtin::AnyArray>();
+                let idle = pool.get(key).to::<godot::builtin::AnyArray>();
                 if max.to::<i64>() <= 0 || (idle.len() as i64) < max.to::<i64>() {
                     part.set_visible(false);
                     idle.push(&part.to_variant());

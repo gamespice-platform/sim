@@ -1,4 +1,6 @@
 //! The game owns its seated roster and restores the player's previous protection on exit.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod wreck;
 use crate::any_dict::Opt;
 use crate::fc_tick::{fleet, who};
@@ -104,12 +106,12 @@ pub(crate) fn board(owner: &mut Obj, player: &Obj, vehicle: &mut Obj, id: &Strin
     let closed = obj(vehicle, "def").is_some_and(|def| crate::vehicle_match::closed(&def));
     let invulnerable = flag(&health, "invulnerable");
     let row = vdict! {
-        "vehicle": &vehicle.get("instance_id"),
-        "seat": &taken,
-        "yaw": 0.0,
-        "pitch": 0.0,
-        "closed": closed,
-        "invulnerable": invulnerable
+        "vehicle" => &vehicle.get("instance_id"),
+        "seat" => &taken,
+        "yaw" => 0.0,
+        "pitch" => 0.0,
+        "closed" => closed,
+        "invulnerable" => invulnerable
     };
     owner.get("seated").to::<VarDictionary>().set(number, &row);
     colliders(player, vehicle, true);

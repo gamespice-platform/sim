@@ -854,7 +854,7 @@ impl GSSimVoiceRouter {
                             at.clone(),
                             origin.clone(),
                         ];
-                        if !route::can_hear(&hears, &asked) {
+                        if !route::can_hear(hears, &asked) {
                             continue;
                         }
                     }

@@ -1,5 +1,7 @@
 //! `GSLogicGraph.update`: the clock, the timers and whether an input has come due, once per tick. What a timer or an
 //! input then does is the graph's event rules, in the script.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::RefCounted;
 use godot::prelude::*;

@@ -23,7 +23,7 @@ names!(Keys {
     // The game's.
     _tick, _players, _ctl_batch, _ctl_controllers, _motor_batch, _motor_post_row, _rust_tick, _native_tick, _native_tick_on, _batch_rows, _batch_pairs, _head_due, _head_ids, _surf_after, _volume_pre, _walk_rows, _roster_fill, _roster_turn, _roster_leave, _reads, _whole_turn, _activity, _hull_grid, _protect_anchor, _post_native, _demo_gated, demo_stats, map, post_outcome_fast_count, input_keys = "INPUT_KEYS", _pc_ids, _pc_shots, _pc_hull_world, _pc_delta, _pc_surfing, _pc_fine, _pc_mark_due, _pc_post_from, _pc_input_fn, _pc_rest, // A player's.
     health, alive, _quiet_tick, rust_turn, _head_tick, ctl_usec, // The other parts'.
-    live, ran, guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, run, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, take_rest, take_headed, walk_rows, take, tallies, least, asks, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
+    live, ran, guns, orders, armed, turns_on, native, state, rows, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, mechanics, begin_tick, whole_turns, least, asks, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, // Script constants.
     player = "FcPlayer", turn_class = "FcRosterTurn", leave_class = "FcRosterLeave", walk_class = "FcWalkRows", held_class = "FcWalkHeld", census = "FcWeaponCensus", probe = "FcFrameProbe", pass_class = "FcPlayerPass", tick_class = "FcNativeTick", grid_class = "FcHullGrid", own_class = "FcOwnTick", demo_class = "FcDemoSource", own_native = "native", headed_key = "HEADED", taken_key = "TAKEN", carried = "CARRIED", unprotected = "UNPROTECTED", turns = "TURNS", let_go = "LET_GO", spent = "SPENT", quiets = "QUIETS", firsts = "FIRSTS", hulls = "HULLS", mechanics_key = "MECHANICS", whole_all = "WHOLE_ALL", whole_none = "WHOLE_NONE", whole_read = "WHOLE_READ",
 });
 
@@ -132,13 +132,6 @@ fn stat_int(class: &Option<Obj>, name: &StringName) -> i64 {
     stat(class, name).try_to().unwrap_or_default()
 }
 
-fn stat_call(class: &Option<Obj>, method: &StringName, args: &[Variant]) -> Variant {
-    class
-        .clone()
-        .map(|mut c| c.call(method, args))
-        .unwrap_or_default()
-}
-
 /// Adds `by` to a script's static counter or a property.
 fn add(of: Option<Obj>, name: &StringName, by: i64) {
     if by != 0
@@ -149,6 +142,7 @@ fn add(of: Option<Obj>, name: &StringName, by: i64) {
     }
 }
 
+#[cfg(not(all(feature = "players", feature = "events", feature = "weapon")))]
 fn call(of: &Obj, method: &StringName, args: &[Variant]) -> Variant {
     of.clone().call(method, args)
 }
@@ -508,7 +502,7 @@ impl GSSimFcPlayersCall {
             feature = "present"
         )))]
         batch.call(&k.resize, &[n.to_variant()]);
-        let mut fill = passes::fill(held(&game, &k._roster_fill), || {
+        let fill = passes::fill(held(&game, &k._roster_fill), || {
             let script = as_object(&game.get_script().to_variant());
             script.map(|s| s.get(&k.input_keys)).unwrap_or_default()
         })?;
@@ -737,7 +731,7 @@ impl GSSimFcPlayersCall {
     }
 
     /// The fine probe's lap from the last hook's return to here.
-    fn close_lap(&self, k: &Keys, t: &Tick, section: &str) {
+    fn close_lap(&self, _k: &Keys, t: &Tick, section: &str) {
         let since = self.state.borrow().ret;
         if t.fine && since != 0 {
             self.state.borrow_mut().ret = 0;

@@ -270,7 +270,7 @@ impl GSSimSides {
         }
         ["game", "playlot"]
             .iter()
-            .find_map(|name| crate::game_frame::obj(&client, name).filter(|g| has_players(g)))
+            .find_map(|name| crate::game_frame::obj(&client, name).filter(has_players))
             .map(|game| everybody_but(&game, crate::game_frame::obj(&client, "player").as_ref()))
             .unwrap_or_default()
     }

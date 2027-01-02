@@ -43,7 +43,7 @@ names! {
     weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
     // The controller, its state and its commands.
     state, motor, body, hulls_fn, hull_world, set_hull_world, tunables, current_command, has_external_velocity,
-    begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
+    begin_replay, end_replay, _f, yaw, pitch, tick,
     stand_height, crouch_height, radius, buttons, slot, sprinting, sprint_can_shoot,
     // The arsenal.
     def, id, deploy_ticks, holster_ticks, settle_in_hand,
@@ -860,7 +860,7 @@ impl GSSimOwnTick {
     /// The weapon in hand while it is a grenade with a pin (`FcGrenadeCook.is_pinned`).
     fn pinned(&self, arsenal: &mut Gd<Object>) -> Option<Gd<Object>> {
         let k = &self.k;
-        let def: Gd<Object> = crate::held_slot::current_def(&arsenal).try_to().ok()?;
+        let def: Gd<Object> = crate::held_slot::current_def(arsenal).try_to().ok()?;
         let charged = field::<i64>(&def, &k.fire_mode)? == FIRE_CHARGE;
         let fused = || {
             field::<VarDictionary>(&def, &k.params).is_some_and(|d| d.contains_key(&k.fuse_ticks))

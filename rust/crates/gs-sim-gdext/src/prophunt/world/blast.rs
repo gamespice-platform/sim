@@ -168,7 +168,7 @@ pub(crate) fn charge(game: &Obj, who: &Obj, amount: f64) {
         if PROGRESS.extends(&progress) && PROGRESS.own(&progress) == 0 {
             progress.call("record", vslice![id, StringName::from("ph.decoys_shot")]);
         } else {
-            progress.call("on_decoy", &[id.clone()]);
+            progress.call("on_decoy", std::slice::from_ref(&id));
         }
     }
     game.clone().emit_signal("decoy_hit", vslice![id, amount]);

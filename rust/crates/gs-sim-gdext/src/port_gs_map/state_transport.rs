@@ -113,7 +113,7 @@ impl GSSimMapStateTransport {
     #[func]
     fn receive(&self, mut io: Obj, mut sync: Obj, payload: VarDictionary) -> Variant {
         let kind = payload.get("type").unwrap_or_default().stringify();
-        if kind != GString::from(BATCH) {
+        if kind != BATCH {
             return match apply_message(&mut sync, &mut io, &payload) {
                 Ok(applied) => applied.to_variant(),
                 Err(why) => refusal(why),

@@ -1,7 +1,7 @@
 //! Public spectator decisions and tick hooks for the same views used by the camera.
-use super::{
-    GSSimSpectate, MANAGER, NAMES, callable, policy, present, quit, show, stop, transition,
-};
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
+use super::{GSSimSpectate, MANAGER, NAMES, callable, policy, present, quit, show, transition};
 use crate::spectate_camera::GSSimSpectateCamera;
 use crate::stock::Stock;
 use godot::classes::Node;

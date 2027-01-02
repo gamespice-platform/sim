@@ -25,6 +25,7 @@ fn fit(font: &Gd<Font>, text: &GString, room: f32, size: i32) -> GString {
     }
     GString::from(&format!("{}…", short.trim()))
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn text(
     panel: &Panel,
     font: &Gd<Font>,

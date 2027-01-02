@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, Script, Stock, build, int, now, subject};
 use godot::classes::{RefCounted, Resource};
 use godot::prelude::*;
@@ -83,7 +85,7 @@ fn issue(
     if let Ok(result) = answer.try_to::<Obj>()
         && result
             .get_script()
-            .is_some_and(|s| s.get_global_name() == StringName::from("GSResult"))
+            .is_some_and(|s| s.get_global_name() == "GSResult")
     {
         return Some(result);
     }
@@ -173,6 +175,7 @@ fn immediate(
         _ => "silenced",
     })
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(super) fn apply(
     kind: i64,
     subject: &GString,
@@ -244,6 +247,7 @@ impl GSSimSecurityAction {
         mod_kind(kind)
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn apply(
         kind: i64,
         subject: GString,

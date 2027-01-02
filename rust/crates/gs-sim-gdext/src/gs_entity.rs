@@ -33,12 +33,12 @@ fn insert(
         return None;
     }
     let instance = node.instance_id().to_i64();
-    let mut nodes = map(table, "_by_instance");
-    let mut keys = map(table, "_by_key");
+    let nodes = map(table, "_by_instance");
+    let keys = map(table, "_by_key");
     if nodes.contains_key(instance) || (!key.is_empty() && keys.contains_key(key)) {
         return None;
     }
-    let mut serials = map(table, "_next_serial");
+    let serials = map(table, "_next_serial");
     let serial = serials.get(kind).map_or(1, |v| v.to::<i64>());
     if serial <= 0 || serial >= STRIDE || serial > table.get("serial_limit").to::<i64>() {
         return None;

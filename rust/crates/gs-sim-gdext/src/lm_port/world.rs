@@ -1,5 +1,7 @@
 //! The house's clock and player rows. Row construction happens on a roster
 //! change. Every other tick the occupied rows run in their existing order.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{look::GSSimLookAtMeLook, play::PLAYER, tick::GSSimLookAtMeTick};
 use crate::{game_frame::obj, stock::Stock};
 use godot::builtin::AnyDictionary;
@@ -82,7 +84,7 @@ pub(super) fn before(mut player: Obj, tick: i64, delta: f64) -> bool {
     {
         return false;
     }
-    if let Some(mut sampler) = obj(&player, "sampler")
+    if let Some(sampler) = obj(&player, "sampler")
         && let Some(controller) = obj(&player, "controller")
     {
         let mut node = player.clone().try_cast::<Node>().ok();

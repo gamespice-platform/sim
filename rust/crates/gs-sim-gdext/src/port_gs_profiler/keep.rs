@@ -38,7 +38,7 @@ fn frame_rows(session: &Obj, flat: &PackedInt64Array) -> Vec<Row> {
     let paths = paths.and_then(|v| v.try_to::<PackedStringArray>().ok());
     let paths = paths.unwrap_or_default();
     let mut out = Vec::with_capacity(flat.len() / 4);
-    for node in flat.as_slice().chunks_exact(4) {
+    for node in flat.as_slice().as_chunks::<4>().0 {
         let id = usize::try_from(node[0]).unwrap_or(usize::MAX);
         out.push(Row {
             path: paths.get(id).unwrap_or_default().to_string(),

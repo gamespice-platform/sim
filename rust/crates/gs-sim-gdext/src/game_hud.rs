@@ -41,7 +41,7 @@ pub(crate) fn blind(hud: &Gd<Control>, player: Option<&Obj>, delta: f64) {
 
 pub(crate) fn label(hud: &Obj, key: &str, text: &str) {
     if let Ok(mut label) = hud.get(key).try_to::<Gd<Label>>()
-        && label.get_text().to_string() != text
+        && label.get_text() != text
     {
         label.set_text(text);
     }
@@ -130,7 +130,7 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
     let (Some(arsenal), Some(slot), Some(def)) =
         (arsenal, slot.clone(), slot.and_then(|s| child(&s, "def")))
     else {
-        if ammo.get("weapon_name").to::<GString>().len() != 0 {
+        if !ammo.get("weapon_name").to::<GString>().is_empty() {
             ammo.set("weapon_name", &GString::new().to_variant());
             ammo.set("magazine", &(-1i64).to_variant());
             ammo.set("reserve", &(-1i64).to_variant());
@@ -139,7 +139,7 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
             ammo.queue_redraw();
         }
         if let Some(mut icon) = icon
-            && icon.get("weapon_id").to::<StringName>().len() != 0
+            && !icon.get("weapon_id").to::<StringName>().is_empty()
         {
             icon.set("texture", &Variant::nil());
             icon.set("weapon_id", &StringName::default().to_variant());
@@ -159,9 +159,9 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
         icon.queue_redraw();
     }
     let title = def.get("display_name").to::<GString>();
-    let title = if title.len() == 0 && !capitalize {
+    let title = if title.is_empty() && !capitalize {
         id.to_variant().stringify()
-    } else if title.len() == 0 {
+    } else if title.is_empty() {
         id.to_variant()
             .stringify()
             .to_variant()
@@ -172,7 +172,7 @@ pub(crate) fn weapon(hud: &Obj, rig: Option<Obj>, capitalize: bool) {
     };
     let kind = def.get("ammo_type");
     let capacity = def.get("magazine").to::<i64>();
-    let (magazine, reserve, low, infinite) = if kind.to::<StringName>().len() == 0 {
+    let (magazine, reserve, low, infinite) = if kind.to::<StringName>().is_empty() {
         (-1, -1, false, false)
     } else {
         let reserve = crate::held_slot::reserve(&arsenal, &kind).unwrap_or(0);

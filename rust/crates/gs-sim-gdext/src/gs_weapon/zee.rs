@@ -387,7 +387,7 @@ fn magazine(model: &mut Obj, now: f64) {
 
 #[cfg(feature = "world_hold")]
 pub(crate) fn magazine_transform(art: &mut Obj) -> Transform3D {
-    if ART.extends(&art) && ART.own(&art) == 0 {
+    if ART.extends(art) && ART.own(art) == 0 {
         use crate::weapon_fx::aim::{degrees, orientation, scaled};
         let basis =
             orientation(art.get("model_forward").to()) * degrees(art.get("magazine_rotation").to());

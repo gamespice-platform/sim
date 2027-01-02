@@ -71,7 +71,6 @@ names!(Keys {
     _eject_port_of,
     _charge_fx,
     _last_charge,
-    note_fired,
     effects,
     _seated,
     _seated_in,
@@ -298,7 +297,7 @@ fn world_action(model: &mut Gd<Node3D>, throwing: bool, k: &Keys) {
     };
     let lob = throwing
         && held::<Object>(model, &k._art)
-            .is_some_and(|art| art.get("pose").stringify().to_string() == "thrown");
+            .is_some_and(|art| art.get("pose").stringify() == "thrown");
     let (table, seconds) = if lob {
         ("LOB_KEYS", "LOB_SECONDS")
     } else if throwing {

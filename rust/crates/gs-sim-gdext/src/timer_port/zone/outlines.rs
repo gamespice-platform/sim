@@ -2,7 +2,7 @@
 use crate::game_frame::{num, obj};
 use godot::{
     builtin::AnyArray,
-    classes::{MultiMesh, MultiMeshInstance3D, Node3D},
+    classes::{MultiMesh, MultiMeshInstance3D},
     prelude::*,
 };
 type Obj = Gd<Object>;

@@ -1,4 +1,6 @@
 //! Playlot's authority and prediction turns on the shared native packet link.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{
     game_io,
     game_link::{Route, send},
@@ -375,7 +377,7 @@ fn ensure(mut bridge: Obj, tick: i64) {
     if whole(&bridge, "_game_ticked_for") == tick {
         return;
     }
-    let Some(mut game) = obj(&bridge, "game") else {
+    let Some(game) = obj(&bridge, "game") else {
         return;
     };
     bridge.set("_game_ticked_for", &tick.to_variant());
@@ -469,7 +471,7 @@ fn command(bridge: &Obj) -> Option<Obj> {
 }
 
 pub(crate) fn client_tick(mut bridge: Obj, tick: i64, move_: Variant, aim: bool) {
-    let (Some(mut net), Some(mut game)) = (
+    let (Some(mut net), Some(game)) = (
         obj(&bridge, "net").filter(|net| !flag(net, "is_server")),
         obj(&bridge, "game"),
     ) else {

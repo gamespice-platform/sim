@@ -1,5 +1,7 @@
 //! Hosted solo requests share the regular game envelope. The process proof
 //! is checked before any command or game-specific callback is invoked.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, Stock, obj, reply, send, whole};
 use crate::{
     game_frame::GSSimGameFrameNode,

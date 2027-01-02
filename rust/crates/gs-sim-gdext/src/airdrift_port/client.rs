@@ -1,5 +1,7 @@
 //! Airdrift's client clock and drawn frame. A covered client sends neutral commands so the
 //! server keeps moving it, while the sampler keeps its mouse motion for the first uncovered tick.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
@@ -357,7 +359,7 @@ fn frame(
         crate::net_frame::interpolate_frame(&mut net);
     }
     let bridge = obj(&client, "bridge");
-    if let Some(mut bridge) = bridge.clone() {
+    if let Some(bridge) = bridge.clone() {
         let text = if crate::gs_net::airdrift::in_transit(&bridge) {
             crate::gs_net::airdrift::transfer::cover(&bridge).to_variant()
         } else {
@@ -560,7 +562,7 @@ fn effects(
         {
             let space = body
                 .get_world_3d()
-                .and_then(|mut world| world.get_direct_space_state());
+                .and_then(|world| world.get_direct_space_state());
             let mask = crate::stock::layer_mask(&layout, &["world"]);
             super::tails::roof(&p, delta, eye, &space, mask);
         }
@@ -625,7 +627,7 @@ fn spectator(
         angles.z = 0.0;
         let basis = Basis::from_euler(EulerOrder::YXZ, angles);
         let mut at = previous.origin;
-        if !overlay(&client)
+        if !overlay(client)
             && !obj(client, "presentation").is_some_and(|p| crate::input_gates::busy(&p))
             && let Some(rules) = obj(&host, "manager").and_then(|m| obj(&m, "rules"))
         {

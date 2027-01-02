@@ -1,4 +1,6 @@
 //! The nearest survivor's weapon pickup label and use-key fill.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::object;
 use crate::{zz_asks, zz_survivor as survivor};
 use godot::classes::{Camera3D, DisplayServer, INode, Input, InputMap, Label3D, Node, Node3D};

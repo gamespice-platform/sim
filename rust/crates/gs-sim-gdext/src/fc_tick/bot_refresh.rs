@@ -23,31 +23,21 @@ static CTF: Stock = Stock::new("gs_objective_ctf.gd", &[]);
 static SETTINGS: Stock = Stock::new("gs_bot_settings.gd", &[]);
 
 names!(Names {
-    aim,
-    applies,
     begin,
     brains,
     by_id = "_by_id",
-    capture_area_for,
     carrier,
     centre,
     clear,
-    clear_flags,
     clock_shift,
     contacts = "_contacts",
     contacts_version,
     ctf,
     every = "_every",
-    flags,
-    front_of,
     game,
-    hill,
-    home_team,
     id,
     instantiate = "new",
     keys,
-    layout,
-    manager,
     mode,
     muster,
     musters = "_musters",
@@ -66,12 +56,10 @@ names!(Names {
     plan_gen,
     plan_gens = "_plan_gens",
     players_by_id = "_players",
-    position,
     rated = "_rated",
     refresh,
     scan_budget,
     scan_every,
-    set_flag,
     settings_meta = "gs_bot_settings",
     sight = "_sight",
     sight_far,
@@ -87,7 +75,6 @@ names!(Names {
     tier_looks,
     tier_on = "_tier_on",
     tiers,
-    update,
     world_for,
 });
 
@@ -461,7 +448,7 @@ impl GSSimFcBotTick {
         tick: i64,
     ) {
         let mut script = self.script("contacts");
-        let applies = bot_world::table(world).is_some_and(|mut table| {
+        let applies = bot_world::table(world).is_some_and(|table| {
             let rows = table
                 .get("ids")
                 .try_to::<PackedInt64Array>()

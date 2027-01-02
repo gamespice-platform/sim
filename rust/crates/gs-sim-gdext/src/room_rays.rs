@@ -243,7 +243,7 @@ impl GSSimRoomRays {
     #[func]
     fn step(
         &mut self,
-        mut owner: Gd<Object>,
+        owner: Gd<Object>,
         delta: f64,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
         at: Vector3,

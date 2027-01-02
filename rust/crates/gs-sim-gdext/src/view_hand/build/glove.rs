@@ -180,7 +180,7 @@ pub(super) fn model(segments: &[Segment], right: bool) -> Option<Surface> {
         for segment in &mut frames {
             segment.frame = mirrored(segment.frame);
         }
-        for tri in indices.as_mut_slice().chunks_exact_mut(3) {
+        for tri in indices.as_mut_slice().as_chunks_mut::<3>().0 {
             tri.swap(1, 2);
         }
     }

@@ -1,12 +1,13 @@
 //! Session lookup uses the scoped player carried by a session. A global account id
 //! is only consulted during admission.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::Obj;
 use crate::game_frame::{GSSimGameModuleNode, obj};
 use crate::stock::Stock;
 use godot::classes::{Node, RefCounted, Script};
 use godot::prelude::*;
 static HUB: Stock = Stock::new("gs_platform.gd", &["player", "users", "avatars", "release"]);
-static MODULE: Stock = Stock::new("gs_platform_module.gd", &["_hold", "_admit"]);
 thread_local! {
  static REGISTRY:Option<Gd<Script>>=try_load::<Script>("res://addons/gs_core/core/gs_registry.gd").ok();
 }

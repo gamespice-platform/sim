@@ -1,3 +1,7 @@
+// scripts read these properties by their underscore names
+#![allow(non_snake_case)]
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::game_frame::float;
 use godot::classes::{HBoxContainer, IHBoxContainer};

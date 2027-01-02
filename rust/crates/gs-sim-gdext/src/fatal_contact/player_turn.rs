@@ -32,11 +32,11 @@ names! {
     body_last_tick, body_every, body_skipped, body_d, buttons, has_external_velocity, p_pre,
     // The controller and its state.
     controller, state, motor, tunables, revision, radius, stand_height, crouch_height, crouch_fraction, _f, yaw, pitch,
-    tick, current_command, velocity, sprinting,
+    tick, current_command, sprinting,
     // The weapon turn.
     weapons, arsenal, _command, _posture_tick, _cool_now, _idle_now, empty_lane, idle_tick, _late_behind_now, _muzzle,
     _full_ctx, health, simulate_cooling_row, simulate_idle_row, simulate_idle, simulate_tick, simulate_empty,
-    view_model, set_sprinting, used, rebase_next_use, charge_weapon_phases, on,
+    view_model, used, rebase_next_use, charge_weapon_phases, on,
     p_weapons, p_wctx, pwx_cool_row, pwx_idle_row, pwx_idle_ctx, pwx_empty, pwx_full,
     // The weapon context.
     index, charge, held_ticks, aiming, replayed, sprint_blocks_aim, entity, origin, direction, speed, airborne, crouched,

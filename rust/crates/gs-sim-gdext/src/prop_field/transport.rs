@@ -1,5 +1,7 @@
 //! The field node's single native path from a server tick to the client. Its script
 //! supplies the map, optional effects and any custom transport.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use super::GSSimPropField;
 use crate::game_frame::obj;
@@ -364,7 +366,7 @@ pub struct GSSimPropFieldNode {
 impl GSSimPropFieldNode {
     #[func(gd_self)]
     fn _put_out(this: Gd<Self>, id: i64) {
-        let mut field = this.upcast::<Object>();
+        let field = this.upcast::<Object>();
         if let Some(mut fire) = field
             .get("_fires")
             .to::<VarDictionary>()

@@ -1,6 +1,6 @@
 //! Shared menu visibility, keyboard paging and the browser lock cooldown.
 use super::{GSSimMenuNode, Obj, Stock, any, capture, flag, modal, obj, opened, scoreboard, whole};
-use godot::classes::{Button, Input, InputMap, Label, Node, Os, Time, input::MouseMode};
+use godot::classes::{Button, Input, Label, Node, Os, Time, input::MouseMode};
 use godot::global::Key;
 use godot::prelude::*;
 

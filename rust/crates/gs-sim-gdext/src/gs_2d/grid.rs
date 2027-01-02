@@ -34,7 +34,7 @@ fn stocked(grid: &Gd<Object>) -> bool {
 #[cfg(all(feature = "net_bits", feature = "hunger"))]
 fn field_worth(asks: &Callable, id: i64) -> Option<f64> {
     static WORLD: Stock = Stock::new("hungry_world_adopt.gd", &["_grid_worth"]);
-    if asks.method_name()? != StringName::from("_grid_worth") {
+    if asks.method_name()? != "_grid_worth" {
         return None;
     }
     let world = asks.object()?;

@@ -1,5 +1,7 @@
 //! Murder Mystery's role data stays private. Public JOIN carries only a
 //! bystander side, even for a reconnect after the draw.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{CHANNEL, GSSimMmBridge, Obj, clock, events};
 use crate::{
     game_frame::{num, obj},

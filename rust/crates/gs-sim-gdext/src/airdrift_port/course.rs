@@ -126,8 +126,8 @@ pub(crate) fn events(
                 .unwrap_or_default();
         }
         let floor: f64 = read(course, &k.floor_y);
-        let events = zones.bind().events(places.clone(), speeds.clone(), floor);
-        events
+
+        zones.bind().events(places.clone(), speeds.clone(), floor)
     })
 }
 

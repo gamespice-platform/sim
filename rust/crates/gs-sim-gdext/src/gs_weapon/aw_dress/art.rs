@@ -18,9 +18,7 @@ pub(super) fn arena(class: &Gd<Script>, id: &StringName) -> VarDictionary {
     else {
         return VarDictionary::new();
     };
-    if row
-        .get("mount")
-        .is_some_and(|v| v.stringify().to_string() == "ammo")
+    if row.get("mount").is_some_and(|v| v.stringify() == "ammo")
         || row.get("art").is_some_and(|v| !v.booleanize())
     {
         return VarDictionary::new();

@@ -87,9 +87,11 @@ use std::collections::HashMap;
 use godot::classes::{ClassDb, ProjectSettings, ResourceLoader};
 use godot::prelude::*;
 
+type Globals = HashMap<&'static str, Option<Gd<Object>>>;
+
 thread_local! {
     /// What [`global`] found, and the mount it was found under.
-    static GLOBALS: RefCell<(u64, HashMap<&'static str, Option<Gd<Object>>>)> = RefCell::default();
+    static GLOBALS: RefCell<(u64, Globals)> = RefCell::default();
 }
 
 /// `FcWeaponRoles.wire_ids()`: every weapon in wire order.

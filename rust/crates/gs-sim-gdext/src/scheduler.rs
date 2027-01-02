@@ -1,5 +1,7 @@
 //! The scheduler owns its frame callback. Worker completions are detached under the queue lock
 //! and delivered after releasing it, since a finished job can submit more work immediately.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::names::{held, names, read, read_array, write};
 use crate::stock::Stock;
 use godot::classes::{RefCounted, Time};

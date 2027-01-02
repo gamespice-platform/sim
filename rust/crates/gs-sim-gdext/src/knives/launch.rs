@@ -100,6 +100,7 @@ fn wait(pass: &mut Pass<'_>, knife: &Obj) {
         .set(owner, &knife.get(&k.id));
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn make(
     pass: &mut Pass<'_>,
     owner: i64,
@@ -276,6 +277,7 @@ impl GSSimKnives {
     }
 
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn launch(
         this: Gd<Self>,
         layer: Obj,

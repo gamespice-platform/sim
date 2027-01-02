@@ -172,10 +172,8 @@ pub(super) fn refresh(menu: &mut Obj, items: Variant, money: i64) {
     }
     menu.set("items", &items);
     menu.set("money", &money.to_variant());
-    if flag(menu, "visible") {
-        if signature(menu) != int(menu, "_signature") {
-            cards::rebuild(menu);
-        }
+    if flag(menu, "visible") && signature(menu) != int(menu, "_signature") {
+        cards::rebuild(menu);
     }
 }
 

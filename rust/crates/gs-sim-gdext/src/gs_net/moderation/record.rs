@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, Script, Stock, fail, field, new, now, success, table};
 use godot::classes::Resource;
 use godot::prelude::*;

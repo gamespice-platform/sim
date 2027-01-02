@@ -20,7 +20,7 @@ fn queue(horde: &mut Obj, source: &Obj, who: &StringName, noise: Vector3, scream
     let at = npc::position(source);
     let time = num(horde, "_time");
     let mut rng = horde.get("_rng").try_to::<Gd<RandomNumberGenerator>>().ok();
-    let mut alerts = horde.get("_alerts").to::<AnyArray>();
+    let alerts = horde.get("_alerts").to::<AnyArray>();
     for other in landing::near(horde, at, radius) {
         if &other == source
             || obj(&other, "brain").is_none()

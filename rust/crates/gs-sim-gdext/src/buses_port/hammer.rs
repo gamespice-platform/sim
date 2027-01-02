@@ -84,6 +84,7 @@ fn shove(carry: &mut Obj, prop: &Obj, id: i64, at: Vector3, impulse: Vector3) {
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn swing(
     hammer: &mut Obj,
     world: &Obj,
@@ -165,6 +166,7 @@ fn swing(
 #[godot_api(secondary)]
 impl GSSimBusesTick {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn swing(
         &self,
         mut hammer: Obj,

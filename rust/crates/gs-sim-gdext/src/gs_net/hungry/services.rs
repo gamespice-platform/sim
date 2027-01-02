@@ -275,7 +275,7 @@ impl GSSimGameModuleNode {
     }
     #[func(gd_self)]
     fn _on_hazard_struck(this: Gd<Self>, player_id: i64, _piece_id: i64, effect: StringName) {
-        if effect.to_string() != "burst" {
+        if effect != "burst" {
             return;
         }
         if let Some(mut world) = obj(&this.upcast(), "game")

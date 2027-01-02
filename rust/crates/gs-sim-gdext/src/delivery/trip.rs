@@ -7,8 +7,7 @@ use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
 use godot::classes::{
-    Node3D, PhysicsBody3D, PhysicsServer3D, RigidBody3D, VehicleWheel3D,
-    physics_server_3d::BodyState,
+    PhysicsBody3D, PhysicsServer3D, RigidBody3D, VehicleWheel3D, physics_server_3d::BodyState,
 };
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -69,7 +68,7 @@ fn note(bank: &mut Obj, key: &Variant, route: &Variant, amount: i64, distance: f
         );
         return;
     };
-    let mut done = account.at("delivered").to::<AnyArray>();
+    let done = account.at("delivered").to::<AnyArray>();
     let name = route.stringify().to_variant();
     if !done.contains(&name) {
         done.push(&name);

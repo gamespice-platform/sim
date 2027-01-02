@@ -56,7 +56,7 @@ fn pressed(panel: &mut Panel, event: &Gd<InputEvent>, field: &str) -> bool {
     if CHAT.own(panel) & 4 != 0 {
         return panel.call("_pressed", vslice![*event, action]).booleanize();
     }
-    action.len() != 0
+    !action.is_empty()
         && InputMap::singleton().has_action(&action)
         && event.is_action_pressed(&action)
 }
@@ -105,7 +105,7 @@ pub(super) fn unhandled(panel: &mut Panel, event: Gd<InputEvent>) {
         panel.call("open", &[id.to_variant()]);
         return;
     }
-    if id.len() != 0
+    if !id.is_empty()
         && channels.iter_shared().any(|c| {
             c.get("id")
                 .is_some_and(|v| StringName::from(&v.stringify()) == id)
@@ -343,15 +343,14 @@ fn apply(panel: &mut Panel) {
             .and_then(|r| r.get("colour"))
             .and_then(|v| v.try_to::<Color>().ok())
             .unwrap_or(Color::from_rgb(0.88, 0.90, 0.94));
-        if let Ok(mut node) = prompt.clone().try_cast::<godot::classes::Label>() {
-            if !node.has_meta("label")
+        if let Ok(mut node) = prompt.clone().try_cast::<godot::classes::Label>()
+            && (!node.has_meta("label")
                 || node.get_meta("label") != label.to_variant()
-                || node.get_theme_color("font_color") != colour
-            {
-                node.set_meta("label", &label.to_variant());
-                node.set_text(&format!("{label}: "));
-                node.add_theme_color_override("font_color", colour);
-            }
+                || node.get_theme_color("font_color") != colour)
+        {
+            node.set_meta("label", &label.to_variant());
+            node.set_text(&format!("{label}: "));
+            node.add_theme_color_override("font_color", colour);
         }
         prompt.set("visible", &open.to_variant());
     }

@@ -50,7 +50,7 @@ pub(super) fn click(node: &Obj, on: bool, at: Vector3) {
             .stringify(),
     );
     let volume = num(&cfg, "click_volume");
-    if id.len() == 0 || volume <= 0. || !audio.has_method("play_at") {
+    if id.is_empty() || volume <= 0. || !audio.has_method("play_at") {
         return;
     }
     if let Some(mut cat) = obj(&audio, "catalogue")

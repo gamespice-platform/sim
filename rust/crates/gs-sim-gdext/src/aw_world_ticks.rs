@@ -1,4 +1,6 @@
 //! One ticker per tree. Models enter it once, sleep off-list, and return only for a change.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::{Engine, MeshInstance3D, ProjectSettings, Skeleton3D};
 use godot::prelude::*;
 
@@ -135,12 +137,11 @@ impl INode for GSSimAwWorldTicks {
             }
             step_resting(&ticks, frame, k);
             let Some(awake) = core(&ticks) else { return };
-            if let Ok(mut spares) = ticks.get("_spares").try_to::<Gd<godot::classes::Script>>() {
-                if spares.get("wanted").booleanize()
-                    && num(&spares.clone().upcast(), "built_frame") as i64 != frame
-                {
-                    crate::port_arena_weapons::spares::pump(&mut spares);
-                }
+            if let Ok(mut spares) = ticks.get("_spares").try_to::<Gd<godot::classes::Script>>()
+                && spares.get("wanted").booleanize()
+                && num(&spares.clone().upcast(), "built_frame") as i64 != frame
+            {
+                crate::port_arena_weapons::spares::pump(&mut spares);
             }
             GSSimWorldAwake::frame(awake, delta);
         });
@@ -520,13 +521,12 @@ pub(crate) fn person(model: &mut Gun) -> Option<Gd<Object>> {
         if MODEL.own(model) & 2 != 0 {
             return model.call("_person", &[]).try_to().ok();
         }
-        if let Ok(owner) = model.get(&k.owner).try_to::<Gd<Node>>() {
-            if (read::<bool>(model, &k.owner_ok) && read::<bool>(model, &k.cache))
-                || owner.is_ancestor_of(&*model)
-            {
-                write(model, &k.owner_ok, true);
-                return Some(owner.upcast());
-            }
+        if let Ok(owner) = model.get(&k.owner).try_to::<Gd<Node>>()
+            && ((read::<bool>(model, &k.owner_ok) && read::<bool>(model, &k.cache))
+                || owner.is_ancestor_of(&*model))
+        {
+            write(model, &k.owner_ok, true);
+            return Some(owner.upcast());
         }
         model.set(&k.owner, &Variant::nil());
         write(model, &k.owner_ok, false);

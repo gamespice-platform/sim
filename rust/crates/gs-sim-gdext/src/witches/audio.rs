@@ -3,6 +3,8 @@
 //!
 //! The script object keeps the state and the catalogue; the director's sounds are drawn from its
 //! own generator in the order the script drew them.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{INode, Node, RandomNumberGenerator};

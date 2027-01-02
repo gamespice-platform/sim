@@ -200,10 +200,10 @@ pub(super) fn health(hud: &mut Obj, game: &Obj, me: &Obj) {
             super::lines(&mut widget, lines.to());
         }
     }
-    if let Some(mut downs) = obj(hud, "downs") {
-        if int(&downs, "_left") != remaining.max(0) || int(&downs, "_total") != total {
-            crate::hud_piece::pips::set(&mut downs, remaining, total);
-        }
+    if let Some(mut downs) = obj(hud, "downs")
+        && (int(&downs, "_left") != remaining.max(0) || int(&downs, "_total") != total)
+    {
+        crate::hud_piece::pips::set(&mut downs, remaining, total);
     }
     hints(hud, me);
 }

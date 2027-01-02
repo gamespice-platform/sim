@@ -1,4 +1,6 @@
 //! The server runs its queue and clock independently of the clients' audio devices.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::net_glue::{flag, whole};
 use godot::classes::{INode, Node, RandomNumberGenerator};
@@ -141,7 +143,7 @@ fn rating(station: &Obj, id: &GString) -> VarDictionary {
             down += 1;
         }
     }
-    vdict! {"up":up,"down":down,"score":up-down}
+    vdict! {"up" => up,"down" => down,"score" => up-down}
 }
 
 fn playing(station: &mut Obj, at: f64) -> VarDictionary {
@@ -149,8 +151,8 @@ fn playing(station: &mut Obj, at: f64) -> VarDictionary {
         return station.call("now_playing", vslice![at]).to();
     }
     let t = if at < 0. { now(station) } else { at };
-    let mut out = vdict! {"running":flag(station,"running"),"server_time":t,"rev":whole(station,"rev"),
-    "shuffle":flag(station,"shuffle"),"loop":flag(station,"loop"),"queue_length":queue(station).len() as i64};
+    let mut out = vdict! {"running" => flag(station,"running"),"server_time" => t,"rev" => whole(station,"rev"),
+    "shuffle" => flag(station,"shuffle"),"loop" => flag(station,"loop"),"queue_length" => queue(station).len() as i64};
     let id = station.get("_current").stringify();
     let Some(row) = track(station, &id).filter(|_| !id.is_empty()) else {
         out.set("id", "");
@@ -176,7 +178,8 @@ fn playing(station: &mut Obj, at: f64) -> VarDictionary {
     if !id.is_empty()
         && let Some(n) = track(station, &id)
     {
-        let mut following = vdict! {"id":&id,"starts_in":end(station)+num(station,"gap_sec")-t};
+        let mut following =
+            vdict! {"id" => &id,"starts_in" => end(station)+num(station,"gap_sec")-t};
         for key in ["title", "artist", "kind", "size", "sha256", "duration"] {
             following.set(key, &n.at(key));
         }

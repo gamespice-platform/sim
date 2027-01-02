@@ -67,6 +67,7 @@ impl<'a> Layout<'a> {
             groups: PackedByteArray::new(),
         }
     }
+    #[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
     fn field(
         &mut self,
         name: StringName,

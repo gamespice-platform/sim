@@ -210,9 +210,9 @@ pub(super) fn attach(
     table(world, "_pieces").set(id, &piece);
     register(&mut arena, id, &state);
     if flag(world, "is_authority") {
-        let admin = whole(&monster, "admin") & gs_sim_hunger::ADMIN_ALL as i64;
+        let admin = whole(&monster, "admin") & gs_sim_hunger::ADMIN_ALL;
         state.set("admin", &admin.to_variant());
-        if admin & gs_sim_hunger::FREEZE as i64 != 0 {
+        if admin & gs_sim_hunger::FREEZE != 0 {
             state.set("velocity", &Vector2::ZERO.to_variant());
         }
     }
@@ -292,7 +292,7 @@ pub(super) fn spawn(world: &mut Obj, id: i64, at: Vector2) {
         at
     };
     let start = 22.
-        * if monster.get("trait_id").stringify().to_string() == "sturdy" {
+        * if monster.get("trait_id").stringify() == "sturdy" {
             1.15
         } else {
             0.90

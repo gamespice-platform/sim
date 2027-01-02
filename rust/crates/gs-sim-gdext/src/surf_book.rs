@@ -1,5 +1,7 @@
 //! A ride book ranks recorded rides ahead of seeds once its target is met. The draw
 //! uses the same counter and single-precision weights as GSRandomStream.next_weighted.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::obj;
 use crate::names::{names, read, read_dict};
 use crate::stock::Stock;
@@ -11,7 +13,7 @@ static BOOK: Stock = Stock::new(
     &["ranked", "choose", "recorded_count"],
 );
 static STREAM: Stock = Stock::new("gs_random_stream.gd", &["next_weighted", "next_unit"]);
-names!(Keys { edges = "_edges", config, score, source, top, target, floor_weight });
+names!(Keys { edges = "_edges", score, source, top, target, floor_weight });
 thread_local! { static KEYS: Keys = Keys::default(); }
 
 #[derive(GodotClass)]

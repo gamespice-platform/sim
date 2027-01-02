@@ -257,7 +257,7 @@ fn number(boxes: &mut Obj, box_id: &Variant, key: &str, range: &[f64]) -> f64 {
 /// The survivors within a spot, asked of the native lane with a list gathered once.
 fn within(
     game: &Obj,
-    survivors: &Variant,
+    _survivors: &Variant,
     centre: Vector3,
     radius: f64,
     height: f64,
@@ -307,7 +307,7 @@ fn spots(fx: &VarDictionary) -> Vec<Vector4> {
         .collect()
 }
 fn slow_down(player: &Obj, fx: &VarDictionary) {
-    if let Some(mut controller) = obj(player, "controller") {
+    if let Some(controller) = obj(player, "controller") {
         #[cfg(feature = "survivors")]
         crate::zz_modifiers::ZzModifiers::default()
             .goo_slow(&controller, real(&at(&data_of(fx), "slow")));
@@ -433,7 +433,7 @@ impl GSSimZzBoxRules {
     #[func]
     fn area(mut effect: Obj, boxes: Obj, fx: VarDictionary, delta: f64) {
         crate::calls::hit("GSSimZzBoxRules.area");
-        let Some(mut game) = obj(&boxes, "game") else {
+        let Some(game) = obj(&boxes, "game") else {
             return;
         };
         let kind = kind_of(&effect);
@@ -496,7 +496,7 @@ impl GSSimZzBoxRules {
                     && crate::gs_npc_ai::npc::is_alive(&npc)
                     && let Some(config) = obj(&game, "config")
                 {
-                    let mut burning = crate::zz_asks::dict(&hazards, "_burning");
+                    let burning = crate::zz_asks::dict(&hazards, "_burning");
                     let id = npc.get("instance_id");
                     let until =
                         crate::zz_asks::now(&game) + real(&config.get("hazard_afterburn_seconds"));
@@ -755,7 +755,7 @@ impl GSSimZzBoxRules {
         let Some(mut player) = player_of(&mut game, &name_of(&at(&fx, "who"))) else {
             return;
         };
-        let Some(mut controller) = obj(&player, "controller") else {
+        let Some(controller) = obj(&player, "controller") else {
             return;
         };
         if !alive(&mut player) {
@@ -842,12 +842,12 @@ impl GSSimZzBoxRules {
     #[func]
     fn give_modifier(boxes: Obj, id: Variant) {
         crate::calls::hit("GSSimZzBoxRules.give_modifier");
-        let Some(mut game) = obj(&boxes, "game") else {
+        let Some(game) = obj(&boxes, "game") else {
             return;
         };
         let survivors = crate::zz_asks::survivors_array(&game).to_variant();
         for mut player in items(&survivors).iter().filter_map(as_obj) {
-            if let Some(mut controller) = obj(&player, "controller") {
+            if let Some(controller) = obj(&player, "controller") {
                 if alive(&mut player) {
                     #[cfg(feature = "survivors")]
                     crate::zz_modifiers::ZzModifiers::default().change(

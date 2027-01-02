@@ -10,7 +10,7 @@ use gs_sim_math::Vec3;
 use super::hazards::table;
 use crate::crowd::GSSimCrowdGrid;
 use crate::gs_npc_ai::npc;
-use crate::sight::{GSSimSightRay, SightQuery};
+use crate::sight::SightQuery;
 use crate::stock::Stock;
 use crate::threat::GSSimBotThreat;
 use crate::zz_survivor::{is_alive, is_pinned, is_up, motor_state, object, read, stand};
@@ -682,7 +682,7 @@ impl GSSimZzHorde {
         point: Vector3,
     ) -> bool {
         crate::calls::hit("GSSimZzHorde.seen_by");
-        let ray = object(horde.get("game")).and_then(|mut game| {
+        let ray = object(horde.get("game")).and_then(|game| {
             #[cfg(feature = "seek")]
             return super::bots::wall_ray(&game);
             #[cfg(not(feature = "seek"))]

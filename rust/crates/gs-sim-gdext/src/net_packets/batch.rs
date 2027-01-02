@@ -1,4 +1,6 @@
 //! Reliable batch framing and fragment assembly, independent of the snapshot MTU.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{GSSimNetGlue, GSSimNetPackets, GSSimNetReader, GSSimNetWriter, REGISTRY, object};
 use crate::gs_net::moderation::{fail, success};
 use crate::stock::Stock;

@@ -210,7 +210,7 @@ pub(super) fn platforms(game: &Obj, delta: f64) {
         platforms.call("_run_events", vslice![events]);
         return;
     }
-    for pair in events.as_slice().chunks_exact(2) {
+    for pair in events.as_slice().as_chunks::<2>().0 {
         let index = pair[0];
         let Some(deck) = platforms.get("decks").to::<AnyArray>().get(index as usize) else {
             return;
@@ -288,7 +288,7 @@ pub(super) fn bots(game: &mut Obj, delta: f64) {
             game.call("_bind_bot_sight", &[]);
         } else if let Some(ray) = ray.as_mut()
             && let Some(trace) = obj(game, "combat").and_then(|combat| obj(&combat, "trace"))
-            && let Ok(mut node) = game.clone().try_cast::<Node3D>()
+            && let Ok(node) = game.clone().try_cast::<Node3D>()
             && let Some(world) = node.get_world_3d()
         {
             ray.bind_mut().bind(
@@ -437,7 +437,7 @@ fn damage(game: &Obj, player: &Obj, amount: f64, point: Vector3, why: &str) {
     damage.set("tick", &game.get("_tick"));
     damage.set(
         "context",
-        &vdict! {"why":&StringName::from(why)}.to_variant(),
+        &vdict! {"why" => &StringName::from(why)}.to_variant(),
     );
     direct::apply(&mut combat, damage);
 }

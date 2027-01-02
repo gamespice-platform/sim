@@ -68,7 +68,7 @@ names! {
     // The course.
     _by_collider, pieces, io, instant, gate_closed, _course, doc, gusts, strikes,
     // Its map's movers.
-    _movers, base, rate, alive, pose_delta,
+    _movers, base, rate, alive,
     // The roster rows, and the stamp of a sampled command.
     command_stamp,
     // The rules a script may replace.

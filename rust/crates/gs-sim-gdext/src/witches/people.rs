@@ -55,7 +55,6 @@ names!(Keys {
     place_beams,
     position,
     present_body,
-    render_state,
     retain,
     set_lit,
     step,
@@ -328,8 +327,8 @@ fn sight(player: &Gd<Object>, k: &Keys) -> (Vector3, Vector3) {
 }
 
 /// `LmPlayer.drawn_eye_position`: the controller's own drawn state, asked once a frame for one player.
-fn drawn_eye(player: &Gd<Object>, k: &Keys) -> Vector3 {
-    let Some(mut controller) = present::controller(player) else {
+fn drawn_eye(player: &Gd<Object>, _k: &Keys) -> Vector3 {
+    let Some(controller) = present::controller(player) else {
         return Vector3::ZERO;
     };
     #[cfg(all(

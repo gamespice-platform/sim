@@ -1,4 +1,6 @@
 //! A loadout picture needs one render after its model scene becomes available.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::gs_weapon::model_cache;
 use godot::builtin::math::ApproxEq;

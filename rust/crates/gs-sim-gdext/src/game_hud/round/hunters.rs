@@ -58,7 +58,7 @@ fn prop(f: &mut Frame, player: Option<&Obj>) {
         .as_ref()
         .map(|d| d.get("prop_id").stringify())
         .unwrap_or_default();
-    let disguised = id.len() != 0;
+    let disguised = !id.is_empty();
     let locked = disguised && disguise.as_ref().is_some_and(|d| flag(d, "locked"));
     let aside = !disguised && player.is_some_and(|p| !p.get("set_aside").is_nil());
     if f.hooks & 16 != 0 {
@@ -357,7 +357,7 @@ fn murder(f: &mut Frame, player: Option<&Obj>) {
             StringName::default()
         };
         if icon.get("weapon_id") != id.to_variant() {
-            let texture = if id.len() == 0 {
+            let texture = if id.is_empty() {
                 Variant::nil()
             } else {
                 child(&f.hud, "_icons").map_or_else(Variant::nil, |mut style| {

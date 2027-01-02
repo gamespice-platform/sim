@@ -1,5 +1,7 @@
 //! A local player's three held buttons, prediction and view. Each physics
 //! frame samples once before sending all the ticks the network clock owes.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::stock::Stock;
 use godot::classes::{INode, Input, InputMap, Node, Node3D};
@@ -122,7 +124,7 @@ fn input(host: &mut Obj, delta: f64) {
     if covered(host) {
         return;
     }
-    let sampled = if let Some(mut sampler) = obj(host, "_sampler") {
+    let sampled = if let Some(sampler) = obj(host, "_sampler") {
         #[cfg(all(
             feature = "killview",
             feature = "motor",
@@ -338,7 +340,7 @@ impl INode for GSSimMmClient {
             obj(&host, "camera").and_then(|camera| camera.try_cast::<Node3D>().ok()),
             obj(&host, "game").and_then(|game| obj(&game, "physics")),
         ) && camera.is_inside_tree()
-            && let Some(mut world) = camera.get_world_3d()
+            && let Some(world) = camera.get_world_3d()
         {
             crate::audio_ear::follow_roof(
                 &ambient,

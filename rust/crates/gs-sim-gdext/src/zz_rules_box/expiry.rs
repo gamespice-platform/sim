@@ -226,7 +226,7 @@ pub(crate) fn end(boxes: &mut Obj, gone: VarArray) {
             let at = fx.get("at").unwrap_or_else(|| Vector3::ZERO.to_variant());
             #[cfg(all(feature = "present", feature = "figure", feature = "volumes"))]
             if !crate::zz_own::says_again(&sounds, &["effect_end"]) {
-                let mut ended = zz_asks::dict(&sounds, "_ended");
+                let ended = zz_asks::dict(&sounds, "_ended");
                 let key = format!("{from}/{}", id.stringify());
                 if !ended.contains_key(key.as_str()) {
                     ended.set(key, true);

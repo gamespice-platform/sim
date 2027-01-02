@@ -81,7 +81,7 @@ fn section(points: &PackedVector3Array, at: Vector3, axis: Vector3, reach: f32) 
     let n = axis.normalized_or_zero();
     let mut lo = Vector2::INF;
     let mut hi = -Vector2::INF;
-    for triangle in points.as_slice().chunks_exact(3) {
+    for triangle in points.as_slice().as_chunks::<3>().0 {
         let distance = [0, 1, 2].map(|i| (triangle[i] - at).dot(n));
         if distance.iter().all(|d| *d > 0.) || distance.iter().all(|d| *d < 0.) {
             continue;

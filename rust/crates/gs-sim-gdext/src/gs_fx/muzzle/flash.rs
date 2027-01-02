@@ -1,4 +1,6 @@
 //! The flash node's incremental pool and the stock animation restart.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{GSSimFxLightBudget, GSSimFxMuzzle};
 use crate::stock::Stock;
 use godot::classes::{
@@ -266,15 +268,15 @@ fn fire_stock(flash: &mut Flash) -> bool {
     let config = lights.get("config").to::<Obj>();
     let cap = crate::gs_fx::lights::cap(&config);
     let budget = lights.get("native").try_to::<Gd<GSSimFxLightBudget>>().ok();
-    let fired = pool.bind_mut().fire(
+
+    pool.bind_mut().fire(
         flash.clone(),
         flash.get("config").to(),
         flash.get("first_person").booleanize(),
         flash.get("light").booleanize(),
         budget,
         cap,
-    );
-    fired
+    )
 }
 
 pub(crate) fn fire(flash: &mut Flash) -> bool {

@@ -223,6 +223,7 @@ thread_local! {
     static WORK:std::cell::RefCell<(Scratch,Vec<u32>)>=std::cell::RefCell::new((Scratch::default(),Vec::new()));
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn chunk(
     queries: &[Option<Query>],
     out: &mut [Answer],

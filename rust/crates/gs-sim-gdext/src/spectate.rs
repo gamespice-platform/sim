@@ -454,11 +454,11 @@ fn policy(_manager: &Gd<Object>, rules: &Gd<Object>) -> i64 {
         | bit("allow_unassigned", 16)
         | bit("cycle_includes_dead", 32)
         | if force == 1 { 64 } else { 0 }
-        | i64::from(if own & 2 != 0 {
+        | (i64::from(if own & 2 != 0 {
             asks("forbids_everything")
         } else {
             force == 2
-        }) * 128
+        }) * 128)
 }
 
 fn transition(

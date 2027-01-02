@@ -64,7 +64,7 @@ fn separate(
     let mut front = f32::INFINITY;
     let mut taken = PackedInt32Array::new();
     let mut rest = PackedInt32Array::new();
-    for triangle in indices.as_slice().chunks_exact(3) {
+    for triangle in indices.as_slice().as_chunks::<3>().0 {
         let corners = [triangle[0], triangle[1], triangle[2]]
             .map(|n| vertices.get(n as usize).map(|v| xf * v));
         let [Some(a), Some(b), Some(c)] = corners else {

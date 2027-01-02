@@ -201,7 +201,7 @@ fn connect(astar: &mut Gd<AStar3D>, nav: &Obj, field: &str) {
 }
 
 fn patch(nav: &Obj, astar: &mut Gd<AStar3D>, points: &PackedVector3Array, bot: bool) {
-    let mut patched = table(nav, "_patched");
+    let patched = table(nav, "_patched");
     let id = astar.instance_id().to_i64();
     if patched.contains_key(id) {
         return;
@@ -236,7 +236,7 @@ fn patch(nav: &Obj, astar: &mut Gd<AStar3D>, points: &PackedVector3Array, bot: b
 }
 
 fn build(nav: &mut Obj, data: &Obj, filter: &Variant) -> Option<Gd<AStar3D>> {
-    let mut cache = table(nav, "_native");
+    let cache = table(nav, "_native");
     let key = key(nav, data, filter);
     let zz = ZZ.extends(nav);
     let bot = zz && *filter == nav.get("bot_filter");
@@ -323,7 +323,7 @@ pub(super) fn relaxed(nav: &mut Obj, filter: &Obj) -> Variant {
 }
 
 fn relax(nav: &Obj, filter: &Obj) -> Variant {
-    let mut cache = table(nav, "_relaxed_for");
+    let cache = table(nav, "_relaxed_for");
     if let Some(value) = cache.get(filter) {
         return value;
     }

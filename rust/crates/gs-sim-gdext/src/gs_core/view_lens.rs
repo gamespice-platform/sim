@@ -1,5 +1,7 @@
 //! The view model's lens (`GSViewLens.apply`): the X and Y scale that draws the hands at their own field of view under
 //! the camera's, and the pull along Z that keeps them at the depth they were posed at.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::game_frame::float;
 use godot::classes::{Camera3D, INode, Node3D};

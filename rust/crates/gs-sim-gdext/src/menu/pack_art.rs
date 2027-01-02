@@ -1,5 +1,7 @@
 //! Workshop cards. The seeded contours are local to a plate and remain
 //! stable when a late thumbnail covers it or the menu is rebuilt.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::classes::{
     Control, IControl, InputEvent, InputEventMouseButton, RandomNumberGenerator, StyleBoxFlat,
 };

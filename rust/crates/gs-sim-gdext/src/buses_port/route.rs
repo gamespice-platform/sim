@@ -146,7 +146,7 @@ fn plan(arena: &mut Obj, from: Vector3, to: Vector3) -> PackedVector3Array {
             0.8,
             VarDictionary::new(),
         );
-        for run in runs.as_slice().chunks_exact(3) {
+        for run in runs.as_slice().as_chunks::<3>().0 {
             grid.fill_solid_region(Rect2i::new(
                 Vector2i::new(run[0], run[1]),
                 Vector2i::new(1, run[2]),

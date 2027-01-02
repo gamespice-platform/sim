@@ -1,6 +1,8 @@
 //! `GSSimDisasters`: the natural-disasters addon's tick and queries, one of these for each manager: every running event
 //! over every loose body and player, its view, the camera shake and the wind (`gs_sim_disasters`). The state stays in the
 //! addon's own objects; a kind, view or manager class of a game that overrides a step is asked in its place.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 mod director;
 mod facts;

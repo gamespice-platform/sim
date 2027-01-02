@@ -286,11 +286,7 @@ fn open(client: &mut Obj, kind: Protocol, ip: GString) -> Option<Obj> {
         );
     }
     if kind == Protocol::Dqp {
-        set(
-            client,
-            "_txn",
-            i64::from(godot::global::randi() & 0x7fff_ffff),
-        );
+        set(client, "_txn", godot::global::randi() & 0x7fff_ffff);
     }
     retries(client);
     send(client, kind, false);

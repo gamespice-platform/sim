@@ -215,7 +215,7 @@ pub(crate) fn apply_prefs(view: &mut Obj, prefs: &Obj) {
     if !prefs
         .clone()
         .try_cast::<godot::classes::Script>()
-        .is_ok_and(|script| script.get_path().to_string() == PREFS)
+        .is_ok_and(|script| script.get_path() == PREFS)
     {
         prefs.clone().call("apply", vslice![*view]);
         return;

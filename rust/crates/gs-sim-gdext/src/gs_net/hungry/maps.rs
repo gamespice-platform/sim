@@ -1,4 +1,6 @@
 //! The map vote's turn: its clock, the leading score it watches and the ballot feed.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{AnyDictionary, Obj, mass, obj, whole};
 use crate::stock::Stock;
 use godot::prelude::*;

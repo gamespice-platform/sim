@@ -1,4 +1,6 @@
 //! `GS2DCameraRig`'s frame. The zoom and clamp are `GSCameraZoom2D`'s arithmetic.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{Camera2D, Engine, ICamera2D, Node2D};
 use godot::prelude::*;

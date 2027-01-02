@@ -1,5 +1,7 @@
 //! `GSSimPlaylotEffects`: what leaves the multi-tool's palm emitter each frame, one look per mode, and the ring round a
 //! held prop. The script fires a burst and names its parts; this places, sizes and fades them.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;

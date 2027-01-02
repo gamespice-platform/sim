@@ -35,8 +35,6 @@ names!(Keys {
     _selection_box,
     _spawn_pick_name,
     _wrist,
-    aim_direction,
-    aim_fraction,
     arms_pivot,
     bridge,
     camera,
@@ -47,7 +45,6 @@ names!(Keys {
     downed,
     edit_target,
     extent,
-    eye_position,
     fx,
     game,
     grav_gun,
@@ -56,8 +53,6 @@ names!(Keys {
     held,
     held_grip,
     held_props,
-    is_grounded,
-    is_scoped,
     kick,
     meta,
     multi_device,
@@ -83,7 +78,6 @@ names!(Keys {
     size_scale,
     skins,
     spawn,
-    speed,
     state,
     tick,
     tint,
@@ -93,7 +87,6 @@ names!(Keys {
     tool_mode,
     toy_view,
     view_arms,
-    view_id,
     yaw,
     zee_view,
     zee_world,
@@ -213,10 +206,8 @@ impl GSSimPlaylotView {
             }
             let waiting = !read::<bool>(&client, &k._multi_open)
                 && held::<Object>(&client, &k.player).is_some();
-            if waiting {
-                if down >= read::<f64>(&client, &k._multi_threshold) {
-                    super::selector::open(&mut client);
-                }
+            if waiting && down >= read::<f64>(&client, &k._multi_threshold) {
+                super::selector::open(&mut client);
             }
         }
         if text(&client, &k.tool) == "spawn"
@@ -270,7 +261,7 @@ impl GSSimPlaylotView {
     pub(super) fn view_arms(&self, mut client: Obj, delta: f64) {
         crate::calls::hit("GSSimPlaylotView.view_arms");
         let k = &self.k;
-        let (Some(mut arms), Some(mut player), Some(camera), Some(mut pivot)) = (
+        let (Some(mut arms), Some(player), Some(camera), Some(mut pivot)) = (
             alive::<Node3D>(&client, &k.view_arms),
             alive::<Object>(&client, &k.player),
             alive::<Camera3D>(&client, &k.camera),
@@ -585,7 +576,7 @@ impl GSSimPlaylotView {
         let Some(mode) = mode else {
             return;
         };
-        if device.get(&k._mode).stringify().to_string() != mode {
+        if device.get(&k._mode).stringify() != mode {
             device.call(&k.set_mode, &[StringName::from(mode).to_variant()]);
         }
         let up: bool = read(who, &k.multi_raised);
@@ -624,8 +615,8 @@ impl GSSimPlaylotView {
             colour(&mode)
         };
         wrist.bind_mut().hold_to(to, tint);
-        let from = wrist.bind().muzzle();
-        from
+
+        wrist.bind().muzzle()
     }
 
     /// Colours `beam` through the script when it is not that colour already: its own materials are made there.

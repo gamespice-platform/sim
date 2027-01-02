@@ -920,10 +920,10 @@ fn wade(horde: &Obj, table: &mut Gd<crate::horde_bodies::GSSimHordeBodies>) {
         return;
     };
     let same = godot::global::is_same(&lane.get("_boxes"), &held);
-    if !same || int(&lane, "_box_count") != boxes.len() as i64 {
-        if let Ok(areas) = held.try_to::<Array<Aabb>>() {
-            crate::zz_asks::body_rules::reload(&mut lane, areas);
-        }
+    if (!same || int(&lane, "_box_count") != boxes.len() as i64)
+        && let Ok(areas) = held.try_to::<Array<Aabb>>()
+    {
+        crate::zz_asks::body_rules::reload(&mut lane, areas);
     }
     if let Ok(water) = lane.get("_water").try_to() {
         table.bind_mut().begin_water(

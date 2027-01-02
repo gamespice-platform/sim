@@ -1,5 +1,7 @@
 //! `GSSimZzClientTick`: Zombie Zone's client physics tick and the drawn gun's own rig, one call each. The order is
 //! `zz_client.gd`'s and `zz_player.gd`'s; the state stays the scripts' fields.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{Engine, INode, Node};
 
@@ -251,7 +253,7 @@ fn physics(client: &mut Obj, delta: f64) {
     // Snapshots read since the last frame are reconciled before the clock moves: the replay runs to the clock's tick,
     // and after `advance` that is a tick nobody has predicted yet, so it was played twice.
     crate::net_frame::flush_reconcile(&mut net);
-    let Some(mut clock) = obj(&net, "clock") else {
+    let Some(clock) = obj(&net, "clock") else {
         return;
     };
     // Only the sampling waits under the cover, so the mouse does not pile up a turn behind it.

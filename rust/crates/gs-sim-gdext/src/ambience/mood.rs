@@ -196,7 +196,7 @@ fn start(layer: &mut Obj, id: StringName, retry: bool) {
             let volume = float(&bed.at("volume")) * num(&mood, "volume");
             voices.set(
                 handle,
-                &vdict! {"id":&name,"target":1f64,"gain":if fade>0.{0.}else{1.},"volume":volume},
+                &vdict! {"id" => &name,"target" => 1f64,"gain" => if fade>0.{0.}else{1.},"volume" => volume},
             );
         }
     }
@@ -214,7 +214,7 @@ fn start(layer: &mut Obj, id: StringName, retry: bool) {
         .enumerate()
     {
         let due = clock + range(&mut rng, &shot, "min_interval", "max_interval", 0.5);
-        timers.push(&vdict! {"index":index as i64,"next":due});
+        timers.push(&vdict! {"index" => index as i64,"next" => due});
     }
 }
 fn range(
@@ -302,7 +302,7 @@ fn shot(
     layer.set("_played", &played);
     let name = mood.get("name");
     let clock = num(layer, "_clock");
-    let message = vdict! {"mood":&name.stringify(),"index":index as i64,"distance":(distance*10.).round()/10.,"at":(clock*10.).round()/10.};
+    let message = vdict! {"mood" => &name.stringify(),"index" => index as i64,"distance" => (distance*10.).round()/10.,"at" => (clock*10.).round()/10.};
     layer.set("_last_shot", &message.to_variant());
     let files = row.at("files").to::<PackedStringArray>();
     if let Some(file) = files.as_slice().first() {
@@ -431,7 +431,10 @@ fn bed_start(layer: &mut Obj, id: &StringName, fade: f64) {
     let begin = if fade > 0. { 0f64 } else { 1. };
     let handle = play(&mut manager, id.clone(), begin.max(0.001) * gain);
     if handle != 0 {
-        voices.set(handle, &vdict! {"id":id,"gain":begin,"target":1f64});
+        voices.set(
+            handle,
+            &vdict! {"id" => id,"gain" => begin,"target" => 1f64},
+        );
     }
 }
 fn switch(layer: &mut Obj, to: StringName, time: f64) {

@@ -1,4 +1,6 @@
 //! Map edit input and the throttled hover path.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::model;
 use super::{Obj, camera, field, flag, gizmo};
 use crate::stock::Stock;

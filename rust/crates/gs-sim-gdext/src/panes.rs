@@ -80,7 +80,7 @@ fn reach_of(body: &Gd<RigidBody3D>) -> f32 {
     body.get_children()
         .iter_shared()
         .find_map(|child| child.try_cast::<CollisionShape3D>().ok()?.get_shape())
-        .and_then(|mut shape| shape.get_debug_mesh())
+        .and_then(|shape| shape.get_debug_mesh())
         .map_or(0.5, |mesh| mesh.get_aabb().size.length() * 0.5)
 }
 
@@ -165,7 +165,7 @@ impl GSSimPaneSweep {
             return 0;
         }
         sweep(&self.panes, &self.movers, &mut self.out);
-        for pair in self.out.chunks_exact(2) {
+        for pair in self.out.as_chunks::<2>().0 {
             let (pane, mover) = (pair[0] as usize, pair[1] as usize);
             let Some(node) = self.nodes[pane].as_ref().filter(|n| n.is_instance_valid()) else {
                 continue;

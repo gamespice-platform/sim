@@ -1,4 +1,6 @@
 //! Playlot's local player. Both engine callbacks enter here, including offline held tools.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{child, flag, hands, object};
 use crate::stock::Stock;
 use godot::classes::input::MouseMode;
@@ -68,9 +70,8 @@ pub(super) fn mode(player: &Obj) -> StringName {
 }
 
 pub(super) fn first(client: &Obj) -> bool {
-    child(client, "player").is_none_or(|player| {
-        !flag(&player, "detached_view") && mode(&player) == StringName::from("fp")
-    })
+    child(client, "player")
+        .is_none_or(|player| !flag(&player, "detached_view") && mode(&player) == "fp")
 }
 
 pub(super) fn aim(client: &Obj) -> bool {
@@ -238,7 +239,7 @@ fn repeat(mut client: Obj, delta: f64) {
         .try_cast::<Node3D>()
         .ok()
         .and_then(|body| body.get_world_3d())
-        .and_then(|mut world| world.get_direct_space_state());
+        .and_then(|world| world.get_direct_space_state());
     let placed = hands::hold_toy(&mut weapon, &space.to_variant(), origin, aim, delta);
     let Some(result) = object(&placed) else {
         return;

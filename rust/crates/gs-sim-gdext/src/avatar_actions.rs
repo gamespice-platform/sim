@@ -1,4 +1,6 @@
 //! The action buttons and each kind's round-robin cursor.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::{game_frame::obj, stock::Stock};
 use godot::{
     classes::{InputEvent, InputMap},

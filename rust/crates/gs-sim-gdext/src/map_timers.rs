@@ -166,8 +166,8 @@ fn beats(io: &mut Obj, node: &mut Obj, name: &str, param: &GString, actor: &Vari
             event(
                 io,
                 "beat",
-                vdict! {"entity":&node.get("index"),"beat":count,"bar":(count-1)/per,
-                "in_bar":in_bar,"downbeat":in_bar==0,"bpm":bpm},
+                vdict! {"entity" => &node.get("index"),"beat" => count,"bar" => (count-1)/per,
+                "in_bar" => in_bar,"downbeat" => in_bar==0,"bpm" => bpm},
             );
             output(
                 io,
@@ -234,7 +234,7 @@ fn seconds_left(io: &Obj, node: &Obj) -> f64 {
 }
 
 fn tell(io: &mut Obj, node: &Obj) {
-    let data = vdict! {"entity":&node.get("index"),"phase":&node.get("phase"),"ends":&node.get("ends"),"left":seconds_left(io,node)};
+    let data = vdict! {"entity" => &node.get("index"),"phase" => &node.get("phase"),"ends" => &node.get("ends"),"left" => seconds_left(io,node)};
     event(io, "round_phase", data);
 }
 

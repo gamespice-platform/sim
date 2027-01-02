@@ -413,7 +413,7 @@ pub(crate) fn die(
             &mut spec,
             &id,
             &by,
-            why.to_string() == "fell",
+            why == "fell",
             feet(player),
             height,
             tick,
@@ -474,7 +474,7 @@ pub(crate) fn raise(
     body.set("watching", &false.to_variant());
     body.set(
         "incaps",
-        &(int(&config, "max_incaps") - 1).max(0).to_variant(),
+        &(int(config, "max_incaps") - 1).max(0).to_variant(),
     );
     body.set("died_at", &(-1f64).to_variant());
     body.set("respawn_at", &(-1f64).to_variant());
@@ -622,7 +622,7 @@ impl GSSimZzTick {
         };
         if int(&player, "life") == UP
             && int(&player, "incaps") < int(&cfg, "max_incaps")
-            && why.to_string() != "fell"
+            && why != "fell"
         {
             down(&mut game, &mut player, &cfg, by, why);
         } else {

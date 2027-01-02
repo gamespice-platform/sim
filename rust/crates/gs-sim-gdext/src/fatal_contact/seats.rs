@@ -472,7 +472,7 @@ fn mirror(bridge: &mut Obj, info: VarDictionary) {
     if !loader.exists(&path) {
         return;
     }
-    let Some(mut scene) = loader
+    let Some(scene) = loader
         .load(&path)
         .and_then(|scene| scene.try_cast::<PackedScene>().ok())
     else {

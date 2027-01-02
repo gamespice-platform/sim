@@ -1,4 +1,6 @@
 //! Score screen refresh and shared table layout.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::{
     game_frame::{num, obj},
     stock::Stock,
@@ -231,10 +233,7 @@ fn rebuild(table: &mut Obj) {
                 .get("key")
                 .map_or_else(StringName::default, |v| StringName::from(&v.stringify()));
             let value = entry.get(&key);
-            let widget = if column
-                .get("kind")
-                .is_some_and(|k| k.stringify().to_string() == "icon")
-            {
+            let widget = if column.get("kind").is_some_and(|k| k.stringify() == "icon") {
                 icon(table, &value.unwrap_or_default(), &column)
             } else {
                 let value = value.unwrap_or_else(|| "".to_variant());

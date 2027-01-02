@@ -60,6 +60,7 @@ fn ammo(host: &mut Obj, id: i64, state: VarDictionary) {
         drops::bump(host, "_contents_revision");
     }
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn apply(
     host: &mut Obj,
     id: i64,
@@ -171,6 +172,7 @@ pub(crate) fn snapshot(host: &mut Obj) -> Array<VarDictionary> {
 #[godot_api(secondary)]
 impl GSSimWeaponDropsNode {
     #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn mirror_drop(
         this: Gd<Self>,
         drop_id: i64,

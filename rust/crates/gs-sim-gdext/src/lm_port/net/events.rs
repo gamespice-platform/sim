@@ -59,7 +59,7 @@ pub(crate) fn tell(bridge: &Obj, peer: i64, kind: i64, data: Variant) {
     if kind != 0
         && let Some(out) = bridge.get("_house_out").to::<AnyDictionary>().get(peer)
         && let Ok(state) = out.try_to::<AnyDictionary>()
-        && let Some(mut held) = state.get("held")
+        && let Some(held) = state.get("held")
     {
         held.call("append", &[varray![kind, &data].to_variant()]);
         return;

@@ -1,5 +1,7 @@
 //! The original four RPCs stay on their channel. A peer is taken from
 //! the transport, and the client's own prediction starts at its wire value.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::Obj;
 use crate::gs_net::{game_io, game_link::Route, input_path, server_roster};
 use crate::{game_frame::obj, net_clock_frame as clock, stock::Stock};
@@ -224,7 +226,7 @@ fn event(bridge: &mut Obj, kind: i64, payload: PackedByteArray) {
         2 => {
             let index = reader.read_bits(8);
             let spot = point(&mut reader);
-            let mut coins = game.get("coins");
+            let coins = game.get("coins");
             if !reader.exhausted && index < (coins.to::<AnyArray>().len() as i64) {
                 coins.call("set", &[index.to_variant(), spot.to_variant()]);
             }

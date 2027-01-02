@@ -202,7 +202,7 @@ fn price(spawners: &mut Obj, data: &VarDictionary, id: &StringName, shop: &VarDi
 }
 
 fn retry(spawners: &Obj, game: &Obj, trader: &VarDictionary, id: &StringName, slot: i64) {
-    let mut empty = dict(spawners, "_empty_tries");
+    let empty = dict(spawners, "_empty_tries");
     let count = empty.get(id).map_or(0, |v| v.to::<i64>());
     if count >= 5 {
         return;
@@ -237,7 +237,7 @@ pub(super) fn stock(spawners: &mut Obj, id: &StringName, slot: i64) {
     else {
         return;
     };
-    let mut generations = dict(spawners, "_generation");
+    let generations = dict(spawners, "_generation");
     let generation = generations.get(id).map_or(0, |v| v.to::<i64>());
     let rolled = if crate::zz_own::says_again(&source, &["roll"]) {
         source
@@ -295,7 +295,7 @@ fn lay(game: &Obj, loot: &mut Obj, kind: &str, item: StringName, at: Vector3, co
     let kind = StringName::from(kind);
     let floor = if crate::zz_own::says_again(loot, &["rest"]) {
         loot.call("rest", vslice![kind, at]).to::<Vector3>()
-    } else if kind == StringName::from("box") {
+    } else if kind == "box" {
         #[cfg(all(
             feature = "survivors",
             feature = "zombie",
@@ -388,6 +388,7 @@ fn gun(kind: &Variant) -> bool {
     )
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn keeps(
     spawners: &mut Obj,
     game: &Obj,
@@ -513,11 +514,11 @@ impl GSSimZzTicks {
         let price = dict(&spawners, "_price_of")
             .remove(id)
             .map_or(0, |v| v.to::<i64>());
-        if price > 0 {
-            if let Some(mut player) = dict(&game, "players").get(&by).and_then(super::as_obj) {
-                let points = (int(&player, "points") - price).max(0);
-                player.set("points", &points.to_variant());
-            }
+        if price > 0
+            && let Some(mut player) = dict(&game, "players").get(&by).and_then(super::as_obj)
+        {
+            let points = (int(&player, "points") - price).max(0);
+            player.set("points", &points.to_variant());
         }
         if let Some(row) = dict(&spawners, "_shelf").remove(id) {
             let row = row.to::<VarDictionary>();
@@ -533,10 +534,10 @@ impl GSSimZzTicks {
                 );
             }
         }
-        if let Some(instance) = dict(&spawners, "_inst_of").get(id) {
-            if let Some(mut source) = obj(&spawners, "spawner") {
-                crate::weapon_ticks::spawner::take(&mut source, instance.to(), &by);
-            }
+        if let Some(instance) = dict(&spawners, "_inst_of").get(id)
+            && let Some(mut source) = obj(&spawners, "spawner")
+        {
+            crate::weapon_ticks::spawner::take(&mut source, instance.to(), &by);
         }
     }
 

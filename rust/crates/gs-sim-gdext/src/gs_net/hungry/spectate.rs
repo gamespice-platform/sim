@@ -1,4 +1,6 @@
 //! What gs-spectate asks Hungario about its players, and the spectator host's turn of the world tick.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{AnyArray, AnyDictionary, Obj, client, flag, monster, obj};
 use crate::{spectate_camera::host::controls, stock::Stock};
 use godot::prelude::*;

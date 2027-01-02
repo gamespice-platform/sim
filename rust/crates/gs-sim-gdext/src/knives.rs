@@ -125,7 +125,7 @@ names! {
     drawn_phase, drawn_at, drawn_facing, speed, boomerang, glide, turn, origin, path_dir, path_side, path_out,
     path_radius, path_angle, path_flown, path_len, leg, homing, riding, offset,
     // A player.
-    arsenal, controller, state, position,
+    arsenal, controller, state,
     // The throw key.
     _aim_held, _charge, id, buttons,
     // Combat and the ragdolls.

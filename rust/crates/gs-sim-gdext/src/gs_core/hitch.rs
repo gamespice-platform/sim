@@ -1,6 +1,8 @@
 //! `GSSimHitchLogCore`: what gs-core's `GSHitchLog` stands on. It listens to the engine's frame signals itself, splits
 //! every frame (physics, script, render, wait), counts what changed in it and keeps the long ones. The reports stay
 //! the script's.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::performance::Monitor;
 use godot::classes::rendering_server::RenderingInfo;

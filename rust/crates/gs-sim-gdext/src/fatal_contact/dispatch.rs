@@ -1,5 +1,7 @@
 //! Fatal Contact's registered handlers take stock events straight from the packet's wire body.
 //! A handler that a game's bridge overrides still receives its original message and reader.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use super::GSSimFcEventWire as Wire;
 use crate::game_frame::obj;
@@ -370,10 +372,8 @@ fn world(mut bridge: Obj, mut game: Obj, message: Obj, kind: i64) {
                 &[body(&message).get_string_from_utf8().to_variant()],
             );
         }
-        31 => {
-            if !more(&mut bridge, &message) {
-                bridge.call("_apply_more_event", &[script_reader(&message)]);
-            }
+        31 if !more(&mut bridge, &message) => {
+            bridge.call("_apply_more_event", &[script_reader(&message)]);
         }
         _ => {}
     }
@@ -436,7 +436,7 @@ fn request(mut bridge: Obj, message: Obj) {
         }
         4 => {
             if let Some(who) = who
-                && let Some(mut pov) = obj(&bridge, "KillPov")
+                && let Some(_pov) = obj(&bridge, "KillPov")
             {
                 let degrees = Wire::read_fov(reader(&message));
                 #[cfg(feature = "motor")]

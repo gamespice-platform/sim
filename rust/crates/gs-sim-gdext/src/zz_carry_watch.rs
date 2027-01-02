@@ -236,7 +236,7 @@ pub(crate) fn sync(watch: &GSSimZzCarryWatch, layer: &mut Obj, config: &Obj, eff
             .and_then(|class| class.try_to::<Obj>().ok())
             .map_or_else(
                 || fallback.clone(),
-                |mut class| class.call("carry_limit", &[fallback.clone()]),
+                |mut class| class.call("carry_limit", std::slice::from_ref(&fallback)),
             )
     };
     carry.set("base_limit", &base);

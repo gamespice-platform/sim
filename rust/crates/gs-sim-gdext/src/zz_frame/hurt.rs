@@ -92,7 +92,7 @@ fn voice(player: &Obj) -> &'static str {
         0 => "m2",
         1 => "f1",
         2 => "f2",
-        _ if (index / 4) % 2 == 0 => "m1",
+        _ if (index / 4).is_multiple_of(2) => "m1",
         _ => "m3",
     }
 }

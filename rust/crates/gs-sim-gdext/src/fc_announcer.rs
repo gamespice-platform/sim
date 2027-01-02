@@ -114,7 +114,7 @@ pub(crate) fn say(node: &mut Obj, audio: &mut Obj, now: f64) {
         return;
     }
     let line = next(node, now);
-    if line.len() == 0 {
+    if line.is_empty() {
         return;
     }
     let sound = if CUES.iter().any(|(id, _)| line == *id) {

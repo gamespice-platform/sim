@@ -23,7 +23,6 @@ names!(Keys {
     clock = "_clock",
     factions,
     faction_ids = "_faction_ids",
-    find_paths,
     firsts,
     goals = "_goals",
     id,

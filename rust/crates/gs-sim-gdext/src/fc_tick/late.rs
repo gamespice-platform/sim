@@ -753,7 +753,7 @@ impl GSSimFcLate {
     #[func]
     pub(crate) fn crowd_close(&self, player: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.crowd_close");
-        let Some(mut draw) = object(&player, "_crowd_draw") else {
+        let Some(draw) = object(&player, "_crowd_draw") else {
             return;
         };
         #[cfg(feature = "remote_render")]
@@ -825,7 +825,7 @@ impl GSSimFcLate {
         {
             return false;
         }
-        let Some(mut draw) = object(&player, "_crowd_draw") else {
+        let Some(draw) = object(&player, "_crowd_draw") else {
             return false;
         };
         let on = Some(player.clone());
@@ -927,7 +927,7 @@ impl GSSimFcLate {
 
     /// The batch's rows gathered and applied: what each player's tick reads before it runs.
     #[func]
-    pub(crate) fn pc_fill(&self, mut game: Gd<Object>, mut fill: Gd<Object>) {
+    pub(crate) fn pc_fill(&self, mut game: Gd<Object>, fill: Gd<Object>) {
         crate::calls::hit("GSSimFcLate.pc_fill");
         let on = script_of(&game);
         let phases = self.class(&on, "FcNativePhases");

@@ -63,7 +63,7 @@ fn remove(view: &mut Obj, id: i64) {
 }
 
 pub(super) fn material(view: &Obj, colour: Color) -> Gd<StandardMaterial3D> {
-    let mut shapes = dict(view, "_materials");
+    let shapes = dict(view, "_materials");
     let key = colour.to_html();
     if let Some(m) = shapes.get(&key) {
         m.to::<Gd<StandardMaterial3D>>()
@@ -143,7 +143,7 @@ fn weapon(view: &mut Obj, node: &mut Gd<Node3D>, item: &StringName) {
 }
 
 pub(super) fn chest_model(view: &Obj, colour: Color) -> Gd<Node3D> {
-    let mut chest = model(view, "gold_box").unwrap_or_else(Node3D::new_alloc);
+    let chest = model(view, "gold_box").unwrap_or_else(Node3D::new_alloc);
     let mut accent = StandardMaterial3D::new_gd();
     accent.set_albedo(colour);
     accent.set_roughness(0.25);

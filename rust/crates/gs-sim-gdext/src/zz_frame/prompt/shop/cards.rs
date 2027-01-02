@@ -1,6 +1,6 @@
 //! Trader tabs and cards. Keep the selection and scroll position across a
 //! balance update. On a second click, buy only if the item is still available.
-use super::{GSSimZzFrame, Obj, flag, int, obj, signature, state};
+use super::{Obj, flag, int, obj, signature, state};
 use godot::classes::{
     Button, Control, HBoxContainer, Label, Node, Script, TextureRect, VBoxContainer,
 };

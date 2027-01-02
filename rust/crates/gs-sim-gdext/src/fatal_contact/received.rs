@@ -1,6 +1,8 @@
 //! Apply the server's authoritative map, rules, teams, objectives and projectile records.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::dispatch::{GSSimFcTransportNode, weapon_at};
-use crate::game_frame::{num, obj};
+use crate::game_frame::obj;
 use crate::net_glue::{at, flag, int, len, prop, whole};
 use crate::stock::Stock;
 use godot::classes::{Json, Node};
@@ -197,7 +199,7 @@ fn objective_stock(objectives: &mut Obj, text: GString) {
     let Ok(doc) = Json::parse_string(&text).try_to::<VarDictionary>() else {
         return;
     };
-    if objectives.get("layout").stringify().to_string() == "cp" {
+    if objectives.get("layout").stringify() == "cp" {
         if OBJECTIVES.own(objectives) & 2 != 0 {
             objectives.call("_apply_cp_text", vslice![text]);
         } else {
@@ -288,7 +290,7 @@ fn map_state(io: &Obj, payload: VarDictionary) {
     };
     let batch = payload
         .get("type")
-        .is_some_and(|kind| kind.stringify() == GString::from("io_batch"));
+        .is_some_and(|kind| kind.stringify() == "io_batch");
     let list = if batch { payload.get("messages") } else { None };
     let list = list.unwrap_or_else(|| varray![&payload].to_variant());
     for i in 0..len(&list) {

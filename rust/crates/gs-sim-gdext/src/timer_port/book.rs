@@ -1,4 +1,6 @@
 //! The timer batch owns slot lookup, row collection and quiet replay bookkeeping.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::turn::{flag, set, take_back, whole};
 use crate::game_frame::{num, obj};
 use crate::run_rows::GSSimRunRows;

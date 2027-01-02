@@ -1,6 +1,8 @@
 //! The inventory: validation, application, prediction and rewinding of its ops, the
 //! document's geometry and weight, and the grid's drag preview. The state stays in the
 //! script objects; nothing is held here between calls.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::gs_net::moderation;
 use crate::stock::Stock;
 use godot::classes::{Button, Control, IButton, IControl};

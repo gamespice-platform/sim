@@ -74,8 +74,8 @@ fn apply_stock(cut: &mut Obj, mut body: Body) {
     }
     restore_stock(cut);
     cut.set("_body", &body.to_variant());
-    let mut hidden = cut.get("_hidden").to::<AnyArray>();
-    let mut was = cut.get("_was").to::<AnyArray>();
+    let hidden = cut.get("_hidden").to::<AnyArray>();
+    let was = cut.get("_was").to::<AnyArray>();
     let shown = cut.get("own_body_shown").booleanize();
     let heads = cut.get("head_names").to::<PackedStringArray>();
     let visible = cut.get("shown_names").to::<PackedStringArray>();

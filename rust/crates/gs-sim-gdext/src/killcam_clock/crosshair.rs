@@ -1,4 +1,6 @@
 //! Four ticks at the kill view's recorded, normalized aim position.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::{
     classes::{Control, IControl},
     prelude::*,

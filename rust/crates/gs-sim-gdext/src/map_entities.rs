@@ -233,7 +233,7 @@ fn report_stock(io: &mut Obj, node: &Obj, key: &str, value: Variant) {
     let now = whole(io, "now");
     io.emit_signal("state_changed", vslice![*node, key, value, now]);
     if flag(io, "record_history") {
-        let entry = vdict! {"tick":now,"entity":&node.get("index"),"name":&node.get("targetname"),"key":key,"value":&value};
+        let entry = vdict! {"tick" => now,"entity" => &node.get("index"),"name" => &node.get("targetname"),"key" => key,"value" => &value};
         if let Ok(mut history) = io.get("history").try_to::<VarArray>() {
             history.push(&entry.to_variant());
         }
@@ -463,8 +463,8 @@ fn add_output_stock(io: &mut Obj, node: &mut Obj, param: &GString) {
     };
     if key.starts_with("on") && value.matches(sep).count() >= 4 {
         let fields = value.split(sep).collect::<Vec<_>>();
-        let link = vdict! {"output":key,"target":fields[0],"input":fields[1],"param":fields[2],
-        "delay":GString::from(fields[3]).to_float(),"times":GString::from(fields[4]).to_float() as i64};
+        let link = vdict! {"output" => key,"target" => fields[0],"input" => fields[1],"param" => fields[2],
+        "delay" => GString::from(fields[3]).to_float(),"times" => GString::from(fields[4]).to_float() as i64};
         if let Ok(mut links) = node.get("links").try_to::<VarArray>() {
             links.push_front(&link.to_variant());
         }

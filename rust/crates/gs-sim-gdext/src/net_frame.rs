@@ -2,12 +2,16 @@
 //! manager's objects keep the state, and what a game may override (`step`, `server_tick`,
 //! `client_tick`, `flush_reconcile`, `_send_snapshots`) is called on the manager by name when a
 //! game's own class says it again.
+// scripts read these properties by their underscore names
+#![allow(non_snake_case)]
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use crate::game_frame::{num as number, obj as object};
 use crate::gs_net::server_roster::GSSimNetServerTick;
 use crate::net_clock_frame::{receive_slip, received, render_alpha, synced};
 use crate::net_core::GSSimNetCore;
-use crate::net_glue::{add, at, empty_like, flag, int, len, prop, usec, whole};
+use crate::net_glue::{add, at, empty_like, flag, int, len, usec, whole};
 use crate::net_interest;
 use crate::net_packets::{note_probe, roll};
 use crate::net_tables;
@@ -1084,7 +1088,7 @@ impl GSSimNetFrame {
         for (i, peer) in to.as_slice().iter().enumerate() {
             let payload = at(&payloads, i as i64);
             if let Ok(bytes) = payload.try_to::<PackedByteArray>() {
-                crate::gs_net::game_io::deliver(&send, i64::from(*peer), bytes, unreliable);
+                crate::gs_net::game_io::deliver(&send, *peer, bytes, unreliable);
             }
             let name = StringName::from("snapshot").to_variant();
             note_probe(&mut probe, &name, true, len(&payload));

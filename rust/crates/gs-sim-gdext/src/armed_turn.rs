@@ -145,7 +145,6 @@ names!(Names {
     report_hit,
     report_shot,
     resolve_shot,
-    shoot,
     shoot_io = "_shoot_io",
     shoot_toys = "_shoot_toys",
     shots,
@@ -561,7 +560,7 @@ fn press(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj, mask: i64) {
     let world = alive::<Object>(&stage, &k.io).and_then(|io| alive::<Object>(&io, &k.world));
     let space = stage
         .get_world_3d()
-        .and_then(|mut world| world.get_direct_space_state());
+        .and_then(|world| world.get_direct_space_state());
     let (Some(mut world), Some(space)) = (world, space) else {
         return;
     };
@@ -655,7 +654,7 @@ fn told(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj) {
                 }
             }
         }
-        let head = damage.get(&k.hit_group).stringify() == GString::from("head");
+        let head = damage.get(&k.hit_group).stringify() == "head";
         let with = [
             shooter.get(&k.player_id),
             damage.get(&k.point),

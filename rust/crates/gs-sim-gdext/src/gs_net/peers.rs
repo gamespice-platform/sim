@@ -62,14 +62,13 @@ pub(crate) fn announce(manager: &Obj, id: i64) -> bool {
 }
 
 fn release(manager: &Obj, peer: &Variant) {
-    if let Some(mut budget) = obj(manager, "budget") {
-        if budget
+    if let Some(mut budget) = obj(manager, "budget")
+        && budget
             .get("_peers")
             .call("has", std::slice::from_ref(peer))
             .booleanize()
-        {
-            crate::net_tables::record(&mut budget, peer);
-        }
+    {
+        crate::net_tables::record(&mut budget, peer);
     }
 }
 

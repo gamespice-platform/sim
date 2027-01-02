@@ -22,7 +22,7 @@ use std::rc::Rc;
 names! {
     _anim_min_dt, _apply_near_hide, _eye, _near_hide_due, _present_view_model, _row_armed, _row_drop, _tag_watched,
     _yaw_before_tick, bind_name_tag, body_mesh, camera, clear_name_tag, controller, figure, interpolate_body, position,
-    present, render_state, state, yaw,
+    present, state, yaw,
 }
 
 thread_local! {

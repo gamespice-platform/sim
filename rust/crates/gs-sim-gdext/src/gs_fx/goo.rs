@@ -1,4 +1,6 @@
 //! `GSSimFxGoo`: how much of the screen `GSFxScreenGoo` covers, from its applications and its status.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{CanvasItem, CanvasLayer, ICanvasLayer, Node, ShaderMaterial};
 use godot::prelude::*;

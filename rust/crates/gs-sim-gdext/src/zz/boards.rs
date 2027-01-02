@@ -138,13 +138,12 @@ fn refresh(horde: &mut Obj) -> Option<Gd<GSSimZombieBrains>> {
         .ok()?;
     let config = obj(horde, "config")?;
     let reach = num(&config, "bash_reach");
-    if num(horde, "_barricades_reach") != reach {
-        if brains
+    if num(horde, "_barricades_reach") != reach
+        && brains
             .bind_mut()
             .feed_barricades(horde.get("barricades").to(), 4., reach)
-        {
-            horde.set("_barricades_reach", &reach.to_variant());
-        }
+    {
+        horde.set("_barricades_reach", &reach.to_variant());
     }
     Some(brains)
 }

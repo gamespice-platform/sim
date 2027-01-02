@@ -1,4 +1,6 @@
 //! Shot layers register once, including a pack gun first heard after setup.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{GSSimShotPlayer, NAMES};
 use crate::stock::Stock;
 use godot::classes::{FileAccess, Object, RandomNumberGenerator, ResourceLoader, Script, Time};

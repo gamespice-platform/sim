@@ -1,4 +1,6 @@
 //! Replay clock and killcam input.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::play::GSSimReplayPlay;
 use crate::{
     game_frame::{num, obj},

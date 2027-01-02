@@ -289,13 +289,13 @@ pub(crate) fn own_tick(mut controller: Obj, tick: i64, delta: f64, timed: bool) 
     if !begun {
         return;
     }
-    if let Some(mut motor) = obj(&controller, "motor") {
-        if let (Ok(state), Ok(command)) = (
+    if let Some(mut motor) = obj(&controller, "motor")
+        && let (Ok(state), Ok(command)) = (
             controller.get("state").try_to(),
             controller.get("current_command").try_to(),
-        ) {
-            super::step::simulate(&mut motor, state, command, delta);
-        }
+        )
+    {
+        super::step::simulate(&mut motor, state, command, delta);
     }
     if timed {
         controller.call("_lap_ctrl", &[2i64.to_variant(), 0i64.to_variant()]);
@@ -473,10 +473,8 @@ pub(crate) fn walk_one(mut walker: Obj, mut controller: Obj, tick: i64, delta: f
     busy(&mut walker, true);
     let hooked = KEYS.with(|k| read::<bool>(&lane, &k.hooked));
     let (at, by) = (tick.to_variant(), delta.to_variant());
-    if hooked {
-        if !crate::walk_hooks::before(&controller, tick) {
-            controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
-        }
+    if hooked && !crate::walk_hooks::before(&controller, tick) {
+        controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
     }
     // After the hook: it may have moved what the motor stands on.
     start(&mut motors, &mut events, delta);

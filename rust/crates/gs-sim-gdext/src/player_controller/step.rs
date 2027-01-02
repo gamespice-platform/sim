@@ -625,6 +625,7 @@ pub(crate) fn refill(m: &mut Obj, s: &Obj, c: &Obj, delta: f64, row: &mut [f64])
     fps_rows::input(m, s, c, delta, row);
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn prepare(
     m: &mut Obj,
     s: &mut Obj,
@@ -646,6 +647,7 @@ pub(crate) fn prepare(
     stock_prepare(m, s, c, delta, input, meta, row, width)
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn stock_prepare(
     m: &mut Obj,
     s: &mut Obj,
@@ -756,6 +758,7 @@ impl GSSimFpsSettle {
         stock_simulate(&mut motor, state, command, delta);
     }
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn prepare(
         &self,
         mut motor: Obj,

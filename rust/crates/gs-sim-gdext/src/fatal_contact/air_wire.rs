@@ -1,5 +1,7 @@
 //! Weather snapshots late-join the current sky at its actual age. Disaster payloads are
 //! bounded, object-free Godot dictionaries carried by the same reliable MORE envelope.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use crate::net_bits::stream::{GSSimNetReader, GSSimNetWriter, write_text};
 use crate::net_glue::{at, flag, int, whole};

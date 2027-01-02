@@ -18,7 +18,7 @@ const NEVER: i64 = i64::MAX;
 
 names! {
     Keys {
-        advance, until = "_until", first_end = "_first_end", end = "_end", expired, clock = "_clock", enabled,
+        until = "_until", first_end = "_first_end", end = "_end", expired, clock = "_clock", enabled,
         server_only, is_authority, phases, phase = "_phase", alive = "_alive", respawn,
         triggers = "_triggers", max_alive, started = "_started", initial_delay,
         next_timer = "_next_timer", interval, count, due = "_due",

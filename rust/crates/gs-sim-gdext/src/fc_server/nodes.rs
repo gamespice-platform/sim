@@ -1,4 +1,6 @@
 //! Engine entry points for the solo server and the authoritative game module.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::prelude::*;
 

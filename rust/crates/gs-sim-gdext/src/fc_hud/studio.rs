@@ -1,4 +1,6 @@
 //! The attachment screen tracks the current arsenal and presents the studio on its own canvas.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::*;
 use crate::held_slot;
 use godot::classes::{
@@ -79,7 +81,7 @@ impl IPanelContainer for GSSimWeaponAttachMenuNode {
                 view.call("focus_row", vslice![i as i64]);
             } else if let Ok(row) = rows.at(i).try_to::<Gd<Node>>() {
                 let mut first = None;
-                for mut button in row
+                for button in row
                     .get_children()
                     .iter_shared()
                     .filter_map(|n| n.try_cast::<godot::classes::Button>().ok())

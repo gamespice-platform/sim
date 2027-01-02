@@ -166,7 +166,7 @@ fn apply_pending(stats: &mut Gd<Object>) {
     ) else {
         return;
     };
-    for row in fresh.as_slice().chunks_exact(3) {
+    for row in fresh.as_slice().as_chunks::<3>().0 {
         let player = players.get(row[0] as usize);
         let name = names.get(row[1] as usize);
         let (Some(player), Some(name)) = (player, name) else {

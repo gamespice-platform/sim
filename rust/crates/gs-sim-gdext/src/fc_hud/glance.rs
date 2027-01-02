@@ -58,6 +58,7 @@ fn width(text: &GString, size: i32) -> f32 {
     font(0).get_string_size_ex(text).font_size(size).done().x
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn text(
     p: &mut Piece,
     style: usize,

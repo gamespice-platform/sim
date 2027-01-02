@@ -253,7 +253,7 @@ fn material(view: &mut Obj, source: Option<Mat>, zee: bool) -> Option<Mat> {
     if let Some(hit) = cache.get(key.as_str()) {
         return hit.try_to().ok();
     }
-    let mut copy = if !zee
+    let copy = if !zee
         && source
             .as_ref()
             .is_some_and(|mat| mat.is_class("ShaderMaterial"))

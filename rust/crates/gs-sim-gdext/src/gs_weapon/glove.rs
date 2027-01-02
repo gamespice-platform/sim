@@ -71,7 +71,7 @@ pub(super) fn surfaces(root: Gd<Node>, zee: bool) -> Array<Color> {
             };
             let mut colour = mat.get("albedo_color").to::<Color>();
             if let Ok(tex) = mat.get("albedo_texture").try_to::<Gd<Texture2D>>() {
-                colour = colour * mean(&tex, cache);
+                colour *= mean(&tex, cache);
             }
             colour.a = 1.;
             out.push(colour);

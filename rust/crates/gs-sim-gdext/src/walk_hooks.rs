@@ -205,9 +205,7 @@ fn pose_movers(controller: &Obj, tick: i64) -> bool {
         return true;
     }
     let native = before.get_bound_arguments().is_empty()
-        && before
-            .method_name()
-            .is_some_and(|name| name == StringName::from("before"));
+        && before.method_name().is_some_and(|name| name == "before");
     let walk = before
         .object()
         .and_then(|of| of.try_cast::<crate::zz_after::GSSimZzAfterMove>().ok());

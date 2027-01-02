@@ -28,6 +28,7 @@ impl GSSimRagdollBodies {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     pub(crate) fn break_apart(
         body: Option<Body>,
         world: Option<Gd<Node>>,
@@ -247,6 +248,7 @@ fn bones(skeleton: &Gd<Skeleton3D>, wanted: i32) -> PackedInt32Array {
     out
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn skinned(
     class: &mut Gd<godot::classes::Resource>,
     world: &mut Gd<Node>,

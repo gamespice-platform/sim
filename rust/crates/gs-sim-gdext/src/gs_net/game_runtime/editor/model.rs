@@ -75,7 +75,7 @@ fn box_of(host: &Obj, prop: &GString) -> Aabb {
     if PROPS.own(host) & 8 != 0 {
         return host.clone().call("_box", vslice![*prop]).to();
     }
-    let mut cache = host.get("_boxes");
+    let cache = host.get("_boxes");
     if cache.call("has", vslice![*prop]).booleanize() {
         return cache.call("get", vslice![*prop]).to();
     }
@@ -177,10 +177,11 @@ fn stock_outline(provider: &mut Obj, id: &GString, spot: &VarDictionary) -> Aabb
         let scale = super::super::props::vec(&item, "scale").abs();
         return Aabb::new(box_.position * scale, box_.size * scale);
     }
-    if POINTS.extends(provider) && POINTS.own(provider) & 2 == 0 {
-        if provider.get("profile").to_string() == "weapon_spawn" {
-            return Aabb::new(Vector3::new(-0.45, 0., -0.3), Vector3::new(0.9, 0.8, 0.6));
-        }
+    if POINTS.extends(provider)
+        && POINTS.own(provider) & 2 == 0
+        && provider.get("profile").to_string() == "weapon_spawn"
+    {
+        return Aabb::new(Vector3::new(-0.45, 0., -0.3), Vector3::new(0.9, 0.8, 0.6));
     }
     let mut size = spot
         .get("size")

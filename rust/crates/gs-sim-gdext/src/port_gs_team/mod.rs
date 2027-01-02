@@ -1,5 +1,7 @@
 //! gs-team's rules asked per pair, viewer or participant: who blocks whom, and who a spectator may watch. The
 //! scripts keep the requests, the cvars, the sides and everything that happens once per event.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 mod spectate;
 

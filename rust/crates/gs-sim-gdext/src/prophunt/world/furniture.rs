@@ -58,7 +58,11 @@ fn table(map: &mut Obj, rows: &Array<VarDictionary>) -> Option<Gd<GSSimPropBoxes
                         .get(&id)
                         .and_then(|p| p.to::<VarDictionary>().get("pieces"))
                 } else {
-                    Some(catalogue.clone().call("pieces_of", &[id.clone()]))
+                    Some(
+                        catalogue
+                            .clone()
+                            .call("pieces_of", std::slice::from_ref(&id)),
+                    )
                 };
                 if let Some(raw) = raw
                     && let Ok(array) = raw.try_to::<AnyArray>()

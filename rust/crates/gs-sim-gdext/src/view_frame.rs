@@ -1,6 +1,8 @@
 //! `GSSimViewModelFrame`: fc-weapons' `AwViewModel` for one render frame, whole in one call: the shot's cycle, the pose,
 //! the aim, the walls, the hands' lens and what a scope hides. The state stays the view's fields; a script method runs
 //! only when a class overrides it or something changed.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -120,7 +122,6 @@ names!(Keys {
     ocular_row = "_ocular_row",
     ocular_style = "_ocular_style",
     on_floor = "_on_floor",
-    pose = "_pose",
     speed = "_speed",
     strafe_now = "_strafe_now",
     weapon = "_weapon",
@@ -639,7 +640,7 @@ impl Look {
     fn grip_works(&self, art: &Obj, style: &StringName) -> bool {
         let at = art.get("cycle_at").try_to::<Vector3>().unwrap_or_default();
         num(art, "bolt_lift") != 0.0
-            && style.to_string() == "bolt"
+            && *style == "bolt"
             && f64::from(at.length_squared()) > 0.000_001
     }
 
@@ -695,7 +696,7 @@ impl Look {
         let Some(art) = self.art.as_ref().filter(|_| amount > 0.001) else {
             return;
         };
-        let pump = art.get("cycle_style").stringify().to_string() == "pump";
+        let pump = art.get("cycle_style").stringify() == "pump";
         if self.aim() > 0.0 || (num(art, "bolt_lift") == 0.0 && !pump) {
             return;
         }
@@ -965,7 +966,7 @@ impl Look {
 
     /// A thrown weapon is gone from the hand from its release until the next, pin back in, is taken up from below.
     fn pin(&self, art: &Obj, pose: Option<&Obj>, delta: f64) {
-        if art.get("pose").stringify().to_string() != "thrown" {
+        if art.get("pose").stringify() != "thrown" {
             return;
         }
         let weapon: Option<Gd<Node3D>> = alive(&self.view, &self.k.weapon);

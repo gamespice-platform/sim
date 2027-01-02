@@ -90,6 +90,7 @@ pub(crate) fn power(def: Option<&Obj>) -> f64 {
     .clamp(0.0, 1.0)
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 pub(crate) fn decide(
     class: Option<Obj>,
     reactions: Option<Obj>,

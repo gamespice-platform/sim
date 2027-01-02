@@ -26,7 +26,7 @@ fn placeholder(script: &Gd<Script>, id: &StringName, entry: &VarDictionary) -> O
         let mut instance = MeshInstance3D::new_alloc();
         instance.set_name(&format!("Part{index}"));
         let size = part.at(0).to::<Vector3>();
-        if part.at(2).stringify().to_string() == "c" {
+        if part.at(2).stringify() == "c" {
             let mut cylinder = CylinderMesh::new_gd();
             cylinder.set_top_radius(size.x * 0.5);
             cylinder.set_bottom_radius(size.x * 0.5);

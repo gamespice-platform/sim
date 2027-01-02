@@ -46,7 +46,6 @@ names!(Names {
     id,
     kind,
     known = "_known",
-    lap,
     last_seen_at = "_last_seen_at",
     leash,
     me_id = "_me_id",
@@ -397,6 +396,7 @@ pub struct GSSimBotGoal {}
 #[godot_api]
 impl GSSimBotGoal {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn plan(
         &self,
         mut goal: Obj,
@@ -413,10 +413,10 @@ impl GSSimBotGoal {
         };
         let mut mind = GSSimBotMind::new_gd();
         mind.bind_mut().brain_key = rng.get("_key").to();
-        let mut world = world.unwrap_or_else(|| RefCounted::new_gd().upcast());
+        let world = world.unwrap_or_else(|| RefCounted::new_gd().upcast());
         let keys = Names::default();
         plan_native(
-            &keys, &mut mind, &mut rng, &me, &mut world, &profile, &objective, &mut goal, now,
+            &keys, &mut mind, &mut rng, &me, &world, &profile, &objective, &mut goal, now,
         );
     }
 }
@@ -499,7 +499,7 @@ fn plan_native(
     push(&mut io, read(goal, &k.anchor));
     io.push(num(goal, &k.leash));
     push(&mut io, read(goal, &k.face));
-    io.push(num(&rng, &k.counter));
+    io.push(num(rng, &k.counter));
     io.push(num(p, &k.defend_radius));
     io.push(num(p, &k.objective_focus));
     push(&mut io, read(o, &k.point));

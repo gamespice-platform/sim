@@ -1,5 +1,7 @@
 //! The module runs after network input. Bots are rebalanced every 64 ticks, and the vote
 //! consumes simulation time. The solo kill camera reads the same eye history as the server.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::obj;
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;

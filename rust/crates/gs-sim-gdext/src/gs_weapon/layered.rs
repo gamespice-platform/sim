@@ -255,7 +255,7 @@ impl GSSimRigHooks {
         gun_shot(&gun)
     }
     #[func]
-    fn aw_register_gun(mut layers: Gd<Node>, gun: StringName) {
+    fn aw_register_gun(layers: Gd<Node>, gun: StringName) {
         let _entered = crate::stock::entered(&layers, "_register_gun");
         register_gun(&mut layers.clone().upcast(), &gun)
     }

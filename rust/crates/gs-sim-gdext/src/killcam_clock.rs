@@ -28,7 +28,7 @@ names! {
     Keys {
         state, auto_process, buffer, banner, wait_for_frames, max_seconds, pre_seconds, post_seconds, slow_seconds,
         slow_scale, kill = "_kill", kill_time = "_kill_time", from = "_from", to = "_to", pos = "_pos",
-        waited = "_waited", elapsed = "_elapsed", shown = "_shown", finish = "_finish", ring = "_ring", started,
+        waited = "_waited", elapsed = "_elapsed", shown = "_shown", ring = "_ring", started,
         frame_drawn, set_progress, progress_bar, anchor_right, moment, view,
     }
 }

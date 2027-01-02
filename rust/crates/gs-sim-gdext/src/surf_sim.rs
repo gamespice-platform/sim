@@ -407,6 +407,7 @@ impl GSSimAhead {
     }
 
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn forecast(
         &self,
         sim: Obj,

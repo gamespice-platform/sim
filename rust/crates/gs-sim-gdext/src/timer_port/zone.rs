@@ -1,4 +1,6 @@
 //! Only the editor draws the 2D timer volume.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod editor;
 mod outlines;
 use godot::{

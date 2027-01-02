@@ -4,7 +4,7 @@ use godot::classes::{Input, InputMap};
 use godot::prelude::*;
 
 use super::{GSSimClientFrame, new_of};
-use crate::gs_net::match_link::{self as m, held, object};
+use crate::gs_net::match_link::{self as m, held};
 use crate::net_clock_frame::{input_tick, synced};
 
 pub(super) fn truth(host: &mut Gd<Object>, method: &str) -> bool {
@@ -422,7 +422,7 @@ pub(super) fn buses(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64, 
     send(&net, &mut bridge, ticks, &command, &[]);
 }
 
-pub(super) fn look_at_me(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64) {
+pub(super) fn look_at_me(frame: &GSSimClientFrame, host: Gd<Object>, delta: f64) {
     if flag(&host, "_offline") {
         return;
     }

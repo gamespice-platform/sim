@@ -100,7 +100,7 @@ fn around(up: f32, lengths: Vector3, centre: Vector2, reach: f32) -> Vector3 {
     let mut at = Vector2::new(up, 0.0);
     let mut turned = 0.0f32;
     let mut out = [0.0; 3];
-    let mut geo = Geometry2D::singleton();
+    let geo = Geometry2D::singleton();
     for (i, length) in lengths.to_array().into_iter().enumerate() {
         let mut angle = 100.0f32;
         let mut to = at;

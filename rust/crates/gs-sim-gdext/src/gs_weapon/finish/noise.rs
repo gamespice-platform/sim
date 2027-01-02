@@ -117,7 +117,7 @@ pub(super) fn map(kind: &str, amount: f64, zee: bool) -> Option<Texture> {
         key.to_variant()
     };
     if let Ok(found) = if zee || variable {
-        cache.call("get", &[key.clone()])
+        cache.call("get", std::slice::from_ref(&key))
     } else {
         cache.clone()
     }

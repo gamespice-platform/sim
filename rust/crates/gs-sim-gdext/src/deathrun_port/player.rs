@@ -1,4 +1,6 @@
 //! One Deathrun motor turn, including its predicted and replayed steps.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Names, Obj, tick::GSSimDeathrunTick};
 use crate::game_frame::obj;
 use crate::net_glue::flag;

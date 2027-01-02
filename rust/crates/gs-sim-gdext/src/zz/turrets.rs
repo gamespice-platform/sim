@@ -7,7 +7,7 @@ pub(crate) mod placement;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
-use super::hazards::{field, number, real, table, whole};
+use super::hazards::{field, real, table, whole};
 use crate::stock::Stock;
 static TURRETS: Stock = Stock::new("zz_turrets.gd", &["shoot", "_hit", "remove"]);
 static SENTRY: Stock = Stock::new("gs_sentry.gd", &["muzzle"]);

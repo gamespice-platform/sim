@@ -1,4 +1,6 @@
 //! Sequence tracking precedes local mutes. A muted line still accounts for its sequence.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod window;
 use super::{
     chat_runtime::{self, GSSimChatMessage, KIND},

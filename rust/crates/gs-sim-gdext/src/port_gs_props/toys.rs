@@ -383,7 +383,7 @@ impl GSSimPropToys {
         crate::calls::hit("GSSimPropToys.launch_for");
         stock_launch_for(&mut toys, feet, velocity).map_or_else(
             VarDictionary::new,
-            |(out, index)| vdict! { "velocity": out, "index": index },
+            |(out, index)| vdict! { "velocity" => out, "index" => index },
         )
     }
 

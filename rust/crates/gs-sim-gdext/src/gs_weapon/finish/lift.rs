@@ -39,7 +39,7 @@ fn mean(texture: &Gd<Texture2D>, colour: bool, channel: i64) -> f64 {
 }
 fn albedo(mat: &Mat) -> f64 {
     let tint = mat.get("albedo_color").to::<Color>().srgb_to_linear();
-    let value = f64::from(tint.luminance());
+    let value = tint.luminance();
     mat.get("albedo_texture")
         .try_to::<Gd<Texture2D>>()
         .map_or(value, |tex| value * mean(&tex, true, 0))

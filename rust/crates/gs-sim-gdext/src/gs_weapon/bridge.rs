@@ -401,7 +401,7 @@ static ZEE_POSTURE: Stock = Stock::new("zee_weapon_rig.gd", &["_posture_now"]);
 static POSTURE: Stock = Stock::new("aw_weapon_rig.gd", &["_posture_now"]);
 
 fn bridge(call: &Callable, method: &str) -> Option<(Gd<Object>, i64)> {
-    if call.method_name()? != StringName::from(method) {
+    if call.method_name()? != method {
         return None;
     }
     let script = call.object()?.try_cast::<godot::classes::Script>().ok()?;

@@ -160,7 +160,7 @@ fn enemies(matched: &Obj, key: &GString, team: i64) -> Array<Vector3> {
     out
 }
 
-pub(crate) fn choose(matched: &Obj, key: &GString, tick: i64, mut tag: StringName) -> Option<Obj> {
+pub(crate) fn choose(matched: &Obj, key: &GString, tick: i64, tag: StringName) -> Option<Obj> {
     if MATCH.own(matched) & 1 != 0 || !MATCH.extends(matched) {
         return matched
             .clone()
@@ -349,7 +349,7 @@ fn select(
 
 fn unusable(tick: i64) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
-        let more = vdict! { "tick": tick };
+        let more = vdict! { "tick" => tick };
         log.call(
             "warn",
             vslice!["match.spawn", "no usable spawn point at all", more],

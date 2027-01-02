@@ -1,7 +1,7 @@
 //! Player, zombie, knife and text event bodies on the Zombie Zone link.
 use super::items::{name, point, text, write_point};
 use super::signals::{broadcast, peer, session, tell};
-use super::{GSSimZzNetworkNode, Obj, at, int, num, obj, real};
+use super::{GSSimZzNetworkNode, Obj, at, int, obj, real};
 use crate::gs_net::death::{read_death, write_death};
 use crate::net_bits::stream::write_text;
 use godot::classes::Json;
@@ -209,6 +209,14 @@ pub(super) fn receive(bridge: &mut Obj, game: &mut Obj, kind: i64, r: &mut Reade
     true
 }
 
+#[cfg(not(all(
+    feature = "survivors",
+    feature = "zombie",
+    feature = "present",
+    feature = "figure",
+    feature = "volumes",
+    feature = "weapon"
+)))]
 pub(super) fn json(object: &mut Obj, args: &[Variant], limit: usize) -> PackedByteArray {
     let text = object.call("state_json", args).stringify().to_string();
     let bytes = text.as_bytes();

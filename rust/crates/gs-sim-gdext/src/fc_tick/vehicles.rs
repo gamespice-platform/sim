@@ -252,9 +252,11 @@ impl GSSimFcTickVehicles {
     ) -> Variant {
         crate::calls::hit("GSSimFcTickVehicles.route");
         let game = owner.get("game");
-        let Some(mut world) = as_object(&game)
-            .and_then(|held| super::world_of(&held, || bots.call("world_for", &[game.clone()])))
-        else {
+        let Some(mut world) = as_object(&game).and_then(|held| {
+            super::world_of(&held, || {
+                bots.call("world_for", std::slice::from_ref(&game))
+            })
+        }) else {
             return PackedVector3Array::new().to_variant();
         };
         let detail = if let Ok(ways) = world

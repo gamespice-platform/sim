@@ -1,5 +1,7 @@
 //! The match's round clock and reliable channels, one turn per authority tick.
 //! Attack lag and hull lag use distinct timelines and distinct widths.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 pub(crate) mod events;
 pub(crate) mod roster;
 use crate::gs_net::{

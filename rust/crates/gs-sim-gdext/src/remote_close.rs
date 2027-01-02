@@ -39,11 +39,11 @@ names! {
     _anim_min_dt, _animate_figure, _clip_armed, _clip_figure, _clip_figure_plain, _clip_plain, _figure_fire_seq,
     _figure_frozen, _figure_hold_id, _figure_hold_kind, _figure_hold_wait, _figure_motion, _figure_throws, _motion,
     _move_dash, _move_launch, _move_walls, _stride_from, _stride_scale, _stride_seeded, _windup_was, ladder,
-    mirror_fire_kind, mode_id, swim, view_model, _f, _fore_figure, _fore_node, _gate_native, _held_fitted,
+    mirror_fire_kind, mode_id, swim, _f, _fore_figure, _fore_node, _gate_native, _held_fitted,
     _held_native, _held_sprite, _held_told_id, _near_hide_due, _row_armed, _row_drop,
-    _stride_frame, _tail_told, _tail_wanted, aim, beyond_figure, body_mesh, body_motion,
-    body_roll, body_yaw, camera, controller, equipped, figure, fire_seq, health, held, interpolate_body,
-    mesh, mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_aiming, mirror_switching, mirror_weapon,
+    _stride_frame, _tail_told, _tail_wanted, beyond_figure, body_mesh, body_motion,
+    camera, controller, figure, fire_seq, health, held, interpolate_body,
+    mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_aiming, mirror_switching, mirror_weapon,
     mirrored, pitch, sprinting, state, visible, wall_normal, weapons, windup,
 }
 

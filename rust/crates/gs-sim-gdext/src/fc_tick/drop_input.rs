@@ -203,7 +203,6 @@ impl Hand<'_> {
                 int(self.id),
                 &self.def,
             );
-            return;
         }
         #[cfg(not(feature = "weapon"))]
         let args = [
@@ -225,7 +224,7 @@ impl Hand<'_> {
         {
             let arsenal = as_object(&self.arsenal());
             let team = int(&self.team());
-            return crate::weapon_ticks::pickup::prompt(
+            crate::weapon_ticks::pickup::prompt(
                 &mut self.drops,
                 arsenal,
                 vec3(&at),
@@ -234,7 +233,7 @@ impl Hand<'_> {
                 team,
             )
             .to_variant()
-            .to();
+            .to()
         }
         #[cfg(not(feature = "weapon"))]
         let args = [
@@ -453,7 +452,7 @@ pub(super) fn input(
     if buttons & DROP != 0 && !was {
         return;
     }
-    hand.aim = super::who::command_aim(&fire).to_variant();
+    hand.aim = super::who::command_aim(fire).to_variant();
     use_keys(&mut hand, use_now, used, auto);
 }
 

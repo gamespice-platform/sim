@@ -228,7 +228,7 @@ impl Links {
     }
 
     fn near(&mut self, from: Vector3, to: Vector3, kind: i64) -> bool {
-        if !(self.spacing >= 0.001) {
+        if self.spacing < 0.001 || self.spacing.is_nan() {
             return false;
         }
         for i in self.indexed..self.rows.len() {

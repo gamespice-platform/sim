@@ -222,7 +222,7 @@ fn fitted_parts(fitting: &Gd<Object>, k: &Keys) -> Parts {
         }
         found.hidden |= params
             .get("muzzle_flash")
-            .is_some_and(|v| v.stringify().to_string() == "none");
+            .is_some_and(|v| v.stringify() == "none");
         found.suppressed |= flag("suppressed");
         if !found.suppressed {
             for (_, source) in sources.iter_shared() {
@@ -269,7 +269,7 @@ pub(super) fn profile(
     let rows = KEYS.with(|k| read_dict(fx, &k.flash));
     rows.get(&class)
         .and_then(|row| row.try_to::<AnyDictionary>().ok())
-        .map_or_else(VarDictionary::new, |row| crate::any_dict::read(row))
+        .map_or_else(VarDictionary::new, crate::any_dict::read)
 }
 
 static FX: Stock = Stock::new("aw_shot_fx.gd", &["play_use", "play_eject"]);

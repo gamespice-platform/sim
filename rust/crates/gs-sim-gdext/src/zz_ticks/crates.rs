@@ -308,7 +308,7 @@ impl GSSimZzTicks {
             .stringify()
             .to_string()
             .split(',')
-            .any(|name| name == kind.to_string())
+            .any(|name| kind == name)
         {
             return;
         }

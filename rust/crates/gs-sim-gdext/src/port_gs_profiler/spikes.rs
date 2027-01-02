@@ -115,9 +115,11 @@ impl GSSimSpikeTally {
         let row = this.bind_mut().count(&name, at, ms, &mut info);
         let told = info.to_variant();
         if profiler.get("_recording").booleanize() {
-            profiler.get("_rec_spikes").call("append", &[told.clone()]);
+            profiler
+                .get("_rec_spikes")
+                .call("append", std::slice::from_ref(&told));
         }
-        profiler.emit_signal("spike", &[told.clone()]);
+        profiler.emit_signal("spike", std::slice::from_ref(&told));
         if !config.get("enabled").booleanize() {
             return;
         }

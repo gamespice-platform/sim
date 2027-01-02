@@ -256,7 +256,9 @@ pub(super) fn spans(
 ) -> VarArray {
     let faces = points
         .as_slice()
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|p| Face {
             vertices: [p[0], p[1], p[2]],
             material: None,

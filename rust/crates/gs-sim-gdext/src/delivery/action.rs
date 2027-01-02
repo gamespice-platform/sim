@@ -128,12 +128,12 @@ fn on_road(game: &mut Obj, key: &StringName, action: &str, route: StringName) ->
             trip::put_at(game, &driver, 0);
             return success(Variant::nil());
         }
-        let course = if route.len() == 0 {
+        let course = if route.is_empty() {
             driver.get("picked_route").to::<StringName>()
         } else {
             route
         };
-        if course.len() == 0 || !dict(game, "gates").contains_key(&course) {
+        if course.is_empty() || !dict(game, "gates").contains_key(&course) {
             return failure("state", "Pick a course in the lot first.");
         }
         return game.call("_to_course_start", vslice![driver, course]);
@@ -278,7 +278,7 @@ pub(crate) fn act(game: &mut Obj, key: &StringName, mut args: VarDictionary) -> 
 #[godot_api(secondary)]
 impl GSSimDeliveryNode {
     #[func(gd_self)]
-    fn reset_trip(this: Gd<Self>, mut trip: Obj, hold: f64) {
+    fn reset_trip(_this: Gd<Self>, mut trip: Obj, hold: f64) {
         reset(&mut trip, hold);
     }
     #[func(gd_self)]

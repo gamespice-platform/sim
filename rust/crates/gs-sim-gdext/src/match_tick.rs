@@ -28,7 +28,7 @@ names! {
         state, current = "_current_tick", since = "state_since_tick", config, rules, respawns, scoreboard, teams,
         table = "_table", waiting = "_waiting", tick_rate, idle_seconds, min_players, warmup_sec, countdown_sec,
         intermission_sec, match_end_sec, time_limit_sec, score_limit, team_based, pause_when_empty,
-        tick, drain = "_drain_respawns", idle = "_check_idle", prepare = "_prepare_round", go_live = "_go_live",
+        tick, idle = "_check_idle", prepare = "_prepare_round", go_live = "_go_live",
         end_round = "_end_round", transition = "_transition", start, clear, round_number,
         reset_match = "_reset_match", round_outcome, is_team_mode, playing_team_ids, team_score,
         indexed = "_indexed", by_id = "_by_id", is_spectator, last_active_tick, key,

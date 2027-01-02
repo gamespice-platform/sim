@@ -1,6 +1,6 @@
 //! `hungry_hunter_brain.gd`'s tick: the bodies and conditions of its three states. The script builds the machine once and
 //! names these as the states' callables; nothing of a hunter's thinking runs in script after that.
-use super::{Obj, client, flag, hunters, module, obj, pieces};
+use super::{Obj, client, hunters, module, obj, pieces};
 use crate::gs_npc_ai::{leaves, motion, npc};
 use crate::names::{alive, held, names, read};
 use crate::npc_steer::wandered;

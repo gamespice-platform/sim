@@ -1,4 +1,6 @@
 //! Draw and measure both timer panels from the same layout.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{num, obj};
 use godot::{
     classes::{Control, Font, FontVariation, IControl, StyleBoxFlat},

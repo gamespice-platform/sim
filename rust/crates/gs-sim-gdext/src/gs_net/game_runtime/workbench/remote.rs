@@ -79,7 +79,7 @@ fn limited(host: &Obj, peer: i64) -> bool {
         .is_some_and(|mut limiter| crate::gs_combat::resolve::allow_peer(&mut limiter, peer))
 }
 fn proof(host: &Obj, given: &GString) -> bool {
-    let mut expected = host.get("owner_proof");
+    let expected = host.get("owner_proof");
     if !expected.booleanize() {
         return false;
     }

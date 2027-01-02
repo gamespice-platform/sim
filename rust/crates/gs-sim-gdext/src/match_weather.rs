@@ -73,7 +73,6 @@ names!(Keys {
     clear,
     attach,
     set_rate,
-    set_speed,
     changed,
     resolve,
     set_time_of_day,

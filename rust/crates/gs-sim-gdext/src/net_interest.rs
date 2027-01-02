@@ -121,7 +121,7 @@ fn ready(sight: &Gd<Object>) -> bool {
 
 /// `GSNetVisibility.native_dict`, or nothing while the set is off or unusable.
 fn sight(interest: &Gd<Object>) -> VarDictionary {
-    let mut out = VarDictionary::new();
+    let out = VarDictionary::new();
     if !flag(interest, "visibility_enabled") {
         return out;
     }

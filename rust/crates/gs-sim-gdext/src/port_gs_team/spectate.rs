@@ -1,5 +1,7 @@
 //! `GSTeamSpectate`'s answers for the spectator manager: the participants, their side numbers, who lives, where the eyes
 //! are and who may watch whom. Asked per viewer, target and tick.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::Node;
 use godot::prelude::*;

@@ -45,7 +45,7 @@ const DOWN: f64 = 0.6;
 
 names!(Keys {
     // The rides'.
-    recorder, nav, map, tick_rate, _poly_index, bounds, pits, canonical,
+    recorder, nav, map, tick_rate, _poly_index, bounds, pits,
     pit_box = "box",
     // The recorder's.
     _active, take, sample,
@@ -386,7 +386,7 @@ fn close(track: &mut Track) {
     }
 }
 
-fn drop_ride(rides: &mut Obj, id: i64, track: &mut Track, reason: &str, k: &Keys) {
+fn drop_ride(rides: &mut Obj, id: i64, track: &mut Track, reason: &str, _k: &Keys) {
     if track.riding {
         close(track);
         if let Some(native) = crate::fc_tick::rides::native(rides) {

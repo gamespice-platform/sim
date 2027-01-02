@@ -1,4 +1,6 @@
 //! `ZzHandsSounds.watch`: who drew another weapon or began or ended a reload since the last frame.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::collections::HashMap;
 

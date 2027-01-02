@@ -37,7 +37,7 @@ pub(super) fn define(id: &StringName, d: &VarDictionary) -> Option<Obj> {
     Some(bag)
 }
 fn shape(bag: &mut Obj, d: &VarDictionary) {
-    let slots = text(d, "kind").to_string() == "slots";
+    let slots = text(d, "kind") == "slots";
     bag.set("shape", &i64::from(slots).to_variant());
     let sizes: &[&str] = if slots {
         &["slots"]

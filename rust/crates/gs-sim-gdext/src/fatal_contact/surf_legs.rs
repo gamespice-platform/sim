@@ -37,7 +37,7 @@ names! {
     // The surf pilot, an edge and a ride.
     teleports, edges, _pads, nav, _poly_index, steer_usec, steer_ticks, linked, from, recording,
     // The bot, its state and its mind.
-    controller, state, health, alive, position, mode, ride, door, door_until, teleported, brain, roam,
+    controller, state, health, alive, ride, door, door_until, teleported, brain, roam,
     // Its intent.
     fire, yaw, r#move,
 }

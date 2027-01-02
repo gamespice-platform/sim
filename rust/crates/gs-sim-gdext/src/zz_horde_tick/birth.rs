@@ -264,7 +264,7 @@ fn register(horde: &mut Obj, npc: &mut Obj, game: &Obj, def: &Obj, meta: &VarDic
         return;
     };
     npc.set("health", &health.get("health"));
-    let Some(mut set) = boxes(horde, &mut body, meta) else {
+    let Some(set) = boxes(horde, &mut body, meta) else {
         return;
     };
     let Some(mut combat) = obj(game, "combat") else {
@@ -306,7 +306,7 @@ fn limbs(horde: &Obj, body: &mut Obj, def: &Obj) {
     if obj(body, "limbs").is_some() {
         return;
     }
-    let Some(mut class) = script(horde, "ZzZombieLimbs") else {
+    let Some(class) = script(horde, "ZzZombieLimbs") else {
         return;
     };
     let kind = def.get("id");

@@ -99,7 +99,7 @@ pub(crate) fn visit(arsenal: &Obj, mut each: impl FnMut(i64, Obj)) {
         for key in slots.keys_array().iter_shared() {
             let list = arsenal
                 .clone()
-                .call("weapons_in", &[key.clone()])
+                .call("weapons_in", std::slice::from_ref(&key))
                 .to::<AnyArray>();
             for item in list.iter_shared() {
                 if let Ok(slot) = item.try_to::<Obj>() {
@@ -343,7 +343,7 @@ pub(crate) fn enforce(arsenal: &mut Obj) -> Array<StringName> {
             };
             weight - limit
         };
-        if !(excess > 0.0001) {
+        if excess <= 0.0001 || excess.is_nan() {
             break;
         }
         let Some((number, mut slot, _)) = worst else {

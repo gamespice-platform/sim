@@ -1,5 +1,7 @@
 //! Prefab admission, pooling and teardown. A remote id can select only a declared factory
 //! or scene, and the entity is attached before registration collects its behaviours.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::codec_state::GSSimNetBehaviourNode;
 use super::registry::{self, GSSimNetIdentityNode};
 use crate::game_frame::obj;
@@ -181,7 +183,7 @@ fn instantiate(
             .call("get", &[id.to_variant()])
             .try_to::<Gd<PackedScene>>()
             .ok()
-            .and_then(|mut scene| scene.instantiate())
+            .and_then(|scene| scene.instantiate())
     };
     let Some(mut node) = node else {
         return fail(
@@ -208,14 +210,14 @@ fn instantiate(
     };
     identity.set("prefab_id", &id.to_variant());
     identity.set("owner_peer_id", &owner.to_variant());
-    if obj(spawner, "_container").is_none() {
-        if let Some(mut reference) = obj(spawner, "container_ref") {
-            let container = reference.call(
-                "resolve_or_null",
-                &[spawner.to_variant(), "net.spawn".to_variant()],
-            );
-            spawner.set("_container", &container);
-        }
+    if obj(spawner, "_container").is_none()
+        && let Some(mut reference) = obj(spawner, "container_ref")
+    {
+        let container = reference.call(
+            "resolve_or_null",
+            &[spawner.to_variant(), "net.spawn".to_variant()],
+        );
+        spawner.set("_container", &container);
     }
     let Ok(mut container) = spawner.get("_container").try_to::<Gd<Node>>() else {
         node.queue_free();
@@ -311,10 +313,11 @@ fn despawn(spawner: &mut Obj, net_id: i64) -> Variant {
     } else {
         registry::unregister(&mut registry, net_id);
     }
-    if flag(spawner, "free_on_despawn") && node.is_instance_valid() {
-        if let Ok(mut node) = node.try_cast::<Node>() {
-            node.queue_free();
-        }
+    if flag(spawner, "free_on_despawn")
+        && node.is_instance_valid()
+        && let Ok(mut node) = node.try_cast::<Node>()
+    {
+        node.queue_free();
     }
     success(&mut result, &net_id.to_variant())
 }

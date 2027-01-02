@@ -20,6 +20,7 @@ fn new_hit() -> Option<Obj> {
     hit.call("new", &[]).try_to().ok()
 }
 
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn stock(
     k: &Keys,
     manager: &Obj,

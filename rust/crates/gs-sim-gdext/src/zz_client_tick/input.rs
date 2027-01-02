@@ -1,5 +1,5 @@
 //! Local gameplay input and weapon selection.
-use super::{Obj, covered, flag, int, obj, said};
+use super::{Obj, covered, flag, int, obj};
 use crate::{held_slot, zz_asks::is_spectating};
 use godot::classes::{
     Input, InputEvent, InputEventKey, InputEventMouseButton, InputEventMouseMotion,
@@ -98,15 +98,13 @@ fn select(c: &mut Obj, key: i64) {
         return;
     };
     let mut a = arsenal(c);
-    if let Some(a) = a.as_mut() {
-        if let Ok(hands) = c
+    if let Some(a) = a.as_mut()
+        && let Ok(hands) = c
             .get("_hands")
             .try_to::<Gd<crate::zz_hands::GSSimZzHands>>()
-        {
-            if hands.bind().cooking(a) {
-                return;
-            }
-        }
+        && hands.bind().cooking(a)
+    {
+        return;
     }
     if key >= 5 {
         let assigned = items
@@ -173,15 +171,14 @@ fn fire_mode(c: &mut Obj) {
     if !flag(c, "_offline") {
         crate::gs_weapon::turn::GSSimArsenalTurn::cycle_fire_mode(a.clone());
     }
-    if let Some(mut audio) = obj(c, "audio") {
-        if let Ok(def) = held_slot::current_def(&a).try_to::<Obj>() {
-            if crate::gs_weapon::carry::modes_count(&a, &def) > 1 {
-                if crate::zz_own::says_again(&audio, &["click"]) {
-                    audio.call("click", &[]);
-                } else {
-                    crate::zz_frame::notices::play(c, "ui_click");
-                }
-            }
+    if let Some(mut audio) = obj(c, "audio")
+        && let Ok(def) = held_slot::current_def(&a).try_to::<Obj>()
+        && crate::gs_weapon::carry::modes_count(&a, &def) > 1
+    {
+        if crate::zz_own::says_again(&audio, &["click"]) {
+            audio.call("click", &[]);
+        } else {
+            crate::zz_frame::notices::play(c, "ui_click");
         }
     }
 }
@@ -222,10 +219,9 @@ fn trader(c: &mut Obj) -> bool {
     if let Some(message) = shop
         .get("closed_message")
         .filter(|v| !v.stringify().is_empty())
+        && let Some(mut game) = obj(c, "game")
     {
-        if let Some(mut game) = obj(c, "game") {
-            game.emit_signal("notice", &[message.stringify().to_variant()]);
-        }
+        game.emit_signal("notice", &[message.stringify().to_variant()]);
     }
     false
 }

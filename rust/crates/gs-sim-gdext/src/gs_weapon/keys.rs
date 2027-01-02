@@ -7,13 +7,22 @@ use godot::prelude::*;
 
 names!(Keys {
     // a hold
-    hold, hold_time, progress, _down, _fired,
+    hold,
+    hold_time,
+    progress,
+    _down,
+    _fired,
     // a key
-    _was_down, _holding, _held_id,
+    _was_down,
+    _holding,
+    _held_id,
     // the drops and their rules
-    rules, prompt_for, take = "use", throw, key_hold, drop_key_hold,
+    rules,
+    key_hold,
+    drop_key_hold,
     // a prompt
-    can_take, mode,
+    can_take,
+    mode,
     // an arsenal and its slot
     current,
 });

@@ -24,9 +24,6 @@ struct Names {
     state: StringName,
     render_state: StringName,
     position: StringName,
-    velocity: StringName,
-    mode: StringName,
-    crouch_fraction: StringName,
     excite: StringName,
 }
 
@@ -41,9 +38,6 @@ impl Default for Names {
             state: "state".into(),
             render_state: "render_state".into(),
             position: "position".into(),
-            velocity: "velocity".into(),
-            mode: "mode".into(),
-            crouch_fraction: "crouch_fraction".into(),
             excite: "excite".into(),
         }
     }
@@ -110,7 +104,7 @@ impl GSSimWipeoutView {
         height: f64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimWipeoutView.eye");
-        let Some(mut controller) = field::<Obj>(&player, &self.n.controller) else {
+        let Some(controller) = field::<Obj>(&player, &self.n.controller) else {
             return PackedFloat64Array::new();
         };
         let Some(state) = field::<Obj>(&controller, &self.n.state) else {

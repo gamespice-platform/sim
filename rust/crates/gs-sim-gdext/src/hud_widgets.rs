@@ -1,4 +1,6 @@
 //! HUD value polling, the stat bar's eased fill and native game HUD frames.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod ballot;
 mod chat;
 mod crosshair;
@@ -9,7 +11,6 @@ use crate::net_glue::flag;
 use crate::stock::Stock;
 use godot::classes::{Control, Engine, IControl};
 use godot::prelude::*;
-type Obj = Gd<Object>;
 static BAR: Stock = Stock::new("gs_stat_bar.gd", &["_on_value"]);
 static WIDGET: Stock = Stock::new("gs_hud_widget.gd", &["_commit", "refresh", "_on_value"]);
 #[cfg(all(feature = "hunger", feature = "net_bits", feature = "motor2d"))]

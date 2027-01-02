@@ -133,6 +133,7 @@ struct Driver {
 #[godot_api]
 impl GSSimFigureBatch {
     #[func]
+    #[allow(clippy::too_many_arguments)] // The arguments are the script API.
     fn configure(
         &mut self,
         steps: Gd<crate::figure_steps::GSSimFigureSteps>,

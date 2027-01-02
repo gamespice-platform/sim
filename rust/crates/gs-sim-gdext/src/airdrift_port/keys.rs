@@ -1,4 +1,6 @@
 //! Airdrift's six movement keys share a style box and a theme-dependent font.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use godot::{
     classes::{Control, Font, FontVariation, IControl, StyleBoxFlat},
     prelude::*,

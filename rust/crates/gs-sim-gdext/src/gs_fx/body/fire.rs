@@ -212,12 +212,7 @@ pub(crate) fn line(from: Vector3, to: Vector3, height: f64, width: f64) -> Optio
         );
         mesh.set_instance_custom_data(
             i,
-            Color::from_rgba(
-                phase.randf() as f32,
-                wide as f32,
-                tall as f32,
-                phase.randf() as f32,
-            ),
+            Color::from_rgba(phase.randf(), wide as f32, tall as f32, phase.randf()),
         );
     }
     let bounds = Aabb::new(Vector3::ZERO, Vector3::ZERO)
@@ -334,7 +329,7 @@ fn build(height: f64, radius: f64, area: bool) -> Option<Gd<Node3D>> {
         mesh.set_instance_transform(i, Transform3D::new(Basis::IDENTITY, at));
         mesh.set_instance_custom_data(
             i,
-            Color::from_rgba(phase.randf() as f32, width, tall, phase.randf() as f32),
+            Color::from_rgba(phase.randf(), width, tall, phase.randf()),
         );
     }
     let (h, r) = (height as f32, radius as f32);

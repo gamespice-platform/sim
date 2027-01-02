@@ -634,7 +634,7 @@ impl Turn<'_> {
             .iter_shared()
             .filter_map(|v| v.try_to::<i64>().ok())
             .collect::<Array<i64>>();
-        keys.sort_unstable_by(|a, b| a.cmp(&b));
+        keys.sort_unstable_by(|a, b| a.cmp(b));
         keys
     }
 

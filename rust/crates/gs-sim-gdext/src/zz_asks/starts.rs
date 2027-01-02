@@ -150,7 +150,7 @@ fn points(mechanics: &mut Obj) -> AnyArray {
         return mechanics.call("spawn_entities", &[]).to();
     }
     let mut out = VarArray::new();
-    if let Some(mut logic) = obj(mechanics, "_logic") {
+    if let Some(logic) = obj(mechanics, "_logic") {
         for mut entity in list(&logic, "entities")
             .iter_shared()
             .filter_map(|v| as_obj(&v))

@@ -101,7 +101,7 @@ pub(crate) fn input(
         }
         let mut names = (1..=16)
             .map(|n| key(node, &format!("template{n:02}")))
-            .filter(|v| v.len() != 0)
+            .filter(|v| !v.is_empty())
             .collect::<Vec<_>>();
         if name == "forcespawnrandomtemplate" {
             if names.is_empty() {

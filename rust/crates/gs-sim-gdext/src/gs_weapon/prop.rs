@@ -41,6 +41,7 @@ fn mesh(root: &mut Model, mesh: Gd<Mesh>, at: Vector3, basis: Basis) {
 fn cylinder(root: &mut Model, radius: f32, height: f32, at: Vector3, mat: &Mat, basis: Basis) {
     taper(root, radius, radius, height, at, mat, basis, 12);
 }
+#[allow(clippy::too_many_arguments)] // Takes the values its script callers hold.
 fn taper(
     root: &mut Model,
     bottom: f32,

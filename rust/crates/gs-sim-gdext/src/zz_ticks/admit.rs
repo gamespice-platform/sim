@@ -62,7 +62,7 @@ fn join_body(bridge: &Obj, session_id: i64) -> PackedByteArray {
 
 /// Every zombie, everything on the ground, every pool, who is held, what is done, which gates are open.
 fn tell_the_world(bridge: &mut Obj, peer_id: i64) {
-    let Some(mut game) = obj(bridge, "game") else {
+    let Some(game) = obj(bridge, "game") else {
         return;
     };
     let clock = now(&game);
@@ -325,10 +325,10 @@ fn admit(bridge: &mut Obj, peer_id: i64) {
     let id = peer_id.to_variant();
     if !net
         .call("peers", &[])
-        .call("has", &[id.clone()])
+        .call("has", std::slice::from_ref(&id))
         .booleanize()
     {
-        net.call("add_peer", &[id.clone()]);
+        net.call("add_peer", std::slice::from_ref(&id));
     }
 
     let caps = obj(bridge, "ZzCaps").map_or(String::new(), |mut caps| {
@@ -346,7 +346,7 @@ fn admit(bridge: &mut Obj, peer_id: i64) {
     );
     tell(bridge, peer_id, 0, &told);
     if let Some(mut link) = obj(bridge, "profile_link") {
-        link.call("peer_joined", &[id.clone()]);
+        link.call("peer_joined", std::slice::from_ref(&id));
     }
 
     // The map, before anything that stands on it, then its toys by net id in toy order.

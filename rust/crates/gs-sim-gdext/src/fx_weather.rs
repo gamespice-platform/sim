@@ -1,5 +1,7 @@
 //! `GSSimFxWeather`: a frame of GameSpice FX's `GSFxWeather.advance`. The weather's state stays in the node's own
 //! variables; its roof mask is `GSSimRoofMask`.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use godot::classes::{MultiMeshInstance3D, ShaderMaterial};
 use godot::prelude::*;
@@ -36,7 +38,6 @@ names!(Keys {
     audible_changed,
     _roofs,
     _start_roofs,
-    stale,
     rain,
     drift,
     vol_count,

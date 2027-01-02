@@ -70,7 +70,7 @@ const STEP_REACH: f32 = 0.8;
 const REBAKE: [i64; 2] = [48, 64 * 5];
 
 names!(Keys {
-    alive, apply_command, at, avoid, bounds, buttons, controller, current_command, destinations, disabled,
+    alive, at, avoid, buttons, controller, current_command, destinations, disabled,
     enabled, ent, entity, from, hit_frame, id, index, io, jump, kind, ladders, mesh,
     nodes, now, platform, platform_links, platforms, player_id, rate,
     rides, speed, state, stop_from, stop_to, stops, teleports, to, volume, volumes, wait, yaw,
@@ -1010,7 +1010,7 @@ impl GSSimWipeoutIoBot {
             let Ok(walker) = walker.try_to::<Obj>() else {
                 continue;
             };
-            let Some(mut controller) = held::<Object>(&walker, &self.k.controller) else {
+            let Some(controller) = held::<Object>(&walker, &self.k.controller) else {
                 continue;
             };
             let Some(mut command) = held::<Object>(&controller, &self.k.current_command) else {

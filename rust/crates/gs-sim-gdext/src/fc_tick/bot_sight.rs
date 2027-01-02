@@ -1,5 +1,7 @@
 //! The bots' sight in Fatal Contact (fc_bots_world_sight.gd): the map's PVS first, then one ray with the smoke and jail
 //! glass rules in it. Bound on the main thread once a tick; brains may then ask from worker threads.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -466,6 +468,6 @@ fn cell_of(
     if !root.is_inside_tree() {
         return None;
     }
-    let mut world = root.get_world_3d()?;
+    let world = root.get_world_3d()?;
     Some((world.get_direct_space_state()?, rules))
 }

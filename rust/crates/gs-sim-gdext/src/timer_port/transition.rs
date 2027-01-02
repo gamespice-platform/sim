@@ -220,9 +220,9 @@ pub(super) fn try_start(timer: &mut Obj, sample: &Obj) {
         "debug",
         "run started",
         &vdict! {
-            "track": &timer.get("track"),
-            "style": &run.get("style_id").stringify(),
-            "offset": fraction,
+            "track" => &timer.get("track"),
+            "style" => &run.get("style_id").stringify(),
+            "offset" => fraction,
         },
     );
     let run = timer.get("run");
@@ -249,9 +249,9 @@ pub(super) fn try_finish(timer: &mut Obj, sample: &Obj) {
         "info",
         "run finished",
         &vdict! {
-            "track": &timer.get("track"),
-            "style": &run.get("style_id").stringify(),
-            "time": &time,
+            "track" => &timer.get("track"),
+            "style" => &run.get("style_id").stringify(),
+            "time" => &time,
         },
     );
     let run = timer.get("run");

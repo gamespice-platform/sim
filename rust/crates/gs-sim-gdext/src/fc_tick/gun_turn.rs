@@ -414,7 +414,7 @@ fn end_turns(game: &Obj, guns: &mut Obj, world: &Gd<GSSimWorld>, t: &mut Orders)
 }
 
 #[cfg(all(feature = "world", feature = "present"))]
-fn finish(game: &Obj, guns: &Obj, t: &mut Orders) -> Option<PackedInt32Array> {
+fn finish(game: &Obj, _guns: &Obj, t: &mut Orders) -> Option<PackedInt32Array> {
     let guarded = GAME.extends(game) && !yes(&game.get("shot_debug")) && GAME.own(game) == 0;
     if !guarded {
         return Some(t.readers.bind_mut().finish(

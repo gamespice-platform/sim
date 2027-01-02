@@ -1,7 +1,7 @@
 //! A bot's death and its next life: what `GSBotBrain` forgets. Its goal, style and tricks reset by name, once a life.
 
 use crate::brain::GSSimBotMind;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, write};
 use crate::stock::Stock;
 use godot::prelude::*;
 
@@ -139,10 +139,10 @@ pub(crate) fn respawned(brain: &mut Obj) {
         if let Some(mut goal) = held::<Object>(brain, &k.goal) {
             goal.call(&k.reset, &[]);
         }
-        if let Some(mut style) = held::<Object>(brain, &k.style) {
-            if let Some(settings) = held::<Object>(brain, &k.settings) {
-                super::style::respawn(&mut style, &settings);
-            }
+        if let Some(mut style) = held::<Object>(brain, &k.style)
+            && let Some(settings) = held::<Object>(brain, &k.settings)
+        {
+            super::style::respawn(&mut style, &settings);
         }
     });
 }

@@ -1,5 +1,7 @@
 //! The two discovery protocols use the same cache, bounded per-address admission and
 //! challenge service. Their public endpoints are also the callbacks for a shared UDP port.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
 use godot::classes::{Engine, Node, PacketPeerUdp, Time};

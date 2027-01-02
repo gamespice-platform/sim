@@ -33,7 +33,7 @@ names! {
         // GSKillcamHost's recording.
         players_fn, rows_fn, rows_for, state_fn, id_of_fn, id_of_default = "_id_of_default", buffer, now_fn, rules,
         pose_hz, again = "_again", pose_fn, pose_unchanged_fn, poses_fn, poses_for, unchanged_for, poses, poses_kept,
-        poses_read, posed_at = "_posed_at", last_poses = "_last_poses", ring = "_ring", window_seconds, push_frame,
+        poses_read, posed_at = "_posed_at", last_poses = "_last_poses", ring = "_ring", window_seconds,
     }
 }
 

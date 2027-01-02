@@ -1,4 +1,6 @@
 //! Hungario's clock, per-tick commands, local spectator focus and frame presentation.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{BRIDGE, Obj, WORLD, body, flag, monster, monsters, num, obj, whole};
 use crate::hunger::body::GSSimHungerBody;
 use crate::stock::Stock;

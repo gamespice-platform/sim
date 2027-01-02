@@ -1,5 +1,7 @@
 //! `GSSimHideInterest`: who one client's snapshot is about (`HsInterest`), over every entity in one call.
 //! Everybody, except that a seeker is told of no hider and no toy while the hiders hide.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 
 use super::{HIDERS, SEEKERS};
 use crate::stock::Stock;

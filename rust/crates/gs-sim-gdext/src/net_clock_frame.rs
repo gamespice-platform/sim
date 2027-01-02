@@ -107,12 +107,12 @@ fn take(clock: &mut Gd<Object>, row: &Variant) -> i64 {
     if changed & STATE_CHANGED != 0 {
         take_state(clock);
     }
-    if changed & NOTED != 0 {
-        if let Some(mut native) = configured(clock) {
-            let notes = native.bind_mut().notes();
-            for note in notes.iter_shared() {
-                log_note(clock, note.as_slice());
-            }
+    if changed & NOTED != 0
+        && let Some(mut native) = configured(clock)
+    {
+        let notes = native.bind_mut().notes();
+        for note in notes.iter_shared() {
+            log_note(clock, note.as_slice());
         }
     }
     row[0] as i64

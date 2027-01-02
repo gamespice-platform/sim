@@ -1,3 +1,5 @@
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use crate::game_frame::num;
 use godot::classes::RefCounted;
 use godot::prelude::*;
@@ -113,7 +115,7 @@ fn censor(text: &str, rules: &Obj) -> String {
     let normalise = rules.get("censor_normalises").booleanize();
     let convert = |s: &str| {
         if normalise {
-            normalised(&s)
+            normalised(s)
         } else {
             s.to_lowercase()
         }

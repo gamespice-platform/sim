@@ -264,7 +264,10 @@ impl GSSimAudioDesk {
     pub(super) fn shape_other(&self, b: &Bound, handle: i64, scale: f64, pitch: f64) -> bool {
         let mut sink = b.sink.clone();
         let key = handle.to_variant();
-        if !sink.call("is_playing", &[key.clone()]).booleanize() {
+        if !sink
+            .call("is_playing", std::slice::from_ref(&key))
+            .booleanize()
+        {
             // Ended since the last reap, which does not run while the tree is paused.
             release(b, &key);
             return false;

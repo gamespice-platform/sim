@@ -1,4 +1,6 @@
 //! Shared server vote scheduling, replay clock and shell notice expiration.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 mod cover;
 mod draw;
 mod loading;

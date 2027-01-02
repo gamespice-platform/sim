@@ -1,4 +1,6 @@
 //! The active map and content key are also read by the scoreboard and the sign-on sweep.
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
 use super::{Obj, nodes::GSSimServerFrameNode, whole};
 use crate::{game_frame::obj, stock::Stock};
 use godot::classes::{RefCounted, Resource};

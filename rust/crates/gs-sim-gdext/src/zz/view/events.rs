@@ -4,8 +4,7 @@ use super::GSSimZombieView;
 use crate::stock::Stock;
 use godot::{
     classes::{
-        CpuParticles3D, CylinderMesh, DisplayServer, MeshInstance3D, Node3D, OmniLight3D,
-        ShaderMaterial, StandardMaterial3D, geometry_instance_3d::ShadowCastingSetting,
+        CpuParticles3D, MeshInstance3D, Node3D, OmniLight3D, ShaderMaterial, StandardMaterial3D,
         light_3d::Param,
     },
     prelude::*,
