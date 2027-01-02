@@ -539,7 +539,7 @@ impl Basis2D {
     pub(crate) fn orthonormalized(self) -> Self {
         // gs-sim patch: answer as the engine does instead of panicking.
         if self.determinant() == 0.0 {
-            return *self;
+            return self;
         }
 
         // Gram-Schmidt Process

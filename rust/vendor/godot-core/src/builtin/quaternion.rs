@@ -249,8 +249,6 @@ impl Quaternion {
     pub(crate) fn as_inner(&self) -> inner::InnerQuaternion<'_> {
         inner::InnerQuaternion::from_outer(self)
     }
-
-    #[doc(hidden)]
 }
 
 impl Add for Quaternion {
