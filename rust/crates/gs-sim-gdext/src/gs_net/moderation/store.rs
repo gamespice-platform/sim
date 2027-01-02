@@ -56,7 +56,12 @@ fn set_aside(store: &mut Obj) -> Option<Obj> {
         );
     }
     store.set("_unread", &false.to_variant());
-    store.call("_log_unreadable", vslice![copy]);
+    crate::log_line::line(
+        "warn",
+        "moderation.store",
+        "kept a copy of the moderation file before writing over it",
+        &vdict! {"copy"=>&copy},
+    );
     success(true.to_variant())
 }
 fn records(store: &Obj, key: &str) -> VarArray {

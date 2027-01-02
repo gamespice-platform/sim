@@ -38,7 +38,7 @@ impl GSSimStatic {
     /// The static [param method] of the native class [param class], valid wherever a callable is kept:
     /// `GSSimStatic.of(&"GSSimVoteTick", &"humans_of").bind(world.get_instance_id())`. Invalid when there is no such method.
     #[func]
-    fn of(class: StringName, method: StringName) -> Callable {
+    pub(crate) fn of(class: StringName, method: StringName) -> Callable {
         crate::calls::hit("GSSimStatic.of");
         if !ClassDb::singleton().class_has_method(&class, &method) {
             godot_error!("GSSimStatic: there is no {class}.{method}");

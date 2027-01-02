@@ -41,7 +41,12 @@ fn note(envelope: &mut Obj, peer: i64, kind: &StringName, what: &str) {
         return;
     }
     noted.set(&key, true);
-    envelope.call("_log_drop", vslice![peer, *kind, what]);
+    crate::log_line::line(
+        "debug",
+        "signon.kinds",
+        what,
+        &vdict! {"peer"=>peer,"kind"=>kind.to_string()},
+    );
 }
 fn count(envelope: &mut Obj, key: &str) {
     let raised = (whole(envelope, key) + 1).to_variant();

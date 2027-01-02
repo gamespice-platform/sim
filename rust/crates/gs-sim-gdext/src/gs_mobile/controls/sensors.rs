@@ -63,6 +63,12 @@ impl GSSimMobileControls {
     fn feed_gyro(mut gyro: Obj, value: Vector2, seconds: f64) {
         feed(&mut gyro, value, seconds)
     }
+    /// The DeviceMotion listener for `gyro`: [method motion] with it bound.
+    #[func]
+    fn motion_listener(gyro: Obj) -> Callable {
+        crate::static_call::GSSimStatic::of("GSSimMobileControls".into(), "motion".into())
+            .bind(&[gyro.to_variant()])
+    }
     #[func]
     fn motion(args: VarArray, mut gyro: Obj) {
         if int(&gyro, "state") != 5 {

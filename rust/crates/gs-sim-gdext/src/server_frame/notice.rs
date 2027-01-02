@@ -90,7 +90,12 @@ fn bounded(script: &mut Obj, raw: &VarDictionary) -> VarDictionary {
     let max = num(script, "max_seconds");
     if seconds.is_finite() && seconds >= 0.0 {
         if max > 0.0 && seconds > max {
-            script.call("_log_countdown", vslice![seconds]);
+            let message = format!(
+                "countdown of {} s refused, it is past max_seconds ({}); the notice has no countdown.",
+                seconds.to_variant().stringify(),
+                max.to_variant().stringify()
+            );
+            crate::log_line::line("warn", "notice", &message, &VarDictionary::new());
         } else {
             out.set("seconds", seconds)
         }
@@ -206,7 +211,12 @@ impl GSSimServerFrameNode {
                 sent += 1
             }
         }
-        server.call("_log_notice", vslice![notice, sent]);
+        crate::log_line::line(
+            "debug",
+            "server",
+            "notice",
+            &vdict! {"cue"=>&notice.get("cue").stringify(),"topic"=>&notice.get("topic").stringify(),"seconds"=>&notice.get("seconds"),"text"=>&notice.get("text"),"recipients"=>sent},
+        );
         server.emit_signal("notice_sent", vslice![notice, sent]);
         sent
     }
@@ -242,7 +252,11 @@ impl GSSimServerClientLink {
         }
         let mut link = this.upcast::<Object>();
         link.set("last_notice", &notice.to_variant());
-        link.call("_log_notice", vslice![notice]);
+        let described = notice
+            .call("describe", &[])
+            .try_to::<VarDictionary>()
+            .unwrap_or_default();
+        crate::log_line::line("debug", "client", "notice", &described);
         link.emit_signal("notice_received", vslice![notice]);
     }
 }

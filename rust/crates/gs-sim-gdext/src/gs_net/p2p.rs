@@ -197,6 +197,18 @@ impl INode for GSSimP2PSession {
 }
 #[godot_api]
 impl GSSimP2PSession {
+    /// Leaves the signaller (a script's own `leave` included) and closes the transport.
+    #[func(gd_self)]
+    fn _close_links(this: Gd<Self>) {
+        let mut session: Obj = this.upcast();
+        if let Some(mut signaller) = obj(&session, "signaller") {
+            signaller.call("leave", &[]);
+        }
+        if let Some(mut peer) = obj(&session, "_peer") {
+            peer.call("close", &[]);
+            session.set("_peer", &Variant::nil());
+        }
+    }
     #[func(gd_self)]
     fn _settle_host(this: Gd<Self>) {
         settle(&mut this.upcast());

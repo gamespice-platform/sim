@@ -84,7 +84,7 @@ impl GSSimServerFrameNode {
     }
     #[func(gd_self)]
     fn _on_ping(this: Gd<Self>, peer_id: i64, payload: VarDictionary) {
-        let mut server = this.upcast::<Object>();
+        let server = this.upcast::<Object>();
         let Some(mut session) = session(&server, peer_id, true) else {
             return;
         };
@@ -97,7 +97,12 @@ impl GSSimServerFrameNode {
         if ms < 0 || (limit > 0 && ms > limit) {
             if !session.get("ping_refusal_logged").booleanize() {
                 session.set("ping_refusal_logged", &true.to_variant());
-                server.call("_log_ping_refusal", vslice![peer_id, ms, limit]);
+                crate::log_line::line(
+                    "error",
+                    "server",
+                    "ping report refused: outside 0 to sv_max_ping_report",
+                    &vdict! {"peer"=>peer_id,"ms"=>ms,"sv_max_ping_report"=>limit},
+                );
             }
             return;
         }

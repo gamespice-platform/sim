@@ -314,7 +314,18 @@ impl GSSimServerClientLink {
         }
         link.set("replicated_cvars", &next.to_variant());
         if !skipped.is_empty() {
-            link.call("_log_cvar_limits", vslice![skipped]);
+            let first: VarArray = skipped
+                .as_slice()
+                .iter()
+                .take(8)
+                .map(|s| s.to_variant())
+                .collect();
+            crate::log_line::line(
+                "warn",
+                "client",
+                "replicated cvars skipped past a limit (0 = unlimited)",
+                &vdict! {"skipped"=>skipped.len() as i64,"first"=>&first},
+            );
         }
         for name in changed {
             link.emit_signal("replicated_cvar_changed", vslice![name, next.at(&name)]);

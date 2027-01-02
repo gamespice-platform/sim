@@ -251,14 +251,7 @@ pub(super) fn request(feed: &mut Obj, want: bool) {
         return;
     }
     feed.set("_scoreboard_held", &want.to_variant());
-    if flag(feed, "_connected") {
-        crate::server_frame::packets::reply(
-            feed,
-            &StringName::from("scoreboard.want"),
-            vdict! {"open" => want,"paged" => true},
-            0,
-        );
-    }
+    crate::server_frame::scoreboard_want::want(feed, want, false);
 }
 fn feed(board: &mut Obj, want: bool) {
     if let Some(mut feed) = obj(board, "_feed").filter(|f| f.has_method("want_scoreboard")) {

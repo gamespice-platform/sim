@@ -494,6 +494,7 @@ mod load_frames;
     feature = "weapon"
 ))]
 mod local_eye;
+mod log_line;
 #[cfg(feature = "pvs")]
 mod map_vis;
 #[cfg(feature = "present")]
@@ -690,6 +691,7 @@ mod snow_live;
 mod stall_watch;
 #[cfg(feature = "present")]
 mod stat_graph;
+mod save_keys;
 mod static_call;
 mod stock;
 #[cfg(feature = "crowd")]

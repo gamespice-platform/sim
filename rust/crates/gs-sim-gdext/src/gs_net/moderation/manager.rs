@@ -131,7 +131,12 @@ fn mapped(manager: &mut Obj, peer: i64) -> GString {
     }
     if !manager.get("_warned_about_mapping").booleanize() {
         manager.set("_warned_about_mapping", &true.to_variant());
-        manager.call("_warn_mapping", &[]);
+        crate::log_line::line(
+            "warn",
+            "moderation",
+            "no key_for_peer is set, so punishments are keyed on transport peer ids",
+            &vdict! {"why"=>"a peer id is reused within minutes and means nothing after a disconnect"},
+        );
     }
     GString::from(&peer.to_string())
 }
