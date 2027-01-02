@@ -312,6 +312,7 @@ mod game_fit;
 mod game_frame;
 mod game_hud;
 mod game_input;
+mod gate_d;
 #[cfg(feature = "rank")]
 mod goals;
 #[cfg(feature = "present")]
