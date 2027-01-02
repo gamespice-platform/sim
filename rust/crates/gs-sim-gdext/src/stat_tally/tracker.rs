@@ -30,6 +30,10 @@ pub(super) fn stat(schema: &mut Obj, id: &StringName) -> Option<Obj> {
     if !SCHEMA.extends(schema) || SCHEMA.own(schema) != 0 {
         return schema.call("find", vslice![*id]).try_to().ok();
     }
+    reindex(schema)?.get(id)?.try_to().ok()
+}
+/// `GSStatsSchema._reindex`: the map by id, rebuilt when the number of defs changed.
+pub(super) fn reindex(schema: &mut Obj) -> Option<VarDictionary> {
     let stats = schema.get("stats").try_to::<AnyArray>().ok()?;
     let mut index = schema.get("_by_id").to::<VarDictionary>();
     if num(schema, "_indexed_count") != stats.len() as f64 {
@@ -39,7 +43,7 @@ pub(super) fn stat(schema: &mut Obj, id: &StringName) -> Option<Obj> {
         }
         schema.set("_indexed_count", &(stats.len() as i64).to_variant());
     }
-    index.get(id)?.try_to().ok()
+    Some(index)
 }
 pub(crate) fn declared(tracker: &Obj, id: &StringName) -> bool {
     obj(tracker, "schema").is_some_and(|mut schema| stat(&mut schema, id).is_some())
@@ -167,7 +171,7 @@ pub(crate) fn session(tracker: &mut Obj, id: &StringName) -> Option<Obj> {
         .and_then(|v| v.try_to().ok())
 }
 
-fn valid(value: &str) -> bool {
+pub(super) fn valid(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 64
         && value
@@ -193,7 +197,7 @@ fn cells(tracker: &Obj, def: &Obj, dims: &VarDictionary) -> PackedStringArray {
 }
 
 /// `GSStatsDef.merge`.
-fn join(def: &Obj, held: Option<f64>, value: f64) -> f64 {
+pub(super) fn join(def: &Obj, held: Option<f64>, value: f64) -> f64 {
     if DEF.own(def) & 2 != 0 {
         return float(&def.clone().call(
             "merge",
@@ -208,7 +212,7 @@ fn join(def: &Obj, held: Option<f64>, value: f64) -> f64 {
     })
 }
 
-fn merge(values: &Obj, key: &Variant, field: &str, def: &Obj, value: f64) -> f64 {
+pub(super) fn merge(values: &Obj, key: &Variant, field: &str, def: &Obj, value: f64) -> f64 {
     let mut data = values.get(field).to::<VarDictionary>();
     let next = join(def, data.get(key).map(|v| float(&v)), value);
     data.set(key, &next.to_variant());

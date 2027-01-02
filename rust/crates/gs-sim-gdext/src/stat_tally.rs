@@ -3,6 +3,7 @@
 
 use godot::prelude::*;
 pub(crate) mod rank;
+mod rules;
 pub(crate) mod tracker;
 use gs_sim_rank::stat_tally::{Fresh, Limit, Offer, Tally};
 
