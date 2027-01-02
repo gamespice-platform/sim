@@ -44,6 +44,7 @@ thread_local! {
 mod modes;
 pub(crate) mod score;
 pub(crate) mod spawn;
+mod teams;
 
 static MATCH: Stock = Stock::new("gs_match.gd", &["tick"]);
 static RULES: Stock = Stock::new("gs_match_rules.gd", &["round_outcome", "_round_outcome"]);

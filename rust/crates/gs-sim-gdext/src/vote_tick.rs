@@ -10,6 +10,7 @@ use godot::prelude::*;
 use crate::any_dict;
 use crate::stock::Stock;
 
+mod count;
 pub(crate) mod hosts;
 
 type Obj = Gd<Object>;
