@@ -185,55 +185,77 @@ impl Fields for Writer<'_> {
     fn field(&mut self, _name: &'static str, value: Field) {
         let i = self.i;
         self.i += 1;
-        let Some(was) = self.row.was.get(i) else {
+        // Taken out, and put back as what the script holds now: one call may store a row more than once, and a value
+        // that has returned to what was read must still be written.
+        let Some(slot) = self.row.was.get_mut(i) else {
             return;
         };
-        match (value, was) {
-            (Field::Int(v), Was::Int(w)) if *v != *w => self.set(i, &v.to_variant()),
-            (Field::Float(v), Was::Float(w)) if *v != *w => self.set(i, &v.to_variant()),
-            (Field::Flag(v), Was::Flag(w)) if *v != *w => self.set(i, &v.to_variant()),
-            (Field::At(v), Was::At(w)) if *v != *w => self.set(i, &out3(*v).to_variant()),
-            (Field::Who(v), Was::Who(w)) if *v != *w => {
+        let was = std::mem::replace(slot, Was::Flag(false));
+        let now = match (value, was) {
+            (Field::Int(v), Was::Int(w)) if *v != w => {
+                self.set(i, &v.to_variant());
+                Was::Int(*v)
+            }
+            (Field::Float(v), Was::Float(w)) if *v != w => {
+                self.set(i, &v.to_variant());
+                Was::Float(*v)
+            }
+            (Field::Flag(v), Was::Flag(w)) if *v != w => {
+                self.set(i, &v.to_variant());
+                Was::Flag(*v)
+            }
+            (Field::At(v), Was::At(w)) if *v != w => {
+                self.set(i, &out3(*v).to_variant());
+                Was::At(*v)
+            }
+            (Field::Who(v), Was::Who(w)) if *v != w => {
                 let key = self.host.key(*v);
                 self.set(i, &key.to_variant());
+                Was::Who(*v)
             }
-            (Field::Teams(v), Was::Numbers(w)) if v != w => {
+            (Field::Teams(v), Was::Numbers(w)) if *v != w => {
                 self.refill(i, |d| {
                     for &(team, n) in v.iter() {
                         d.set(team, n);
                     }
                 });
+                Was::Numbers(v.clone())
             }
-            (Field::Credits(v), Was::Numbers(w)) if v != w => {
+            (Field::Credits(v), Was::Numbers(w)) if *v != w => {
                 self.refill(i, |d| {
                     for &(who, n) in v.iter() {
                         d.set(&self.host.key(Some(who)), n);
                     }
                 });
+                Was::Numbers(v.clone())
             }
-            (Field::Names(v), Was::Names(w)) if v != w => {
+            (Field::Names(v), Was::Names(w)) if *v != w => {
                 self.refill(i, |d| {
                     for name in v.iter() {
                         d.set(name.as_str(), true);
                     }
                 });
+                Was::Names(v.clone())
             }
-            (Field::Followers(v), Was::Followers(w)) if v != w => {
-                let Some(d) = self.dictionary(i) else {
-                    return;
-                };
-                for ((id, now), was) in self.follower_names.iter().zip(v.iter()).zip(w) {
-                    let one = d.get(id).and_then(|f| f.try_to::<AnyDictionary>().ok());
-                    if let Some(one) = one.filter(|_| now != was) {
-                        any_dict::edit(one, |one| {
-                            one.set("state", now.state as i64);
-                            one.set("at", out3(now.at));
-                            one.set("leader", &self.host.key(now.leader));
-                        });
+            (Field::Followers(v), Was::Followers(w)) if *v != w => {
+                if let Some(d) = self.dictionary(i) {
+                    for ((id, now), was) in self.follower_names.iter().zip(v.iter()).zip(&w) {
+                        let one = d.get(id).and_then(|f| f.try_to::<AnyDictionary>().ok());
+                        if let Some(one) = one.filter(|_| now != was) {
+                            any_dict::edit(one, |one| {
+                                one.set("state", now.state as i64);
+                                one.set("at", out3(now.at));
+                                one.set("leader", &self.host.key(now.leader));
+                            });
+                        }
                     }
                 }
+                Was::Followers(v.clone())
             }
-            _ => {}
+            (_, was) => was,
+        };
+        if let Some(slot) = self.row.was.get_mut(i) {
+            *slot = now;
         }
     }
 }
