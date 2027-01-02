@@ -7,6 +7,18 @@ use super::{as_object, float, int, object, vec3};
 use crate::flights::GSSimFlights;
 use crate::shots::GSSimShots;
 
+/// Prop asks answered for one player in one tick; each traces the physics space. The rest are dropped.
+const PROP_ACTS_A_TICK: usize = 4;
+
+/// Whether `id` may have one more ask answered this tick, counting it when so.
+fn take_prop_act(answered: &mut Vec<i64>, id: i64) -> bool {
+    let room = answered.iter().filter(|&&other| other == id).count() < PROP_ACTS_A_TICK;
+    if room {
+        answered.push(id);
+    }
+    room
+}
+
 /// A fused grenade's bounce without `sv_grenade_*` rules: the speed kept into the surface and along it, the speed it stops
 /// below on a floor, and the bounces it stops after. Low into it (rubber otherwise), higher along it (it rolls on).
 const PLAIN_BOUNCE: (f64, f64, f64, i64) = (0.35, 0.7, 1.2, 12);
@@ -243,8 +255,12 @@ impl GSSimFcWorld {
         let Some(game) = object(&props, "game") else {
             return;
         };
+        let mut answered = Vec::new();
         for entry in queued.iter_shared() {
             let id = int(&entry.call("get", &[0.to_variant()]));
+            if !take_prop_act(&mut answered, id) {
+                continue;
+            }
             let Some(mut player) = super::player(&game.get("_players"), id) else {
                 continue;
             };
@@ -262,5 +278,18 @@ impl GSSimFcWorld {
                 ],
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PROP_ACTS_A_TICK, take_prop_act};
+
+    #[test]
+    fn one_player_cannot_fill_a_tick_with_prop_acts() {
+        let mut answered = Vec::new();
+        let taken = (0..100).filter(|_| take_prop_act(&mut answered, 7)).count();
+        assert_eq!(taken, PROP_ACTS_A_TICK);
+        assert!(take_prop_act(&mut answered, 8));
     }
 }
