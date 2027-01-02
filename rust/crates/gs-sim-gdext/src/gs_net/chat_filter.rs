@@ -84,11 +84,11 @@ fn escape(text: &str) -> String {
     }
     out
 }
-fn normalised(text: &str) -> String {
-    let mut last = None;
-    let mut out = String::with_capacity(text.len());
-    for ch in text.to_lowercase().chars() {
-        let ch = match ch {
+// lowercased letters and digits, with the usual look-alikes read as the letter
+fn folded(text: &str) -> impl Iterator<Item = char> {
+    text.to_lowercase()
+        .chars()
+        .map(|ch| match ch {
             '0' => 'o',
             '1' | '!' => 'i',
             '3' => 'e',
@@ -98,14 +98,34 @@ fn normalised(text: &str) -> String {
             '8' => 'b',
             '|' => 'l',
             _ => ch,
-        };
-        if !ch.is_ascii_alphanumeric() || last == Some(ch) {
-            continue;
+        })
+        .filter(char::is_ascii_alphanumeric)
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+fn normalised(text: &str) -> String {
+    let mut last = None;
+    folded(text)
+        .filter(|&ch| last.replace(ch) != Some(ch))
+        .collect()
+}
+fn runs(text: &str) -> Vec<(char, usize)> {
+    let mut out: Vec<(char, usize)> = Vec::new();
+    for ch in folded(text) {
+        match out.last_mut() {
+            Some((last, count)) if *last == ch => *count += 1,
+            _ => out.push((ch, 1)),
         }
-        last = Some(ch);
-        out.push(ch);
     }
     out
+}
+// the word's letters in order, each repeated at least as often as the listed word has it:
+// stretched spellings still match, while "ass" does not match "as"
+fn holds(word: &[(char, usize)], listed: &[(char, usize)]) -> bool {
+    !listed.is_empty()
+        && word
+            .windows(listed.len())
+            .any(|at| at.iter().zip(listed).all(|(w, l)| w.0 == l.0 && w.1 >= l.1))
 }
 fn censor(text: &str, rules: &Obj) -> String {
     let words = rules.get("censor_words").to::<PackedStringArray>();
@@ -113,24 +133,16 @@ fn censor(text: &str, rules: &Obj) -> String {
         return text.to_owned();
     }
     let normalise = rules.get("censor_normalises").booleanize();
-    let convert = |s: &str| {
-        if normalise {
-            normalised(s)
-        } else {
-            s.to_lowercase()
-        }
-    };
-    let banned = words
+    let words = words
         .as_slice()
         .iter()
-        .map(|w| convert(&w.to_string()))
-        .filter(|w| !w.is_empty())
+        .map(|w| w.to_string())
         .collect::<Vec<_>>();
     let replacement = rules.get("censor_replacement").stringify().to_string();
+    let banned = banned(&words, normalise);
     text.split(' ')
         .map(|word| {
-            let probe = convert(word);
-            if banned.iter().any(|needle| probe.contains(needle)) {
+            if banned(word) {
                 replacement.as_str()
             } else {
                 word
@@ -138,6 +150,25 @@ fn censor(text: &str, rules: &Obj) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+fn banned(words: &[String], normalise: bool) -> impl Fn(&str) -> bool + use<> {
+    let (mut stretched, mut plain) = (Vec::new(), Vec::new());
+    for word in words {
+        if normalise {
+            stretched.push(runs(word));
+        } else if !word.is_empty() {
+            plain.push(word.to_lowercase());
+        }
+    }
+    move |word| {
+        if normalise {
+            let word = runs(word);
+            stretched.iter().any(|listed| holds(&word, listed))
+        } else {
+            let word = word.to_lowercase();
+            plain.iter().any(|listed| word.contains(listed.as_str()))
+        }
+    }
 }
 pub(super) fn name(text: &GString, limit: i64) -> GString {
     let out = collapse(
@@ -246,5 +277,32 @@ impl GSSimChatFilter {
     #[func]
     fn clean_name(name_: GString, #[opt(default = 32)] max_length: i64) -> GString {
         name(&name_, max_length)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn censor_keeps_doubled_letters() {
+        let banned = banned(&["ass".to_owned(), "freemoney".to_owned()], true);
+        for word in [
+            "ass",
+            "a$$",
+            "aaasssss",
+            "a.s.s",
+            "freeeemoneyyy",
+            "fr33m0n3y",
+        ] {
+            assert!(banned(word), "{word}");
+        }
+        for word in ["as", "was", "has", "last", "fast", "money", "!!!", ""] {
+            assert!(!banned(word), "{word}");
+        }
+    }
+    #[test]
+    fn normalise_collapses_leet_punctuation_and_doubles() {
+        assert_eq!(normalised("Fr33-M0n3y"), "fremoney");
     }
 }
