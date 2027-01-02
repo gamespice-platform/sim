@@ -437,6 +437,7 @@ impl GSSimFpsSettle {
         bits: bool,
         whole: bool,
     ) {
+        crate::calls::hit("GSSimFpsSettle.fill");
         let mut values = [0.0; 52];
         let (start, end) = if whole {
             input(&mut motor, &state, &command, delta, &mut values);
@@ -462,11 +463,13 @@ impl GSSimFpsSettle {
 
     #[func]
     fn rest_bits(&self, mut motor: Obj, state: Obj) -> i64 {
+        crate::calls::hit("GSSimFpsSettle.rest_bits");
         rest_bits(&mut motor, &state)
     }
 
     #[func]
     fn pull_rest(&self, mut motor: Obj) {
+        crate::calls::hit("GSSimFpsSettle.pull_rest");
         pull(&mut motor);
     }
 }
@@ -475,11 +478,13 @@ impl GSSimFpsSettle {
 impl GSSimFpsSettle {
     #[func]
     fn tunables(&self, mut motor: Obj) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsSettle.tunables");
         tick(&mut motor)
     }
 
     #[func]
     fn full_tunables(&self, mut motor: Obj, row: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsSettle.full_tunables");
         full(&mut motor, row)
     }
 }

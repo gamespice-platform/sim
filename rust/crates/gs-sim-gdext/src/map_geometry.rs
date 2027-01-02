@@ -289,39 +289,47 @@ pub(crate) fn push(world: &mut Obj) {
 impl GSSimMapVolumes {
     #[func]
     fn brush_boxes(volume: Obj) -> Array<Aabb> {
+        crate::calls::hit("GSSimMapVolumes.brush_boxes");
         stock_boxes(&volume)
     }
     #[func]
     fn brush_bounds(volume: Obj) -> Aabb {
+        crate::calls::hit("GSSimMapVolumes.brush_bounds");
         stock_bounds(&volume)
     }
     #[func]
     fn column_box(volume: Obj) -> Aabb {
+        crate::calls::hit("GSSimMapVolumes.column_box");
         stock_column_box(&volume)
     }
 
     #[func]
     fn culls_columns(volume: Obj) -> bool {
+        crate::calls::hit("GSSimMapVolumes.culls_columns");
         culls(&volume)
     }
 
     #[func]
     fn contains(volume: Obj, point: Vector3) -> bool {
+        crate::calls::hit("GSSimMapVolumes.contains");
         planes(&volume).any(|set| set.iter().all(|p| p.normal.dot(point) <= p.d + 0.0001))
     }
 
     #[func]
     fn touches_column(volume: Obj, feet: Vector3, height: f64) -> bool {
+        crate::calls::hit("GSSimMapVolumes.touches_column");
         stock_touches(&volume, feet, height)
     }
 
     #[func]
     fn touches_segment(volume: Obj, from: Vector3, span: Vector3) -> bool {
+        crate::calls::hit("GSSimMapVolumes.touches_segment");
         segment(&volume, from, span)
     }
     /// Whether a volume node acts now: its entity is alive and enabled, or it does not start disabled.
     #[func]
     fn is_active(node: Obj) -> bool {
+        crate::calls::hit("GSSimMapVolumes.is_active");
         node.get("volume")
             .try_to::<Obj>()
             .is_ok_and(|volume| active(&node, &volume))
@@ -329,15 +337,18 @@ impl GSSimMapVolumes {
     /// Whether the filter a volume node names lets the body [param info] in, of the runtime [param io].
     #[func]
     fn filter_passes(node: Obj, mut io: Obj, info: AnyDictionary) -> bool {
+        crate::calls::hit("GSSimMapVolumes.filter_passes");
         crate::map_touch::volume_passes(&node, &mut io, &info)
     }
     /// Whether a volume node lets the body [param info] count, by its spawnflags and its filter.
     #[func]
     fn admits(node: Obj, mut io: Obj, info: AnyDictionary) -> bool {
+        crate::calls::hit("GSSimMapVolumes.admits");
         crate::map_touch::volume_admits(&node, &mut io, &info)
     }
     #[func]
     fn active_boxes(&mut self, owner: Obj, kind: GString) -> Array<Aabb> {
+        crate::calls::hit("GSSimMapVolumes.active_boxes");
         self.boxes(&owner, &kind.to_string())
     }
 }

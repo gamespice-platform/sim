@@ -261,6 +261,7 @@ fn resize(warm: &mut Obj) {
 impl GSSimRenderWarmupNode {
     #[func]
     fn _resize(&mut self) {
+        crate::calls::hit("GSSimRenderWarmupNode._resize");
         let mut warm = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         resize(&mut warm);
@@ -269,6 +270,7 @@ impl GSSimRenderWarmupNode {
     /// One drawn frame of the warm-up (connected to RenderingServer.frame_post_draw while it runs).
     #[func]
     fn _on_drawn(&mut self) {
+        crate::calls::hit("GSSimRenderWarmupNode._on_drawn");
         let mut node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
         let mut warm = node.clone().upcast::<Object>();
