@@ -45,10 +45,10 @@ impl GSSimAwardFiles {
             {
                 failed += 1;
                 why = report.get_or_nil("why");
-                if let (Some(player), Some(data)) = (row.get(0), row.get(2)) {
-                    if !pending.contains_key(&player) {
-                        refused.set(&player, &data);
-                    }
+                if let (Some(player), Some(data)) = (row.get(0), row.get(2))
+                    && !pending.contains_key(&player)
+                {
+                    refused.set(&player, &data);
                 }
             }
         }
