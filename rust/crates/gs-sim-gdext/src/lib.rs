@@ -751,6 +751,8 @@ mod fc_map_moves;
 mod fc_map_use;
 #[cfg(feature = "present")]
 mod frame_tree;
+#[cfg(feature = "players")]
+mod list_rules;
 #[cfg(feature = "movers")]
 mod map_actions;
 #[cfg(feature = "volumes")]
@@ -914,8 +916,6 @@ mod player_vitals;
 mod player_walk;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_zones;
-#[cfg(feature = "players")]
-mod list_rules;
 mod players;
 #[cfg(any(feature = "brain", feature = "clips"))]
 mod pool;
