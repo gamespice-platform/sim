@@ -182,7 +182,7 @@ fn tick(client: &mut Obj) {
     } else if let Some(next) = schedule
         .get("next")
         .and_then(|v| v.try_to::<VarDictionary>().ok())
-        .filter(|v| !v.is_empty())
+        .filter(|v| v.contains_key("id"))
         && client.get("_prefetching").stringify().is_empty()
         && duration - at <= num(client, "prefetch_sec")
         && now >= num(client, "_retry_at")

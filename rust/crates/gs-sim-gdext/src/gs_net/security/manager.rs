@@ -110,8 +110,9 @@ fn evaluate(manager: &mut Obj, rule: Obj, event: Obj) {
         windows.set(&key, &window);
         window
     };
-    let count = window::add(&mut window, &subject, num(&event, "weight"));
-    if count < (int(&rule, "threshold") as f64) {
+    let threshold = int(&rule, "threshold");
+    let count = window::add(&mut window, &subject, num(&event, "weight"), threshold);
+    if count < (threshold as f64) {
         return;
     }
     let id = GString::from(&format!("{}|{subject}", key.stringify()));
