@@ -178,8 +178,8 @@ impl Bomb {
         if !self.is_armed() {
             return false;
         }
-        if self.state == BombState::Defusing && self.actor == Some(key) {
-            return true;
+        if self.state == BombState::Defusing {
+            return self.actor == Some(key);
         }
         let Some(p) = people.get(key).copied() else {
             return false;
