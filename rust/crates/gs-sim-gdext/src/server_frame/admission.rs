@@ -525,6 +525,7 @@ fn disconnect(server: &mut Obj, peer: i64) {
     else {
         return;
     };
+    server.call("_remember_silence", vslice![session]);
     transition(&mut session, 6);
     remove(server, peer);
     let id = whole(&session, "userid");
