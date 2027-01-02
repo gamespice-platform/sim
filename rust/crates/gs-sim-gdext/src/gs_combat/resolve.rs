@@ -833,6 +833,14 @@ impl Desk {
         if read(&self.config, &k.reject_future_ticks) && read::<i64>(shot, &k.tick) < 0 {
             return Some("negative tick");
         }
+        if !read::<Vector3>(shot, &k.origin).is_finite()
+            || !read::<Vector3>(shot, &k.direction).is_finite()
+            || read::<Array<Vector3>>(shot, &k.pellets)
+                .iter_shared()
+                .any(|pellet| !pellet.is_finite())
+        {
+            return Some("non-finite shot");
+        }
         if held::<Object>(&self.manager, &k.limiter).is_none() {
             self.manager.clone().call(&k.make_limiter, &[]);
         }
@@ -924,7 +932,11 @@ impl Desk {
 
     /// Puts the world back to what the shooter saw; the callable that restores it.
     fn rewind(&mut self, k: &Keys, shot: &Obj, view_tick: f64) -> Option<Callable> {
-        if view_tick < 0.0 || !read::<bool>(&self.config, &k.lag_compensation) {
+        // A view tick that is not a number is the present, like a negative one.
+        if !view_tick.is_finite()
+            || view_tick < 0.0
+            || !read::<bool>(&self.config, &k.lag_compensation)
+        {
             return None;
         }
         let back = callable(&self.manager, &k.rewind_fn)?;
