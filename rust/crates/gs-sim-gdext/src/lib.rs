@@ -668,6 +668,7 @@ mod rounds;
 mod run_rows;
 #[cfg(feature = "runs")]
 mod runs;
+mod save_keys;
 mod server_frame;
 mod session_list;
 mod shell_flight;
@@ -691,7 +692,6 @@ mod snow_live;
 mod stall_watch;
 #[cfg(feature = "present")]
 mod stat_graph;
-mod save_keys;
 mod static_call;
 mod stock;
 #[cfg(feature = "crowd")]
