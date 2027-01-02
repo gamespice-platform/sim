@@ -13,7 +13,14 @@ type Obj = Gd<Object>;
 
 static ENTITY: Stock = Stock::new(
     "playlot_entity.gd",
-    &["drive", "look_at_direction", "tune", "target", "hop", "is_on_ground"],
+    &[
+        "drive",
+        "look_at_direction",
+        "tune",
+        "target",
+        "hop",
+        "is_on_ground",
+    ],
 );
 const DRIVE: u32 = 1;
 const LOOK: u32 = 2;
@@ -277,7 +284,11 @@ fn look(entity: &mut Obj, own: u32, direction: Vector3, k: &Keys) {
 /// `PlaylotEntity.drive`.
 fn drive(entity: &mut Obj, own: u32, direction: Vector3, speed: f64, delta: f64, k: &Keys) {
     if own & DRIVE != 0 {
-        let with = [direction.to_variant(), speed.to_variant(), delta.to_variant()];
+        let with = [
+            direction.to_variant(),
+            speed.to_variant(),
+            delta.to_variant(),
+        ];
         entity.call(&k.drive, &with);
         return;
     }
@@ -387,9 +398,7 @@ pub(super) fn stock_heading(entity: &Obj) -> Vector3 {
             return heading;
         };
         let turn = rng.randf_range(-TURN_SPREAD as f32, TURN_SPREAD as f32);
-        heading
-            .rotated(Vector3::UP, turn.to_radians())
-            .normalized()
+        heading.rotated(Vector3::UP, turn.to_radians()).normalized()
     })
 }
 

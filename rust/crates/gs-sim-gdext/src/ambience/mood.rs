@@ -1,6 +1,6 @@
 //! Mood transitions and timed one-shots use the same clock and random stream as the layer.
-use crate::audio_nodes::GSSimAmbienceNode;
 use super::*;
+use crate::audio_nodes::GSSimAmbienceNode;
 use crate::audio_nodes::{play, playing};
 use crate::game_frame::{float, obj};
 use crate::net_glue::{flag, whole};

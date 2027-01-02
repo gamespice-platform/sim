@@ -456,7 +456,9 @@ fn asked(rules: &Obj, hook: u32, name: &str, id: &StringName) -> Option<Variant>
     custom(rules, 1 << hook, 1 << (hook - 2)).then(|| {
         let args = [id.to_variant(), 0.0f64.to_variant()];
         // Only the aim time asks for a second number: the art's own.
-        rules.clone().call(name, &args[..1 + usize::from(hook == 9)])
+        rules
+            .clone()
+            .call(name, &args[..1 + usize::from(hook == 9)])
     })
 }
 fn asked_number(rules: &Obj, hook: u32, name: &str, id: &StringName) -> Option<f64> {
@@ -518,8 +520,7 @@ pub(super) fn stock_view_row(rules: &Obj, id: &StringName) -> Variant {
         out.push(&strafe(rules, id));
         if zee(rules) {
             out.push(
-                &asked(rules, 8, "enabled_for", id)
-                    .unwrap_or_else(|| rule(rules, id, "enabled")),
+                &asked(rules, 8, "enabled_for", id).unwrap_or_else(|| rule(rules, id, "enabled")),
             )
         }
         out.to_variant()

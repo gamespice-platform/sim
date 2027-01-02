@@ -122,10 +122,7 @@ fn settle(view: &mut Model, row: VarDictionary, live: bool) {
         && let Some(cue) = row.get("cue")
     {
         let db = row.get("cue_db").map_or(0.0f64, |db| db.to());
-        view.emit_signal(
-            "cycle_cue",
-            vslice![StringName::from(&cue.stringify()), db],
-        );
+        view.emit_signal("cycle_cue", vslice![StringName::from(&cue.stringify()), db]);
     }
 }
 pub(super) fn rounds(view: &mut Obj, count: i64) {

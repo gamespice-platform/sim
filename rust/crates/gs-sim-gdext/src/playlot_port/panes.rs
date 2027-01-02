@@ -3,7 +3,9 @@
 //! of `pane_broken` or `hit_landed` can come back here, so no borrow is held over a call.
 
 use godot::builtin::VarDictionary;
-use godot::classes::{BoxShape3D, CollisionShape3D, Node, Node3D, RandomNumberGenerator, RigidBody3D};
+use godot::classes::{
+    BoxShape3D, CollisionShape3D, Node, Node3D, RandomNumberGenerator, RigidBody3D,
+};
 use godot::prelude::*;
 
 use super::game::GSSimPlaylotGame;
@@ -90,7 +92,11 @@ pub(super) fn hurt_panes_in(game: &Obj, at: Vector3, radius: f64, amount: f64, b
     // Measured before any is hurt: a listener may move or free the others.
     let mut reached = Vec::new();
     for (_, pane) in rows(&table(game, "panes")) {
-        let Some(node) = pane.try_to::<VarDictionary>().ok().and_then(|pane| node_of(&pane)) else {
+        let Some(node) = pane
+            .try_to::<VarDictionary>()
+            .ok()
+            .and_then(|pane| node_of(&pane))
+        else {
             continue;
         };
         let bounds = bounds_of(&node);

@@ -160,7 +160,8 @@ impl GSSimPropTick {
             };
             let (radius, height) = self.n.body(&player, &state);
             feet.push(crate::fps_state::field::<Vector3>(&state, "position").unwrap_or_default());
-            velocities.push(crate::fps_state::field::<Vector3>(&state, "velocity").unwrap_or_default());
+            velocities
+                .push(crate::fps_state::field::<Vector3>(&state, "velocity").unwrap_or_default());
             radii.push(radius);
             heights.push(height);
         }

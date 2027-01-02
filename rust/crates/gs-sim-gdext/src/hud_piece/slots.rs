@@ -29,8 +29,11 @@ pub(super) static SLOTS: Stock = Stock::new(
         "pack_text",
     ],
 );
-static FC: Stock =
-    Stock::inner("res://game/fc_hud_glance.gd", "WeaponSlots", &["_stack_backdrop"]);
+static FC: Stock = Stock::inner(
+    "res://game/fc_hud_glance.gd",
+    "WeaponSlots",
+    &["_stack_backdrop"],
+);
 
 fn word(slot: &VarDictionary, key: &str) -> GString {
     slot.get(key).map_or_else(GString::new, |v| v.stringify())
@@ -440,15 +443,11 @@ fn button(p: &mut Piece, slot: &VarDictionary, rect: Rect2) {
         );
         p.draw_circle(at, 5., Color::from_rgba(0., 0., 0., 0.55));
         let highlight = if index < count {
-                colour(p, "highlight")
-            } else {
-                alpha(Color::WHITE, 0.25)
-            };
-        p.draw_circle(
-            at,
-            3.8,
-            highlight,
-        );
+            colour(p, "highlight")
+        } else {
+            alpha(Color::WHITE, 0.25)
+        };
+        p.draw_circle(at, 3.8, highlight);
     }
     let key = word(slot, "key");
     if !key.is_empty() {

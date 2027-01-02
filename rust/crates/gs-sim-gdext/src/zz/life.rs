@@ -142,11 +142,10 @@ fn restore(health: &mut Obj, fraction: f64) {
         return;
     }
     health.set("alive", &true.to_variant());
-    let health_now = (num(health, "max_health") * fraction.clamp(0., 1.)).max(1.).to_variant();
-    health.set(
-        "health",
-        &health_now,
-    );
+    let health_now = (num(health, "max_health") * fraction.clamp(0., 1.))
+        .max(1.)
+        .to_variant();
+    health.set("health", &health_now);
     health.set("last_fatal", &Variant::nil());
     health.emit_signal("revived", &[]);
 }
@@ -256,18 +255,12 @@ fn damaged(game: &mut Obj, player: &mut Obj, damage: &Obj) {
         player.set("temp_health", &temp.to_variant());
     }
     let damage_taken_map = (num(player, "damage_taken_map") + lost).to_variant();
-    player.set(
-        "damage_taken_map",
-        &damage_taken_map,
-    );
+    player.set("damage_taken_map", &damage_taken_map);
     if let Some(mut attacker) = player_for_entity(game, int(damage, "attacker"))
         && attacker != *player
     {
         let friendly_damage = (num(&attacker, "friendly_damage") + lost).to_variant();
-        attacker.set(
-            "friendly_damage",
-            &friendly_damage,
-        );
+        attacker.set("friendly_damage", &friendly_damage);
     }
     if lost >= 5. && matches!(player.get("using").to_string().as_str(), "heal" | "defib") {
         cancel(game, player);
@@ -461,7 +454,10 @@ pub(crate) fn die(
     player.set("death", &death);
     player.set(
         "death_weapon",
-        &damage.map_or_else(|| StringName::default().to_variant(), |d| d.get("weapon_id")),
+        &damage.map_or_else(
+            || StringName::default().to_variant(),
+            |d| d.get("weapon_id"),
+        ),
     );
     game.emit_signal("player_died", vslice![id, by, why]);
 }

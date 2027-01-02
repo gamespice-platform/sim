@@ -34,7 +34,10 @@ struct Worst([Option<f64>; 7]);
 
 impl Worst {
     fn note(&mut self, state: i64, ms: f64) {
-        if let Some(worst) = usize::try_from(state).ok().and_then(|at| self.0.get_mut(at)) {
+        if let Some(worst) = usize::try_from(state)
+            .ok()
+            .and_then(|at| self.0.get_mut(at))
+        {
             *worst = Some(worst.map_or(ms, |was| was.max(ms)));
         }
     }
@@ -60,9 +63,7 @@ impl Worst {
 /// Works until [param budget] microseconds are spent or there is nothing left. True while there is more.
 pub(super) fn step(planner: &mut Obj, budget: i64) -> bool {
     if PLANNER.own(planner) != 0 {
-        return planner
-            .call("step", &[budget.to_variant()])
-            .booleanize();
+        return planner.call("step", &[budget.to_variant()]).booleanize();
     }
     let deadline = usec() + budget;
     let mut worst = Worst::default();

@@ -79,10 +79,7 @@ pub(super) fn present(host: &mut Obj, delta: f64) {
     let at = camera.get_global_position();
     if let Some(audio) = obj(host, "audio") {
         crate::audio_ear::listen(&audio, at);
-        let bodies = game
-            .get("players")
-            .to::<AnyDictionary>()
-            .values_array();
+        let bodies = game.get("players").to::<AnyDictionary>().values_array();
         crate::audio_ear::walkers(&audio, &bodies, crate::any_dict::no_dict);
     }
     if let Some(mut fx) = obj(&game, "effects") {

@@ -437,10 +437,7 @@ fn send(seq: &mut Obj, zee: bool) {
         native
     } else {
         let own_samplers = (AW_HOOKS.own(seq) & 0x7f800 != 0).to_variant();
-        seq.set(
-            "_own_samplers",
-            &own_samplers,
-        );
+        seq.set("_own_samplers", &own_samplers);
         let Ok(native) = seq.clone().try_cast::<GSSimReloadSequence>() else {
             return;
         };

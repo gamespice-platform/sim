@@ -153,12 +153,9 @@ fn controller_tick(player: &Obj, tick: i64, delta: f64) {
         return;
     };
     let walking = obj(player, "config").is_some_and(|c| c.get("native_player_walk").booleanize())
-        && controller.get_script().is_some_and(|script| {
-            script
-                .get_path()
-                .to_string()
-                .ends_with("/mm_controller.gd")
-        });
+        && controller
+            .get_script()
+            .is_some_and(|script| script.get_path().to_string().ends_with("/mm_controller.gd"));
     if walking
         && let Some(walk) = walker()
         && !crate::walk_hooks::thrown(&mut controller, tick)

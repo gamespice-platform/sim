@@ -88,7 +88,10 @@ fn columns(game: &Obj, id: &Variant) -> VarDictionary {
     let style = player
         .as_ref()
         .and_then(|player| obj(player, "timer_style"))
-        .map_or_else(|| GString::new().to_variant(), |style| style.get("display_name"));
+        .map_or_else(
+            || GString::new().to_variant(),
+            |style| style.get("display_name"),
+        );
     let best = standing.get("pb").map_or(0.0, |pb| float(&pb));
     let count = |key: &str| standing.get(key).map_or(0, |n| int(&n));
     let mut out = VarDictionary::new();
@@ -96,6 +99,9 @@ fn columns(game: &Obj, id: &Variant) -> VarDictionary {
     out.set("best", if best > 0.0 { best } else { -1.0 });
     out.set("rank", count("rank"));
     out.set("of", count("total"));
-    out.set("ghost", player.is_some_and(|player| obj(&player, "replay").is_some()));
+    out.set(
+        "ghost",
+        player.is_some_and(|player| obj(&player, "replay").is_some()),
+    );
     out
 }

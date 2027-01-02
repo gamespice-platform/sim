@@ -78,7 +78,10 @@ impl ICanvasLayer for GSSimNativeCoverNode {
         if flag(&cover, "_held") {
             return;
         }
-        let Some(scene) = layer.get_tree_or_null().and_then(|tree| tree.get_current_scene()) else {
+        let Some(scene) = layer
+            .get_tree_or_null()
+            .and_then(|tree| tree.get_current_scene())
+        else {
             return;
         };
         if scene.to_variant() == cover.get("_from") || !scene.is_node_ready() {

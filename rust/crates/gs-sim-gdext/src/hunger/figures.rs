@@ -27,5 +27,9 @@ fn rider(peer: i64, client: i64) -> Option<Variant> {
     {
         player = obj(&client, "bridge")?.call("player_of_peer", &[peer.to_variant()]);
     }
-    renderer.get("_riders").try_to::<VarDictionary>().ok()?.get(&player)
+    renderer
+        .get("_riders")
+        .try_to::<VarDictionary>()
+        .ok()?
+        .get(&player)
 }

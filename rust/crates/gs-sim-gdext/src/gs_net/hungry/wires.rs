@@ -105,7 +105,10 @@ fn entity(bridge: &mut Obj, piece: Option<&Obj>, peer: i64) -> Option<Obj> {
         identity.set("interest_tags", &tags.to_variant());
         root.add_child(&identity.clone().try_cast::<Node>().ok()?);
         piece.clone().set("net", &net.to_variant());
-        bridge.get("_behaviours").to::<VarDictionary>().set(id, &net);
+        bridge
+            .get("_behaviours")
+            .to::<VarDictionary>()
+            .set(id, &net);
     } else {
         identity.set("always_relevant", &true.to_variant());
         root.add_child(&identity.clone().try_cast::<Node>().ok()?);

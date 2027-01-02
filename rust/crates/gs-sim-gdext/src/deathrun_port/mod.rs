@@ -13,12 +13,12 @@
 ))]
 pub(crate) mod client;
 pub(crate) mod draw;
-#[cfg(feature = "net_core")]
-mod heard;
 #[cfg(feature = "course")]
 mod drive;
 #[cfg(feature = "course")]
 mod fight;
+#[cfg(feature = "net_core")]
+mod heard;
 #[cfg(all(
     feature = "course",
     feature = "motor",
@@ -40,18 +40,6 @@ pub(crate) mod hud;
 ))]
 mod input;
 #[cfg(all(
-    feature = "course",
-    feature = "motor",
-    feature = "rank",
-    feature = "present",
-    feature = "players",
-    feature = "survivors",
-    feature = "net_bits",
-    feature = "figure",
-    feature = "killview"
-))]
-mod replay;
-#[cfg(all(
     feature = "motor",
     feature = "net_bits",
     feature = "net_pack",
@@ -71,6 +59,18 @@ pub(crate) mod net;
     feature = "survivors"
 ))]
 mod player;
+#[cfg(all(
+    feature = "course",
+    feature = "motor",
+    feature = "rank",
+    feature = "present",
+    feature = "players",
+    feature = "survivors",
+    feature = "net_bits",
+    feature = "figure",
+    feature = "killview"
+))]
+mod replay;
 #[cfg(feature = "course")]
 mod tick;
 #[cfg(feature = "course")]

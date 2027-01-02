@@ -204,7 +204,11 @@ fn legacy(set: &Obj, dir: &GString, path: &GString) -> bool {
     let next = new.path_join(full.strip_prefix(&prefix).unwrap_or(&full));
     LEGACY.with(|shim| {
         shim.as_ref().is_some_and(|script| {
-            script.clone().call("find", vslice![*path, next]).stringify() == *path
+            script
+                .clone()
+                .call("find", vslice![*path, next])
+                .stringify()
+                == *path
         })
     })
 }

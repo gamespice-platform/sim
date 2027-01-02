@@ -236,7 +236,8 @@ fn light(view: &mut Obj, zee: bool) {
     let energy = view.get("view_fill_energy").to::<f64>();
     if energy > 0.0
         && let Some(mut fill) = key
-            .duplicate_node_ex().done_or_null()
+            .duplicate_node_ex()
+            .done_or_null()
             .and_then(|copy| copy.try_cast::<DirectionalLight3D>().ok())
     {
         fill.set_name("ViewFill");

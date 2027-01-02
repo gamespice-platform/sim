@@ -188,15 +188,7 @@ pub(super) fn hurt_monster(
             let lost = wound(&mut spawner, id, damage, by);
             let killed = !npc.is_instance_valid() || !crate::gs_npc_ai::npc::is_alive(&npc);
             let head = limb.stringify() == GString::from("head");
-            confirm_hit(
-                game,
-                by,
-                victim_id(KIND_NPC, id),
-                lost,
-                point,
-                killed,
-                head,
-            );
+            confirm_hit(game, by, victim_id(KIND_NPC, id), lost, point, killed, head);
         }
     }
     #[cfg(not(all(feature = "senses", feature = "npc_ai_think")))]
@@ -361,15 +353,7 @@ impl GSSimPlaylotGame {
         killed: bool,
         #[opt(default = false)] headshot: bool,
     ) {
-        confirm_hit(
-            &this.upcast(),
-            &by,
-            victim,
-            amount,
-            point,
-            killed,
-            headshot,
-        );
+        confirm_hit(&this.upcast(), &by, victim, amount, point, killed, headshot);
     }
 
     #[func(gd_self)]

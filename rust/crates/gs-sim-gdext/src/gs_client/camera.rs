@@ -178,7 +178,9 @@ pub(super) fn fly(frame: &GSSimClientFrame, mut host: Gd<Object>) -> Transform3D
             strength("gs_fps_forward") - strength("gs_fps_back"),
         );
     }
-    let delta = delta_of(&mut host).try_to_relaxed::<f64>().unwrap_or_default();
+    let delta = delta_of(&mut host)
+        .try_to_relaxed::<f64>()
+        .unwrap_or_default();
     let pose = free::step(
         &mut cam,
         wish,
@@ -477,7 +479,13 @@ pub(super) fn look_at_me(frame: &GSSimClientFrame, host: Gd<Node>, world_mask: i
         };
         drawn.get("position").to::<Vector3>() + Vector3::UP * height
     };
-    let angle = |name: &str| state.get(name).try_to_relaxed::<f64>().unwrap_or(0.0).to_radians() as real;
+    let angle = |name: &str| {
+        state
+            .get(name)
+            .try_to_relaxed::<f64>()
+            .unwrap_or(0.0)
+            .to_radians() as real
+    };
     let basis = Basis::from_euler(
         EulerOrder::YXZ,
         Vector3::new(angle("pitch"), angle("yaw"), 0.0),

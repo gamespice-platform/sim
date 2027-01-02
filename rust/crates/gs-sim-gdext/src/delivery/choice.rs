@@ -269,7 +269,9 @@ pub(super) fn account(game: &mut Obj, key: &Variant, at: Vector3) -> VarDictiona
         let owner = Callable::from_fn("delivery_owns", move |args| {
             bank.call("owns", &[key_copy.clone(), (*args[0]).clone()])
         });
-        return game.call("use_choice", vslice![*key, owner, money, at]).to();
+        return game
+            .call("use_choice", vslice![*key, owner, money, at])
+            .to();
     }
     let trucks = data.at("trucks").to::<AnyArray>();
     choose(game, key, at, whole(&data.at("money")), |id| {

@@ -48,13 +48,7 @@ pub struct GSSimHungryPart {
 impl GSSimHungryPart {
     /// Draws `shape` onto `view`, whose `_draw` is running.
     #[func]
-    fn draw_part(
-        mut view: Gd<Node2D>,
-        shape: GString,
-        unit: f64,
-        tint_a: Color,
-        tint_b: Color,
-    ) {
+    fn draw_part(mut view: Gd<Node2D>, shape: GString, unit: f64, tint_a: Color, tint_b: Color) {
         crate::calls::hit("GSSimHungryPart.draw_part");
         let unit = unit as f32;
         match shape.to_string().as_str() {

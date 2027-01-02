@@ -376,7 +376,11 @@ pub(super) fn separate_local(world: &Obj, monster: Option<Obj>, delta: f64) {
 #[godot_api]
 impl GSSimHungryWorldNode {
     #[func(gd_self)]
-    fn tick(this: Gd<Self>, #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))] commands: crate::any_dict::Opt<AnyDictionary>) {
+    fn tick(
+        this: Gd<Self>,
+        #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))]
+        commands: crate::any_dict::Opt<AnyDictionary>,
+    ) {
         let _entered = crate::stock::entered(&this, "tick");
         tick(&mut this.upcast(), commands.0);
     }

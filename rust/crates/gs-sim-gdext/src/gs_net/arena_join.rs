@@ -195,7 +195,11 @@ pub(super) fn sync(bridge: &Obj, tick: i64) {
     };
     let source = bridge.get("rtt_source").to::<Callable>();
     let rtt = if source.is_valid() {
-        source.call(&[]).try_to_relaxed::<f64>().unwrap_or_default().max(0.)
+        source
+            .call(&[])
+            .try_to_relaxed::<f64>()
+            .unwrap_or_default()
+            .max(0.)
     } else {
         0.
     };

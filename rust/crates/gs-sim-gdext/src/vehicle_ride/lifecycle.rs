@@ -84,10 +84,7 @@ pub(super) fn destroy_now(spawner: &mut Obj, vehicle: &mut Obj, id: i64, by: &St
     }
     vehicle.set("health", &0f64.to_variant());
     let destroy_count = (whole(spawner, "destroy_count") + 1).to_variant();
-    spawner.set(
-        "destroy_count",
-        &destroy_count,
-    );
+    spawner.set("destroy_count", &destroy_count);
     evacuate(spawner, vehicle);
     spawner.emit_signal("destroyed", vslice![*vehicle, *by]);
     remove(spawner, id, &StringName::from("destroyed"), false)

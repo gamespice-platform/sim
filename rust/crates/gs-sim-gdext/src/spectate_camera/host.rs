@@ -343,8 +343,7 @@ pub(crate) fn camera(host: &Obj, key: GString) -> Transform3D {
         return Transform3D::IDENTITY;
     }
     if mode == 3
-        && let Some(fixed) =
-            call(host, "fixed_index_fn", &key).or_else(|| overview(host))
+        && let Some(fixed) = call(host, "fixed_index_fn", &key).or_else(|| overview(host))
     {
         view.set("fixed_index", &fixed);
     }

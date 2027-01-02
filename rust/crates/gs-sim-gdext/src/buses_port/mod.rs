@@ -830,7 +830,7 @@ pub(crate) mod client;
     feature = "net_pack",
     feature = "weapon_net"
 ))]
-mod killcam;
+mod hud;
 #[cfg(all(
     feature = "buses",
     feature = "vehicle",
@@ -850,4 +850,4 @@ mod killcam;
     feature = "net_pack",
     feature = "weapon_net"
 ))]
-mod hud;
+mod killcam;

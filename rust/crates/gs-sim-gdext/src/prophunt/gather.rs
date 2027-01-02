@@ -139,14 +139,7 @@ pub(super) struct Who {
 pub(super) struct Eyes(HashMap<String, (String, f64, f64, f32)>);
 
 impl Eyes {
-    fn height(
-        &mut self,
-        id: &str,
-        kind: &str,
-        lean: (f64, f64),
-        who: &mut Obj,
-        at: Vec3,
-    ) -> f32 {
+    fn height(&mut self, id: &str, kind: &str, lean: (f64, f64), who: &mut Obj, at: Vec3) -> f32 {
         if let Some((known, pitch, roll, height)) = self.0.get(id)
             && known == kind
             && (*pitch, *roll) == lean

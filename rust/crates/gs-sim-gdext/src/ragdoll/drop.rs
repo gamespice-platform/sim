@@ -1,6 +1,6 @@
 //! The gun dropped by a falling body, as a single rigid prop with its weapon meshes.
-use crate::any_dict::AnyPush as _;
 use super::bodies::{GSSimRagdollBodies, meshes};
+use crate::any_dict::AnyPush as _;
 use godot::builtin::AnyArray;
 use godot::classes::node::DuplicateFlags;
 use godot::classes::{

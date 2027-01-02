@@ -253,10 +253,7 @@ pub(super) fn collapse(field: &mut Obj, index: i64, deck: Obj, why: StringName) 
 fn collapse_native(field: &mut Obj, index: i64, mut deck: Obj, why: StringName) {
     deck.set("falling_for", &0.0f64.to_variant());
     let sink_velocity = num(&deck, "sink_velocity").min(-0.4).to_variant();
-    deck.set(
-        "sink_velocity",
-        &sink_velocity,
-    );
+    deck.set("sink_velocity", &sink_velocity);
     deck.set("health", &0.0f64.to_variant());
     transition(field, &mut deck, 1);
     field.emit_signal("collapsed", vslice![index, why]);
@@ -372,7 +369,10 @@ fn dodged(progress: &mut Obj, index: i64, at: Vector3) {
         }
     }
     for id in missed {
-        progress.call("record", &[id, StringName::from("sc.props_dodged").to_variant()]);
+        progress.call(
+            "record",
+            &[id, StringName::from("sc.props_dodged").to_variant()],
+        );
     }
 }
 
@@ -406,7 +406,10 @@ impl GSSimCopter {
             damage.connect("broken", &this.callable("prop_broken").bindv(&bound));
         }
         if let Some(mut props) = obj(&game, "props") {
-            props.connect("removed", &this.callable("impact_prop_removed").bindv(&bound));
+            props.connect(
+                "removed",
+                &this.callable("impact_prop_removed").bindv(&bound),
+            );
         }
         if let Some(mut field) = obj(&game, "platforms") {
             field.connect(

@@ -69,8 +69,7 @@ pub(super) fn event(client: &mut Obj, event: Gd<InputEvent>) {
         return;
     }
     let pressed = event.is_pressed();
-    if obj(client, "touch").is_some_and(|touch| touched(&touch, &event))
-    {
+    if obj(client, "touch").is_some_and(|touch| touched(&touch, &event)) {
         if flag(client, "_awaiting_click") && pressed && event.is_class("InputEventScreenTouch") {
             clear_prompt(client);
         }

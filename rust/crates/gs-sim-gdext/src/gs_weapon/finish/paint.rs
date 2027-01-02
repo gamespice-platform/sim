@@ -13,7 +13,11 @@ fn copy(source: &Texture) -> Option<Gd<Image>> {
     if read.is_empty() {
         return None;
     }
-    let mut image = read.duplicate_resource_ex().done_or_null()?.try_cast::<Image>().ok()?;
+    let mut image = read
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<Image>()
+        .ok()?;
     if image.is_compressed() && image.decompress() != Error::OK {
         return None;
     }
@@ -70,7 +74,11 @@ fn rough_copy(source: &Texture, channel: i64, side: i32) -> Option<Texture> {
     let factor = (side as f64 / f64::from(dimensions.x.max(dimensions.y))).min(1.0);
     let length = |n| ((f64::from(n) * factor).round() as i32).max(1);
     image.resize(length(dimensions.x), length(dimensions.y));
-    let mut sample = image.duplicate_resource_ex().done_or_null()?.try_cast::<Image>().ok()?;
+    let mut sample = image
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<Image>()
+        .ok()?;
     sample.resize(256, 256);
     let mut counts = [0; 256];
     let offset = if (0..=3).contains(&channel) {

@@ -108,9 +108,9 @@ impl GSSimDeliveryTick {
 }
 use godot::prelude::*;
 
+use super::tick::GSSimDeliveryTick;
 use crate::names::{held, names, read_dict};
 use crate::road::GSSimRoad;
-use super::tick::GSSimDeliveryTick;
 
 names!(Keys {
     drivers,

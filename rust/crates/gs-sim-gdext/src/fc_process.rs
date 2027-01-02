@@ -315,7 +315,9 @@ impl INode for GSSimFcOwnerNode {
 impl GSSimFcOwnerNode {
     #[func(gd_self)]
     fn owner_peer(this: Gd<Self>) -> i64 {
-        obj(&this.clone().upcast(), "server").as_ref().map_or(0, owner)
+        obj(&this.clone().upcast(), "server")
+            .as_ref()
+            .map_or(0, owner)
     }
 }
 
@@ -345,7 +347,11 @@ impl INode for GSSimFcLaunchNode {
     fn process(&mut self, delta: f64) {
         let mut node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
-        let waited = node.get("_waited").try_to_relaxed::<f64>().unwrap_or_default() + delta;
+        let waited = node
+            .get("_waited")
+            .try_to_relaxed::<f64>()
+            .unwrap_or_default()
+            + delta;
         node.set("_waited", &waited.to_variant());
         let claimed = obj(&node.clone().upcast(), "console").is_some_and(|console| {
             let lines = node

@@ -42,7 +42,10 @@ pub(super) fn delay(s: &Gd<Object>, base: f64) -> f64 {
         let Some(mut rng) = living::<Object>(s, &k.rng) else {
             return base;
         };
-        let part = rng.call(&k.next_range_f, &[(-jitter).to_variant(), jitter.to_variant()]);
+        let part = rng.call(
+            &k.next_range_f,
+            &[(-jitter).to_variant(), jitter.to_variant()],
+        );
         (base * (1.0 + part.try_to_relaxed::<f64>().unwrap_or(0.0))).max(0.0)
     })
 }
@@ -169,7 +172,10 @@ fn spawn_with(k: &Keys, s: &mut Gd<Object>, made: &VarArray) {
             && watch.has_method(&k.report)
         {
             let kind = s.get(&k.watch_kind);
-            watch.call(&k.report, &[id, place.to_variant(), kind, false.to_variant()]);
+            watch.call(
+                &k.report,
+                &[id, place.to_variant(), kind, false.to_variant()],
+            );
         }
     }
     s.emit_signal(&k.spawned, &[entity, what]);

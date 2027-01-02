@@ -2,9 +2,9 @@
 
 #[cfg(all(feature = "airdrift", feature = "net_bits"))]
 pub(crate) mod airdrift;
-#[cfg(all(feature="net_core",feature="net_bits"))]
+#[cfg(all(feature = "net_core", feature = "net_bits"))]
 mod arena_join;
-#[cfg(all(feature="net_core",feature="net_bits"))]
+#[cfg(all(feature = "net_core", feature = "net_bits"))]
 pub(crate) mod arena_roster;
 #[cfg(feature = "net_core")]
 pub(crate) mod batch_calls;
@@ -43,10 +43,7 @@ pub(crate) mod history_roster;
     feature = "net_bits",
     any(feature = "deathrun", feature = "hull_view", feature = "playlot")
 ))]
-#[cfg_attr(
-    not(any(feature = "deathrun", feature = "playlot")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(feature = "deathrun", feature = "playlot")), allow(dead_code))]
 pub(crate) mod hull_samples;
 #[cfg(all(feature = "net_bits", feature = "hunger", feature = "motor2d"))]
 pub(crate) mod hungry;

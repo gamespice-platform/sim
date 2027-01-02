@@ -321,7 +321,8 @@ impl Paint {
                 self.line(at, p, tint, 3.);
                 if !self.cam.is_position_behind(p) {
                     let draw_circle_value = self.at(p);
-                    self.canvas.draw_circle(draw_circle_value, 5. * self.scale, tint);
+                    self.canvas
+                        .draw_circle(draw_circle_value, 5. * self.scale, tint);
                 }
             }
         }
@@ -338,7 +339,8 @@ impl Paint {
             }
             if !self.cam.is_position_behind(p) {
                 let draw_circle_now = self.at(p);
-                self.canvas.draw_circle(draw_circle_now, 6. * self.scale, tint);
+                self.canvas
+                    .draw_circle(draw_circle_now, 6. * self.scale, tint);
             }
         }
         for name in ["size_x", "size_y", "size_z", "move_ground"] {

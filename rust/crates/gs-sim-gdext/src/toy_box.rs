@@ -24,11 +24,14 @@ pub(crate) fn rolling_hits(
         return rule
             .call("scan", vslice![*box_, *victims, delta])
             .try_to::<AnyArray>()
-            .map_or_else(|_| Vec::new(), |hits| {
-                hits.iter_shared()
-                    .filter_map(|hit| hit.try_to().ok())
-                    .collect()
-            });
+            .map_or_else(
+                |_| Vec::new(),
+                |hits| {
+                    hits.iter_shared()
+                        .filter_map(|hit| hit.try_to().ok())
+                        .collect()
+                },
+            );
     }
     let now = num(rule, "_now") + delta;
     rule.set("_now", &now.to_variant());

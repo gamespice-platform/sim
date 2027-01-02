@@ -185,8 +185,8 @@ pub fn crate_shoot(
         limit("crate_shot_push_min").to(),
         limit("crate_shot_push_max").to(),
     );
-    let mass =
-        f64::from(body.get("mass").try_to_relaxed::<f32>().unwrap_or_default()).clamp(MASS.0, MASS.1);
+    let mass = f64::from(body.get("mass").try_to_relaxed::<f32>().unwrap_or_default())
+        .clamp(MASS.0, MASS.1);
     let impulse = speed(damage) * factor * mass;
     props::hit(
         &mut toys,
@@ -267,14 +267,7 @@ pub fn shoot_toys(game: &mut Gd<Node>, shot: &Fired) {
     let reach = shot.max_range.max(1.0);
     for &direction in &shot.directions {
         if let Some(crates) = crates.as_mut() {
-            crate_shoot(
-                game,
-                crates,
-                shot.origin,
-                direction,
-                reach,
-                shot.damage,
-            );
+            crate_shoot(game, crates, shot.origin, direction, reach, shot.damage);
         }
         if let Some(mut toys) = object(&map, "toys")
             && props::count(&mut toys) > 0

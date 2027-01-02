@@ -117,7 +117,9 @@ impl GSSimHungrySpectate {
             .filter_map(|id| id.try_to().ok())
             .collect();
         ids.sort_unstable();
-        ids.iter().map(|id| GString::from(&id.to_string())).collect()
+        ids.iter()
+            .map(|id| GString::from(&id.to_string()))
+            .collect()
     }
 
     #[func]

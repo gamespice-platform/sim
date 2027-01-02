@@ -122,8 +122,8 @@ fn begin(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, clock: &mut Obj, i
         survival.call("_begin_wave", vslice![index]);
         return;
     }
-    if let Some(mut weapons) = crate::stock::constant(survival, "ZzWeapons")
-        .and_then(|v| as_obj(&v))
+    if let Some(mut weapons) =
+        crate::stock::constant(survival, "ZzWeapons").and_then(|v| as_obj(&v))
     {
         weapons.set("wave", &index.to_variant());
     }

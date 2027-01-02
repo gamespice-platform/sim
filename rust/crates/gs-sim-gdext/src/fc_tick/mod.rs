@@ -53,6 +53,8 @@ mod map_props;
 mod net;
 mod objectives;
 pub(crate) mod paths;
+#[cfg(feature = "volumes")]
+pub(crate) mod places;
 pub(crate) mod player_net;
 #[cfg(all(feature = "players", feature = "events"))]
 pub(crate) mod player_row;
@@ -63,8 +65,6 @@ mod respawn;
 pub(crate) mod rides;
 mod rocket_jump;
 mod roles;
-#[cfg(feature = "volumes")]
-pub(crate) mod places;
 pub(crate) mod roster_passes;
 mod side_bits;
 mod systems;
@@ -144,7 +144,9 @@ pub(crate) fn global(name: &'static str) -> Option<Gd<Object>> {
     let mounts = paths::mounts();
     let known = GLOBALS.with(|all| {
         let all = all.borrow();
-        (all.0 == mounts).then(|| all.1.get(name).cloned()).flatten()
+        (all.0 == mounts)
+            .then(|| all.1.get(name).cloned())
+            .flatten()
     });
     if let Some(known) = known {
         return known;

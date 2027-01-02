@@ -317,7 +317,10 @@ impl GSSimAirdriftNav {
             let (Some(kind), Some(from), Some(to)) = (kind, from, to) else {
                 continue;
             };
-            let Some(weight) = weights.get(kind).and_then(|v| v.try_to_relaxed::<f32>().ok()) else {
+            let Some(weight) = weights
+                .get(kind)
+                .and_then(|v| v.try_to_relaxed::<f32>().ok())
+            else {
                 continue;
             };
             if link_blocked.get(index).is_some_and(|b| b != 0) {

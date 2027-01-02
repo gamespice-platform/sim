@@ -352,7 +352,10 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
         &k.set_disabled,
         &[vid.clone(), arsenal.get(&k.disabled)],
     );
-    let held = arsenal.get(&k.holds_fire).try_to_relaxed::<bool>().unwrap_or(false);
+    let held = arsenal
+        .get(&k.holds_fire)
+        .try_to_relaxed::<bool>()
+        .unwrap_or(false);
     world_call(
         &mut world,
         &k.set_holds_fire,

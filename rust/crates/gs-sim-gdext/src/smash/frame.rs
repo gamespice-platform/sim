@@ -61,10 +61,7 @@ fn replayed(host: &Obj) -> Option<(AnyArray, i64)> {
             .get("players")
             .try_to::<godot::builtin::AnyDictionary>()
             .ok()?;
-        return Some((
-            everybody.values_array(),
-            int(&client, "_killcam_camera"),
-        ));
+        return Some((everybody.values_array(), int(&client, "_killcam_camera")));
     }
     let players = host.get("players_fn").try_to::<Callable>().ok()?;
     if !players.is_valid() {

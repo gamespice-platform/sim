@@ -78,12 +78,18 @@ fn tell_the_world(bridge: &mut Obj, peer_id: i64) {
         if !flag(&npc, "alive") {
             continue;
         }
-        let kind = obj(&npc, "def").map_or(String::new(), |def| def.get("id").stringify().to_string());
+        let kind =
+            obj(&npc, "def").map_or(String::new(), |def| def.get("id").stringify().to_string());
         let place = body
             .clone()
             .try_cast::<Node3D>()
             .map_or(Vector3::ZERO, |body| body.get_global_position());
-        let told = wire::npc_body(int(&identity, "net_id"), &kind, int(&body, "variant"), place);
+        let told = wire::npc_body(
+            int(&identity, "net_id"),
+            &kind,
+            int(&body, "variant"),
+            place,
+        );
         tell(bridge, peer_id, 13, &told);
     }
 
@@ -109,7 +115,9 @@ fn tell_the_world(bridge: &mut Obj, peer_id: i64) {
 
     if let Some(mut lying) = drops(&game) {
         for entry in super::super::list(lying.call("snapshot", &[])) {
-            let state = of(&entry, "state").try_to::<VarDictionary>().unwrap_or_default();
+            let state = of(&entry, "state")
+                .try_to::<VarDictionary>()
+                .unwrap_or_default();
             let told = drop_body(
                 number(&entry, "id") as i64,
                 &state,
@@ -177,11 +185,19 @@ fn tell_the_world(bridge: &mut Obj, peer_id: i64) {
         for (victim, held) in dict(&pins, "pins").iter_shared() {
             let who = StringName::from(victim.stringify().to_string().as_str());
             let npc = npc_net_id(bridge, number(&held, "entity") as i64);
-            tell(bridge, peer_id, 18, &wire::pin_body(session(&who), npc, &said(&held, "kind")));
+            tell(
+                bridge,
+                peer_id,
+                18,
+                &wire::pin_body(session(&who), npc, &said(&held, "kind")),
+            );
         }
     }
 
-    for (index, state) in super::super::list(game.get("objective_states")).iter().enumerate() {
+    for (index, state) in super::super::list(game.get("objective_states"))
+        .iter()
+        .enumerate()
+    {
         let state = state.stringify().to_string();
         if state != "waiting" {
             let told = wire::objective_body(index as i64, super::objective_code(&state));
@@ -261,7 +277,12 @@ fn tell_the_world(bridge: &mut Obj, peer_id: i64) {
 
     if let Some(mut boxes) = obj(&game, "boxes") {
         let summary = crate::zz_rules_box::summary::summary(&mut boxes);
-        tell(bridge, peer_id, 31, &wire::effects_body(summary.iter_shared()));
+        tell(
+            bridge,
+            peer_id,
+            31,
+            &wire::effects_body(summary.iter_shared()),
+        );
     }
 }
 
@@ -302,7 +323,11 @@ fn admit(bridge: &mut Obj, peer_id: i64) {
         return;
     };
     let id = peer_id.to_variant();
-    if !net.call("peers", &[]).call("has", &[id.clone()]).booleanize() {
+    if !net
+        .call("peers", &[])
+        .call("has", &[id.clone()])
+        .booleanize()
+    {
         net.call("add_peer", &[id.clone()]);
     }
 
@@ -351,7 +376,12 @@ fn admit(bridge: &mut Obj, peer_id: i64) {
         if !class.is_empty() {
             let who = StringName::from(who.stringify().to_string().as_str());
             let skin = player.get("class_skin").stringify().to_string();
-            tell(bridge, peer_id, 52, &wire::classed_body(session(&who), &class, &skin));
+            tell(
+                bridge,
+                peer_id,
+                52,
+                &wire::classed_body(session(&who), &class, &skin),
+            );
         }
     }
     if let Some(mut shop) = obj(&game, "shop") {
@@ -434,7 +464,8 @@ impl GSSimZzNetworkNode {
     fn _spectate_step(this: Gd<Self>, peer_id: i64, direction: i64) {
         let mut bridge: Obj = this.upcast();
         let session_id = seat(&bridge, peer_id);
-        let Some(mut spectate) = obj(&bridge, "game").and_then(|game| obj(&game, "spectate")) else {
+        let Some(mut spectate) = obj(&bridge, "game").and_then(|game| obj(&game, "spectate"))
+        else {
             return;
         };
         if session_id == 0 {

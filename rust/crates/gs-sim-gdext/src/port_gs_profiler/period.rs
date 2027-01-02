@@ -71,9 +71,8 @@ impl Times {
                     continue;
                 }
                 let (period, beats) = fit(&gaps, candidate, tolerance);
-                let better = best.is_none_or(|(had, most)| {
-                    beats > most || (beats == most && period > had)
-                });
+                let better =
+                    best.is_none_or(|(had, most)| beats > most || (beats == most && period > had));
                 if beats as i64 >= needed && better {
                     best = Some((period, beats));
                 }
@@ -100,7 +99,11 @@ fn fit(gaps: &[f64], candidate: f64, tolerance: f64) -> (f64, usize) {
         sum += gap;
         periods += whole;
     }
-    let period = if periods > 0.0 { sum / periods } else { candidate };
+    let period = if periods > 0.0 {
+        sum / periods
+    } else {
+        candidate
+    };
     (period, beats)
 }
 

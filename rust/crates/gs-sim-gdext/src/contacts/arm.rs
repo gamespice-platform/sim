@@ -109,7 +109,10 @@ impl Carried {
 
     /// The rounds in reserve for `kind`; the stock arsenal's ammunition is read from its pools.
     fn reserve(&mut self, kind: &Variant, w: &Words) -> i64 {
-        if kind.try_to_relaxed::<StringName>().is_ok_and(|s| s.is_empty()) {
+        if kind
+            .try_to_relaxed::<StringName>()
+            .is_ok_and(|s| s.is_empty())
+        {
             return 0;
         }
         let Some(ammo) = &mut self.ammo else {

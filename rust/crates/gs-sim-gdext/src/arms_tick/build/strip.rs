@@ -69,8 +69,7 @@ fn key(rig: &Rig, mesh: &Gd<Mesh>) -> VarArray {
     {
         varray![
             &StringName::from("not_arm"),
-            rig.get_script()
-                .map_or(0, |s| s.instance_id().to_i64())
+            rig.get_script().map_or(0, |s| s.instance_id().to_i64())
         ]
         .to_variant()
         .hash_u32()

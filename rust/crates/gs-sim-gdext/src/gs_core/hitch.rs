@@ -185,8 +185,10 @@ impl GSSimHitchLogCore {
             None => node.get_class().to_string(),
         };
         let at = ms(self.at.start, usec());
-        self.added
-            .push(GString::from(&format!("{}({kind})@{at:.0}ms", node.get_name())));
+        self.added.push(GString::from(&format!(
+            "{}({kind})@{at:.0}ms",
+            node.get_name()
+        )));
     }
 
     #[func]
@@ -202,7 +204,10 @@ impl GSSimHitchLogCore {
         if self.marks.len() >= MOST_LOGGED {
             return;
         }
-        let said = |key: &str| rec.get(key).map_or_else(String::new, |v| v.stringify().to_string());
+        let said = |key: &str| {
+            rec.get(key)
+                .map_or_else(String::new, |v| v.stringify().to_string())
+        };
         let message: String = said("message").chars().take(48).collect();
         let line = format!("log {}: {message}", said("channel"));
         self.marks.push(GString::from(&line));

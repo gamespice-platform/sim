@@ -10,13 +10,7 @@ fn point(r: &mut Reader) -> Vector3 {
 }
 
 pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
-    static BRIDGE: Stock = Stock::new(
-        "sc_net_bridge.gd",
-        &[
-            "_on_event",
-            "_on_request",
-        ],
-    );
+    static BRIDGE: Stock = Stock::new("sc_net_bridge.gd", &["_on_event", "_on_request"]);
     let Some((mut bridge, request, peer, kind, body)) = io::action(handler, message, &BRIDGE, "sc")
     else {
         return false;

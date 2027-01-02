@@ -728,8 +728,14 @@ impl Look {
         } else {
             VarArray::new().to_variant()
         };
-        let ocular = ocular.try_to::<AnyArray>().unwrap_or_else(|_| crate::any_dict::no_array());
-        let rules = self.numbers().row.try_to::<AnyArray>().unwrap_or_else(|_| crate::any_dict::no_array());
+        let ocular = ocular
+            .try_to::<AnyArray>()
+            .unwrap_or_else(|_| crate::any_dict::no_array());
+        let rules = self
+            .numbers()
+            .row
+            .try_to::<AnyArray>()
+            .unwrap_or_else(|_| crate::any_dict::no_array());
         let can_aim = self.can_aim();
         let scoped = self.has_scope();
         aimer

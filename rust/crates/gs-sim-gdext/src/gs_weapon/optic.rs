@@ -97,8 +97,16 @@ pub(super) fn reveal(source: &Pane) -> Option<Pane> {
     if let Ok(hit) = cache.call("get", vslice![*source]).try_to() {
         return Some(hit);
     }
-    let mut seen = source.duplicate_resource_ex().done_or_null()?.try_cast::<ShaderMaterial>().ok()?;
-    let mut hidden = source.duplicate_resource_ex().done_or_null()?.try_cast::<ShaderMaterial>().ok()?;
+    let mut seen = source
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<ShaderMaterial>()
+        .ok()?;
+    let mut hidden = source
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<ShaderMaterial>()
+        .ok()?;
     seen.set_shader(&shader(&hand_model::constant(OPTICS, "_MARK").to())?);
     hidden.set_shader(&shader(&hand_model::constant(OPTICS, "_HIDDEN").to())?);
     seen.set_render_priority(127);
@@ -147,7 +155,11 @@ fn marker(painted: &Mat) -> Option<Mat> {
     if let Ok(hit) = cache.call("get", vslice![*painted]).try_to() {
         return Some(hit);
     }
-    let mut mat = painted.duplicate_resource_ex().done_or_null()?.try_cast::<StandardMaterial3D>().ok()?;
+    let mut mat = painted
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<StandardMaterial3D>()
+        .ok()?;
     let mut colour = mat.get("albedo_color").to::<Color>();
     colour.a = 0.;
     mat.set_albedo(colour);
@@ -192,9 +204,12 @@ pub(super) fn restyle(root: &Model) {
                         source.clone()
                     }
                 } else {
-                    let Some(mut pane) = pane(Aabb::default(), 0, 0.14)
-                        .and_then(|m| m.duplicate_resource_ex().done_or_null()?.try_cast::<ShaderMaterial>().ok())
-                    else {
+                    let Some(mut pane) = pane(Aabb::default(), 0, 0.14).and_then(|m| {
+                        m.duplicate_resource_ex()
+                            .done_or_null()?
+                            .try_cast::<ShaderMaterial>()
+                            .ok()
+                    }) else {
                         continue;
                     };
                     pane.set("resource_name", &name.to_variant());
@@ -335,7 +350,11 @@ fn paint(mat: &Gd<BaseMaterial3D>) -> f64 {
     let Some(source) = tex.get_image() else {
         return flat;
     };
-    let Some(mut image) = source.duplicate_resource_ex().done_or_null().and_then(|v| v.try_cast::<Image>().ok()) else {
+    let Some(mut image) = source
+        .duplicate_resource_ex()
+        .done_or_null()
+        .and_then(|v| v.try_cast::<Image>().ok())
+    else {
         return flat;
     };
     if image.is_empty() || image.is_compressed() && image.decompress() != godot::global::Error::OK {
@@ -359,7 +378,11 @@ fn toned(mat: &Mat) -> Option<Mat> {
     if let Ok(hit) = cache.call("get", vslice![id]).try_to() {
         return Some(hit);
     }
-    let mut copy = mat.duplicate_resource_ex().done_or_null()?.try_cast::<StandardMaterial3D>().ok()?;
+    let mut copy = mat
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<StandardMaterial3D>()
+        .ok()?;
     let kind = finish::kind(&copy.clone().upcast(), false);
     let kept = if matches!(kind, "" | "mapped") {
         let kept = (0.325 / paint(&copy.clone().upcast()).max(0.001)).clamp(0.5, 1.0);

@@ -69,7 +69,10 @@ fn put_back(free: &mut Array<Gd<Node>>, node: &Gd<Node>) {
 
 /// `GSAudioManager._prewarm_step`: a frame's slice of the players still to be made. Returns how many were.
 pub(crate) fn prewarm_step(manager: &Gd<Node>) -> i64 {
-    let per_frame: i64 = manager.get("_prewarm_per_frame").try_to_relaxed().unwrap_or(0);
+    let per_frame: i64 = manager
+        .get("_prewarm_per_frame")
+        .try_to_relaxed()
+        .unwrap_or(0);
     let Ok(mut sink) = manager.get("sink").try_to::<Gd<RefCounted>>() else {
         return 0;
     };

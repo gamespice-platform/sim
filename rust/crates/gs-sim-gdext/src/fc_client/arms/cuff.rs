@@ -207,7 +207,12 @@ fn weighted(mut arrays: VarArray, sk: &Bones, cuff: i32) -> Option<Gd<ArrayMesh>
 pub(super) fn fit(script: &Gd<Object>, mesh: &Hand, sk: &mut Bones) -> Option<i32> {
     let mut drawn = mesh.clone();
     let source = drawn.get_mesh()?;
-    let mut skin = drawn.get_skin()?.duplicate_resource_ex().done_or_null()?.try_cast::<Skin>().ok()?;
+    let mut skin = drawn
+        .get_skin()?
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<Skin>()
+        .ok()?;
     if source.get_surface_count() != 1 {
         return None;
     }

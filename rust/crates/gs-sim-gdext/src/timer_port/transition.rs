@@ -30,7 +30,11 @@ fn log(level: &str, message: &str, fields: &VarDictionary) {
     if let Some(mut log) = crate::zz_tick::global("GSLog") {
         log.call(
             level,
-            &["timer".to_variant(), message.to_variant(), fields.to_variant()],
+            &[
+                "timer".to_variant(),
+                message.to_variant(),
+                fields.to_variant(),
+            ],
         );
     }
 }
@@ -116,9 +120,12 @@ fn horizontal(velocity: Vector3) -> f64 {
 /// GDScript's `float()` of a start zone's own rule, else the style's.
 fn rule(payload: Option<&AnyDictionary>, key: &str, style: &Obj, fallback: &str) -> f64 {
     match payload.and_then(|payload| payload.get(key)) {
-        Some(value) if value.get_type() == VariantType::STRING => {
-            value.to::<GString>().to_string().trim().parse().unwrap_or(0.)
-        }
+        Some(value) if value.get_type() == VariantType::STRING => value
+            .to::<GString>()
+            .to_string()
+            .trim()
+            .parse()
+            .unwrap_or(0.),
         Some(value) if value.get_type() == VariantType::BOOL => {
             f64::from(u8::from(value.booleanize()))
         }
@@ -153,7 +160,12 @@ fn start_refusal(timer: &Obj, sample: &Obj) -> String {
     if no_vertical && vertical > 0.05 {
         return "Leave the start on the level, not moving up or down.".into();
     }
-    let seconds = rule(payload.as_ref(), "ground_seconds", &style, "start_ground_seconds");
+    let seconds = rule(
+        payload.as_ref(),
+        "ground_seconds",
+        &style,
+        "start_ground_seconds",
+    );
     if seconds > 0. {
         let streak = if flag(sample, "grounded") {
             whole(timer, "_ground_ticks")

@@ -71,8 +71,19 @@ pub(crate) fn add_usec(script: &Gd<Object>, system: &StringName, usec: i64, what
         let now = Time::singleton().get_ticks_usec() as i64;
         trace(system.to_string(), now - usec, usec);
     }
-    let table = |name: &str| script.get(name).try_to::<VarDictionary>().unwrap_or_default();
-    GSSimFrameCost::charge(table("_rows"), table("_what"), system.clone(), usec, what.into());
+    let table = |name: &str| {
+        script
+            .get(name)
+            .try_to::<VarDictionary>()
+            .unwrap_or_default()
+    };
+    GSSimFrameCost::charge(
+        table("_rows"),
+        table("_what"),
+        system.clone(),
+        usec,
+        what.into(),
+    );
 }
 
 /// What one frame reported: its systems, queries and spans, empty while reporting is off.

@@ -7,7 +7,10 @@ use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::prelude::*;
 
-static BRAIN: Stock = Stock::new("gs_bot_brain.gd", &["_row_sync", "row_intent", "_settle", "roam_target"]);
+static BRAIN: Stock = Stock::new(
+    "gs_bot_brain.gd",
+    &["_row_sync", "row_intent", "_settle", "roam_target"],
+);
 const SYNC: u32 = 1;
 const INTENT: u32 = 1 << 1;
 const SETTLE: u32 = 1 << 2;

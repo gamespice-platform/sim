@@ -28,7 +28,8 @@ pub(super) fn finish(root: &Model, paint: bool) {
                 continue;
             };
             let Some(mut copy) = source
-                .duplicate_resource_ex().done_or_null()
+                .duplicate_resource_ex()
+                .done_or_null()
                 .and_then(|m| m.try_cast::<BaseMaterial3D>().ok())
             else {
                 continue;

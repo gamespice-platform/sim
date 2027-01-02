@@ -280,9 +280,7 @@ fn asked(arsenal: &Obj, row: &[i64], ask: &lanes::Ask) -> i64 {
             }
             let mode = row[lanes::MODE];
             let rules = rules(arsenal);
-            if ask.tick >= row[lanes::NEXT_USE]
-                && (mode == rules.auto || mode == rules.hold)
-            {
+            if ask.tick >= row[lanes::NEXT_USE] && (mode == rules.auto || mode == rules.hold) {
                 let reloading = arsenal.get("_reloading").booleanize();
                 let done = arsenal
                     .get("_reload_done_tick")

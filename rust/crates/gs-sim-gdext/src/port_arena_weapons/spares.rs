@@ -15,7 +15,9 @@ fn of(shelf: &Shelf, name: &str) -> VarDictionary {
 }
 
 fn waiting(models: &Variant) -> i64 {
-    models.try_to::<VarArray>().map_or(0, |list| list.len() as i64)
+    models
+        .try_to::<VarArray>()
+        .map_or(0, |list| list.len() as i64)
 }
 
 /// Builds one spare of [param path] when fewer than [param want] wait; true when it built one.
@@ -29,7 +31,14 @@ pub(crate) fn stock(shelf: &mut Shelf, path: &Variant, want: i64) -> bool {
         return false;
     }
     let max = num(&shelf.clone().upcast(), "max_total") as i64;
-    if max > 0 && spares.values_array().iter_shared().map(|v| waiting(&v)).sum::<i64>() >= max {
+    if max > 0
+        && spares
+            .values_array()
+            .iter_shared()
+            .map(|v| waiting(&v))
+            .sum::<i64>()
+            >= max
+    {
         return false;
     }
     let Some(made) = aw_build::cache(path) else {
@@ -78,7 +87,11 @@ fn free_at_quit(shelf: &mut Shelf) {
         return;
     };
     shelf.set("_hooked", &true.to_variant());
-    root.connect_flags("tree_exiting", &shelf.callable("clear"), ConnectFlags::ONE_SHOT);
+    root.connect_flags(
+        "tree_exiting",
+        &shelf.callable("clear"),
+        ConnectFlags::ONE_SHOT,
+    );
 }
 
 /// The shelf's calls from the load cover.

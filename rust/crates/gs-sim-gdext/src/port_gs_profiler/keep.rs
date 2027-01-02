@@ -58,7 +58,9 @@ fn put_phases(entry: &mut VarDictionary, rec: &AnyDictionary) {
 }
 
 fn ms_of(entry: &VarDictionary) -> f64 {
-    entry.get("ms").map_or(0.0, |v| crate::game_frame::float(&v))
+    entry
+        .get("ms")
+        .map_or(0.0, |v| crate::game_frame::float(&v))
 }
 
 /// Keeps a frame the log flagged in `_flagged`, with its costliest tree nodes and systems.
@@ -129,7 +131,10 @@ pub(crate) fn worst(
     let Ok(mut worst) = session.get("_worst").try_to::<Kept>() else {
         return;
     };
-    let keep = session.get("worst_keep").try_to_relaxed::<i64>().unwrap_or(0);
+    let keep = session
+        .get("worst_keep")
+        .try_to_relaxed::<i64>()
+        .unwrap_or(0);
     let keep = usize::try_from(keep).unwrap_or(0);
     let mut monitors = VarDictionary::new();
     if session.get("monitors").booleanize() {

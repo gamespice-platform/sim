@@ -69,7 +69,8 @@ pub(super) fn walk(client: &mut Obj, camera: &mut Gd<Camera3D>, walker: &Gd<Node
     }
     client.set("_orbit", &Vector2::ZERO.to_variant());
     client.set("_orbit_held", &false.to_variant());
-    let Some(state) = obj(&walker.clone().upcast(), "controller").and_then(|ctl| obj(&ctl, "state"))
+    let Some(state) =
+        obj(&walker.clone().upcast(), "controller").and_then(|ctl| obj(&ctl, "state"))
     else {
         return;
     };

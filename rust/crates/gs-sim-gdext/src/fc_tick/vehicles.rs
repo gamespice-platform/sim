@@ -139,11 +139,7 @@ impl GSSimFcTickVehicles {
                 hurt(
                     &mut game,
                     &damage_script,
-                    [
-                        0.to_variant(),
-                        id.to_variant(),
-                        10000.0_f64.to_variant(),
-                    ],
+                    [0.to_variant(), id.to_variant(), 10000.0_f64.to_variant()],
                     &damage_world,
                     None,
                 );
@@ -328,10 +324,8 @@ fn hurt(
         return;
     };
     let [by, to, amount] = by_to_amount;
-    let kind = crate::gs_combat::direct::kind(
-        &mut combat,
-        kind.try_to_relaxed().unwrap_or_default(),
-    );
+    let kind =
+        crate::gs_combat::direct::kind(&mut combat, kind.try_to_relaxed().unwrap_or_default());
     let Some(mut damage) = crate::gs_combat::direct::make(int(&by), int(&to), float(&amount), kind)
     else {
         return;
@@ -394,7 +388,11 @@ fn walk_bots(
         };
         let at = vec3(&bot.get("position"));
         let mut choose = |person: Variant| {
-            !fleet::is_bot(owner, game, person.stringify().to_string().parse().unwrap_or_default())
+            !fleet::is_bot(
+                owner,
+                game,
+                person.stringify().to_string().parse().unwrap_or_default(),
+            )
         };
         if let Ok(vehicles) = vehicles.try_to::<AnyArray>()
             && let Some((vehicle, seat)) =

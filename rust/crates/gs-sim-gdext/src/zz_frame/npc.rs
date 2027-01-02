@@ -1,7 +1,7 @@
 //! Zombie appearance and removal. The native scene owns the visible row and
 //! keeps a falling body after the server's collider is gone.
-use crate::any_dict::AnySet as _;
 use super::{GSSimZzFrame, Obj, floor, node3d, notices, obj, pins};
+use crate::any_dict::AnySet as _;
 use crate::{
     stock::Stock,
     zz::{
@@ -225,7 +225,9 @@ fn leave(world: &mut Obj, key: i64, killed: bool, body: Option<Gd<Node3D>>) {
             old.get_global_position(),
         );
     }
-    let death = old.as_ref().and_then(|old| obj(&old.clone().upcast(), "death"));
+    let death = old
+        .as_ref()
+        .and_then(|old| obj(&old.clone().upcast(), "death"));
     let rules = obj(world, "ragdolls").and_then(|r| obj(&r, "rules"));
     let hide = rules.as_ref().is_some_and(ragdoll::hidden);
     if hide
@@ -332,7 +334,9 @@ impl GSSimZzFrame {
     fn local_npc_added(npc: Obj, client: Obj) {
         let Some(def) = obj(&npc, "def") else { return };
         let body = node3d(&npc, "node");
-        let variant = body.as_ref().map_or(0, |b| int(&b.clone().upcast(), "variant"));
+        let variant = body
+            .as_ref()
+            .map_or(0, |b| int(&b.clone().upcast(), "variant"));
         Self::npc_added(
             int(&npc, "instance_id"),
             def.get("id").to(),

@@ -250,9 +250,17 @@ impl GSSimPlayerRows {
             let own = self.own(&who, &stock);
             let at = crate::fps_state::read::<Vector3>(&state, "position");
             feet.push(at);
-            eyes.push(self.eyes(&who, own, at, crate::fps_state::read(&state, "crouch_fraction")));
+            eyes.push(self.eyes(
+                &who,
+                own,
+                at,
+                crate::fps_state::read(&state, "crouch_fraction"),
+            ));
             aims.push(self.asked(&who, own, &k.aim_direction).unwrap_or_else(|| {
-                aim(read::<f64>(&state, &k.pitch), crate::fps_state::read::<f64>(&state, "yaw"))
+                aim(
+                    read::<f64>(&state, &k.pitch),
+                    crate::fps_state::read::<f64>(&state, "yaw"),
+                )
             }));
         }
 
@@ -272,7 +280,9 @@ impl GSSimPlayerRows {
             }
             slots.push(slot as i32);
             at.push(crate::fps_state::read::<Vector3>(&state, "position"));
-            low.push(u8::from(crate::fps_state::read::<f64>(&state, "crouch_fraction") > 0.5));
+            low.push(u8::from(
+                crate::fps_state::read::<f64>(&state, "crouch_fraction") > 0.5,
+            ));
         }
         varray![&feet, &eyes, &aims, &slots, &at, &low]
     }

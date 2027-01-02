@@ -134,10 +134,7 @@ fn fire(cannon: &mut Obj, elapsed: f64, active: &Obj) -> i64 {
     }
     if sent > 0 {
         let shots_fired = (int(cannon, "shots_fired") + 1).to_variant();
-        cannon.set(
-            "shots_fired",
-            &shots_fired,
-        );
+        cannon.set("shots_fired", &shots_fired);
     }
     sent
 }
@@ -325,10 +322,7 @@ fn put(
         .to::<VarDictionary>()
         .set(&prop.get("instance_id"), 0.0);
     let props_launched = (int(cannon, "props_launched") + 1).to_variant();
-    cannon.set(
-        "props_launched",
-        &props_launched,
-    );
+    cannon.set("props_launched", &props_launched);
     cannon.emit_signal("launched", vslice![id, from, velocity, tier]);
     Some(prop)
 }

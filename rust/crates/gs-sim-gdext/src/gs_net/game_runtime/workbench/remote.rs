@@ -756,7 +756,9 @@ impl GSSimWorkbenchRemote {
         uid: GString,
         why: GString,
         tag: GString,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] extra: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] extra: crate::any_dict::Opt<
+            VarDictionary,
+        >,
     ) -> Option<Obj> {
         let _entered = crate::stock::entered(&this, "_refuse");
         refuse(

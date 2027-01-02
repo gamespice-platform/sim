@@ -218,8 +218,7 @@ impl<'a> Plan<'a> {
         let seat = self.t1("seat");
         if self.zee {
             let own_out = varray![self.t0("grab"), seat].to_variant();
-            self.seq
-                .set("own_out", &own_out);
+            self.seq.set("own_out", &own_out);
             let old = if self.empty {
                 varray![&varray![start, end + 0.08, "fall", well, 0i64]]
             } else {
@@ -249,7 +248,10 @@ impl<'a> Plan<'a> {
             };
             self.magazine_prop(
                 part.clone(),
-                varray![&varray![start, end, "from", well, 0i64, zero, rock], &second],
+                varray![
+                    &varray![start, end, "from", well, 0i64, zero, rock],
+                    &second
+                ],
             );
         }
         let show = rock

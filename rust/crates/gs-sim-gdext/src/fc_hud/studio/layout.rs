@@ -84,11 +84,9 @@ fn fit(
     };
     let dist = cam.get_position().distance_to(view.get("_focus").to());
     let per_px = 2. * dist * (cam.get_fov().to_radians() * 0.5).tan() / size.y.max(1.);
-    let lift = (num(view, "_lift") + (desired - middle) as f64 * per_px as f64 * blend).to_variant();
-    view.set(
-        "_lift",
-        &lift,
-    );
+    let lift =
+        (num(view, "_lift") + (desired - middle) as f64 * per_px as f64 * blend).to_variant();
+    view.set("_lift", &lift);
 }
 pub(super) fn place(view: &mut Obj, size: Vector2, k: f64) {
     let Some(mut cam) = obj(view, "_camera").and_then(|n| n.try_cast::<Camera3D>().ok()) else {

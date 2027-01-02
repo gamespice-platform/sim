@@ -40,7 +40,10 @@ const TOY_CARRY: u32 = 2 | 4;
 /// How fast a toy turns: its row in the swings, or its own variable when it swings itself.
 fn spin_of(toy: &Gd<Object>) -> Vector3 {
     let row = toy.get("_row").try_to::<i64>().unwrap_or(-1);
-    match toy.get("_swings").try_to::<Gd<crate::toy_swings::GSSimToySwings>>() {
+    match toy
+        .get("_swings")
+        .try_to::<Gd<crate::toy_swings::GSSimToySwings>>()
+    {
         Ok(swings) if row >= 0 => swings.bind().spin_of(row),
         _ => super::vector(toy, "_spin"),
     }
@@ -175,14 +178,20 @@ fn toy_launch(toy: &Gd<Object>, feet: Vector3, velocity: Vector3) -> Option<Vect
 /// `GSPropBodyBox.launch_for`: the throw and which toy's.
 fn launch(toys: &Gd<Object>, feet: Vector3, velocity: Vector3) -> Option<(Vector3, i64)> {
     let all = toys.get("toys").try_to::<AnyArray>().ok()?;
-    let listed = toys.get("_launchers_of").try_to_relaxed::<i64>().unwrap_or(-1);
+    let listed = toys
+        .get("_launchers_of")
+        .try_to_relaxed::<i64>()
+        .unwrap_or(-1);
     // The box makes its list of launchers in its own script when the toys changed: once a map.
     if BOX.own(toys) & BOX_LAUNCH != 0 || usize::try_from(listed).ok() != Some(all.len()) {
         let out = toys
             .clone()
             .call("launch_for", &[feet.to_variant(), velocity.to_variant()]);
         let index = out.try_to::<AnyDictionary>().ok()?.get("index")?;
-        return Some((answered(&out, "velocity")?, index.try_to_relaxed().unwrap_or(-1)));
+        return Some((
+            answered(&out, "velocity")?,
+            index.try_to_relaxed().unwrap_or(-1),
+        ));
     }
     if !child(toys, "rules").is_some_and(|rules| flag(&rules, "enabled")) {
         return None;

@@ -62,10 +62,7 @@ fn advance(node: &mut Gd<Node>) {
             node.set_process(false);
             if flag(&owner, "_trace_load") {
                 let trace_left = whole(&owner, "_trace_left").min(1).to_variant();
-                owner.set(
-                    "_trace_left",
-                    &trace_left,
-                );
+                owner.set("_trace_left", &trace_left);
             }
             owner.call_deferred(
                 "_report_settle",
@@ -181,7 +178,11 @@ fn drawn(owner: &mut Obj) {
             format!(" ({})", sources.join(", "))
         }
     );
-    mark(&script, "drawn", GString::from(detail.as_str()).to_variant());
+    mark(
+        &script,
+        "drawn",
+        GString::from(detail.as_str()).to_variant(),
+    );
     owner.set("_drawn_pipelines", &pipelines.to_variant());
     owner.set("_drawn_by_source", &by_source.to_variant());
     owner.set("_drawn_texture_kb", &texture_kb.to_variant());
@@ -190,7 +191,10 @@ fn drawn(owner: &mut Obj) {
     let since = (now - whole(owner, "_drawn_usec")) / 1000;
     let warm = list(owner, "_warm_new");
     if !warm.is_empty() && since >= WARM_ITEM_MARK_MS {
-        let names: Vec<String> = warm.iter_shared().map(|n| n.stringify().to_string()).collect();
+        let names: Vec<String> = warm
+            .iter_shared()
+            .map(|n| n.stringify().to_string())
+            .collect();
         let label = format!("warm drew {}: {since} ms", names.join(", "));
         mark(&script, &label, Variant::nil());
     }

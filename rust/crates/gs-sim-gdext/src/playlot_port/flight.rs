@@ -183,10 +183,7 @@ impl Tick {
             row.position = to;
             return false;
         };
-        if let Some(at) = hit
-            .get("position")
-            .and_then(|v| v.try_to::<Vector3>().ok())
-        {
+        if let Some(at) = hit.get("position").and_then(|v| v.try_to::<Vector3>().ok()) {
             row.position = at;
         }
         if !self.authority {

@@ -176,7 +176,10 @@ impl GSSimBodyQueries {
             motor.call("set_mode", &[state.to_variant(), id.to_variant()]);
             return;
         }
-        let now = state.get("mode").try_to_relaxed::<i64>().unwrap_or_default();
+        let now = state
+            .get("mode")
+            .try_to_relaxed::<i64>()
+            .unwrap_or_default();
         if now == id {
             return;
         }
@@ -277,7 +280,11 @@ impl GSSimBodyQueries {
         write(&mut hit, &k.normal, v3(1));
         write(&mut hit, &k.point, v3(4));
         write(&mut hit, &k.depth, a[7]);
-        write(&mut hit, &k.collider_id, a[8] as i64 | ((a[9] as i64) << 32));
+        write(
+            &mut hit,
+            &k.collider_id,
+            a[8] as i64 | ((a[9] as i64) << 32),
+        );
         hit
     }
 
@@ -289,7 +296,13 @@ impl GSSimBodyQueries {
     }
 
     /// `stock`: the stock script asks, so its own function is not called again.
-    fn sweep_at(&self, body: &mut Obj, stock: bool, c: Capsule, motion: Vector3) -> PackedFloat64Array {
+    fn sweep_at(
+        &self,
+        body: &mut Obj,
+        stock: bool,
+        c: Capsule,
+        motion: Vector3,
+    ) -> PackedFloat64Array {
         let k = &self.keys;
         let (kind, own) = bodies::kind(body);
         if !stock && own & bodies::SWEEP != 0 {
@@ -301,7 +314,11 @@ impl GSSimBodyQueries {
                 return PackedFloat64Array::new();
             };
             let (cm, pm) = self.masks(body);
-            let since = if kind == Kind::Physics { self.since() } else { 0 };
+            let since = if kind == Kind::Physics {
+                self.since()
+            } else {
+                0
+            };
             let mut native = native.bind_mut();
             let before = native.query_count();
             let hit = native.sweep(c.at, motion, c.height, c.radius, cm, pm);
@@ -365,7 +382,11 @@ impl GSSimBodyQueries {
             return PackedFloat64Array::new();
         };
         let (cm, pm) = self.masks(body);
-        let since = if kind == Kind::Physics { self.since() } else { 0 };
+        let since = if kind == Kind::Physics {
+            self.since()
+        } else {
+            0
+        };
         let mut native = native.bind_mut();
         let before = native.query_count();
         let hit = native.rest_contact(c.at, c.height, c.radius, cm, pm);
@@ -390,18 +411,16 @@ impl GSSimBodyQueries {
             return self.overlaps_at(&mut inner, false, c);
         }
         let (cm, pm) = self.masks(body);
-        bodies::native_of(body, kind, own).is_some_and(|mut native| {
-            native
-                .bind_mut()
-                .overlaps(c.at, c.height, c.radius, cm, pm)
-        })
+        bodies::native_of(body, kind, own)
+            .is_some_and(|mut native| native.bind_mut().overlaps(c.at, c.height, c.radius, cm, pm))
     }
 
     /// Through the shared hull world: who stands where, without gathering a box list. Empty when it has no answer.
     fn slide_world(&self, body: &mut Obj, s: Slide) -> PackedFloat64Array {
         let k = &self.keys;
         let (kind, own) = bodies::kind(body);
-        if !matches!(kind, Kind::Physics | Kind::Flat) || own & (bodies::SLIDE | bodies::SYNC) != 0 {
+        if !matches!(kind, Kind::Physics | Kind::Flat) || own & (bodies::SLIDE | bodies::SYNC) != 0
+        {
             return PackedFloat64Array::new();
         }
         let world = body.get(&k._hull_world);
@@ -420,7 +439,15 @@ impl GSSimBodyQueries {
         let (cm, pm) = self.masks(body);
         self.slid(body, kind, &mut native, |native| {
             native.move_slide_world(
-                s.from, s.velocity, s.motion, s.height, s.mode, s.flag, s.tun.clone(), cm, pm,
+                s.from,
+                s.velocity,
+                s.motion,
+                s.height,
+                s.mode,
+                s.flag,
+                s.tun.clone(),
+                cm,
+                pm,
             )
         })
     }
@@ -442,14 +469,24 @@ impl GSSimBodyQueries {
         let asked = native.query_count() - before;
         drop(native);
         if !out.is_empty() {
-            let count = if physics { &k.native_slides } else { &k.native_ticks };
+            let count = if physics {
+                &k.native_slides
+            } else {
+                &k.native_ticks
+            };
             bump(body, count, 1);
         }
         self.charge(body, &k.q_slide, since, asked);
         out
     }
 
-    fn slide_at(&self, body: &mut Obj, stock: bool, s: Slide, hulls: Option<VarArray>) -> PackedFloat64Array {
+    fn slide_at(
+        &self,
+        body: &mut Obj,
+        stock: bool,
+        s: Slide,
+        hulls: Option<VarArray>,
+    ) -> PackedFloat64Array {
         let k = &self.keys;
         let (kind, own) = bodies::kind(body);
         if !stock && own & bodies::SLIDE != 0 {
@@ -482,7 +519,17 @@ impl GSSimBodyQueries {
             let hulls = hulls.unwrap_or_default();
             return self.slid(body, kind, &mut native, |native| {
                 native.move_slide(
-                    s.from, s.velocity, s.motion, s.height, s.mode, s.flag, s.tun.clone(), has, hulls, cm, pm,
+                    s.from,
+                    s.velocity,
+                    s.motion,
+                    s.height,
+                    s.mode,
+                    s.flag,
+                    s.tun.clone(),
+                    has,
+                    hulls,
+                    cm,
+                    pm,
                 )
             });
         }

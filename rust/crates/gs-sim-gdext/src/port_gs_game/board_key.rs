@@ -14,7 +14,8 @@ impl GSSimBoardKey {
     #[func]
     fn platform_key(session: Variant, server: i64) -> GString {
         crate::calls::hit("GSSimBoardKey.platform_key");
-        let server = InstanceId::try_from_i64(server).and_then(|id| Gd::<Object>::try_from_instance_id(id).ok());
+        let server = InstanceId::try_from_i64(server)
+            .and_then(|id| Gd::<Object>::try_from_instance_id(id).ok());
         let (Some(server), Ok(session)) = (server, session.try_to::<Gd<Object>>()) else {
             return GString::new();
         };
@@ -31,6 +32,9 @@ impl GSSimBoardKey {
                 return key.stringify();
             }
         }
-        GString::from(&format!("local:{}", userid.try_to::<i64>().unwrap_or_default()))
+        GString::from(&format!(
+            "local:{}",
+            userid.try_to::<i64>().unwrap_or_default()
+        ))
     }
 }

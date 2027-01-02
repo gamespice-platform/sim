@@ -174,7 +174,13 @@ fn read_movement(r: &mut Reader) -> Vector3 {
     }
 }
 
-pub(super) fn hello(player: i64, rate: i64, tick: i64, map: &str, speed: Vector3) -> PackedByteArray {
+pub(super) fn hello(
+    player: i64,
+    rate: i64,
+    tick: i64,
+    map: &str,
+    speed: Vector3,
+) -> PackedByteArray {
     let mut w = Writer::new();
     w.write_varint(player);
     w.write_bits(rate, 9);
@@ -237,7 +243,12 @@ pub(super) fn buy(item: &str) -> PackedByteArray {
     packed(w)
 }
 
-pub(super) fn selection(net: i64, name: &str, settings: &Variant, refused: &str) -> PackedByteArray {
+pub(super) fn selection(
+    net: i64,
+    name: &str,
+    settings: &Variant,
+    refused: &str,
+) -> PackedByteArray {
     let mut w = Writer::new();
     w.write_varint(net.max(0));
     write_text(&mut w, name, 64);
@@ -249,7 +260,11 @@ pub(super) fn selection(net: i64, name: &str, settings: &Variant, refused: &str)
 pub(super) fn addon(name: &str, body: &VarDictionary) -> PackedByteArray {
     let mut w = Writer::new();
     write_text(&mut w, name, 48);
-    write_text(&mut w, &Json::stringify(&body.to_variant()).to_string(), 900);
+    write_text(
+        &mut w,
+        &Json::stringify(&body.to_variant()).to_string(),
+        900,
+    );
     packed(w)
 }
 
@@ -272,10 +287,7 @@ pub(super) fn builds(list: &AnyArray) -> PackedByteArray {
 
 /// A launch after its sub-kind: the serial, a `GSWeaponSpawn` made with `factory`, the owner.
 /// Damage is not sent: a client's copy hurts nobody.
-pub(super) fn read_launch(
-    factory: Option<Obj>,
-    r: &mut Reader,
-) -> (i64, Option<Obj>, StringName) {
+pub(super) fn read_launch(factory: Option<Obj>, r: &mut Reader) -> (i64, Option<Obj>, StringName) {
     let serial = r.read_varint();
     let id = StringName::from(&text(r, 64));
     let owner = StringName::from(&text(r, 64));
@@ -378,7 +390,13 @@ impl GSSimPlaylotEvents {
         map_id: StringName,
         #[opt(default = Vector3::new(7.0, 1.15, 20.0))] movement: Vector3,
     ) -> PackedByteArray {
-        hello(player_id, tick_rate, server_tick, &map_id.to_string(), movement)
+        hello(
+            player_id,
+            tick_rate,
+            server_tick,
+            &map_id.to_string(),
+            movement,
+        )
     }
 
     #[func]
@@ -927,7 +945,10 @@ impl GSSimPlaylotEvents {
 
     #[func]
     fn read_shatter(r: Bits) -> VarDictionary {
-        read(r, |r| vdict! { "at" => pos(r), "material" => r.read_bits(3) })
+        read(
+            r,
+            |r| vdict! { "at" => pos(r), "material" => r.read_bits(3) },
+        )
     }
 
     #[func]

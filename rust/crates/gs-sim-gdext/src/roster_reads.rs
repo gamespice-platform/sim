@@ -106,7 +106,10 @@ impl Lag {
                     .try_cast::<crate::unlag::GSSimUnlagRing>()
                     .ok()?;
                 let mut world = world.bind_mut();
-                let coarse = game.get("HULL_NEAR_SQ").try_to_relaxed::<f64>().unwrap_or(144.0);
+                let coarse = game
+                    .get("HULL_NEAR_SQ")
+                    .try_to_relaxed::<f64>()
+                    .unwrap_or(144.0);
                 world.name_ring(ring, coarse);
                 world.set_wire(&wire);
                 Some((bridge, tick))
@@ -358,7 +361,8 @@ impl GSSimRosterReads {
                     .and_then(|d| d.get(&self.k.position))
                     .and_then(|v| v.try_to::<Vector3>().ok()),
             };
-            self.ids.push(id.try_to_relaxed::<i64>().unwrap_or(0) as i32);
+            self.ids
+                .push(id.try_to_relaxed::<i64>().unwrap_or(0) as i32);
             self.at.push(at.unwrap_or(Vector3::ZERO));
         }
         PackedInt32Array::from(&self.ids[..])

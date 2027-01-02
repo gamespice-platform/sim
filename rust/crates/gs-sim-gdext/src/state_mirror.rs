@@ -201,7 +201,9 @@ impl StateMirror {
 
     /// Nothing moved: the tick, and the body where the state already is.
     fn stay(&self, behaviour: &mut Gd<Object>, tick: &Variant) -> Option<()> {
-        let position: Vector3 = crate::fps_state::get(&self.state, "position").try_to().ok()?;
+        let position: Vector3 = crate::fps_state::get(&self.state, "position")
+            .try_to()
+            .ok()?;
         if !self.tick_prop.is_empty() {
             behaviour.set(&self.tick_prop, tick);
         }

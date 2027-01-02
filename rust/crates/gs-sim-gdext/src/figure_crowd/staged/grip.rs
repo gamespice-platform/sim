@@ -129,9 +129,7 @@ pub(super) fn support(k: &Kit, f: &Script, regrip: Option<f64>) -> bool {
     let Some(aim) = aim(k, f, regrip.unwrap_or(1.0), false) else {
         return false;
     };
-    if regrip.is_some()
-        && (aim.reach <= 0.0 || !(aim.given.is_finite() || aim.grip.is_finite()))
-    {
+    if regrip.is_some() && (aim.reach <= 0.0 || !(aim.given.is_finite() || aim.grip.is_finite())) {
         return false;
     }
     if aim.keep {

@@ -1,6 +1,6 @@
 //! Loot on the floor: add, price, move and collect on both the local and remote paths.
-use crate::any_dict::AnySet as _;
 use super::{GSSimZzFrame, Obj, obj};
+use crate::any_dict::AnySet as _;
 use crate::{stock::Stock, zz::scene::GSSimZombieScene, zz_asks::dict};
 use godot::classes::{
     BoxMesh, Label3D, MeshInstance3D, Node3D, OmniLight3D, PackedScene, StandardMaterial3D, Time,

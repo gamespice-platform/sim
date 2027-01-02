@@ -396,7 +396,9 @@ impl GSSimSecurityManager {
         event_name: StringName,
         session: Option<Obj>,
         #[opt(default = 1.0)] weight: f64,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] detail: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] detail: crate::any_dict::Opt<
+            VarDictionary,
+        >,
     ) {
         let mut manager = this.upcast::<Object>();
         let Some(session) = session else { return };
@@ -424,7 +426,9 @@ impl GSSimSecurityManager {
         event_name: StringName,
         address: GString,
         #[opt(default = 1.0)] weight: f64,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] detail: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] detail: crate::any_dict::Opt<
+            VarDictionary,
+        >,
     ) {
         let mut manager = this.upcast::<Object>();
         let Some(mut event) = make(&event_name, &subject::address(&address), weight, &detail.0)

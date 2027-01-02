@@ -42,7 +42,10 @@ impl GSSimReticle {
         let Some(overlay) = self.base().get_parent() else {
             return;
         };
-        let id = overlay.get("_down_view").try_to_relaxed::<i64>().unwrap_or(0);
+        let id = overlay
+            .get("_down_view")
+            .try_to_relaxed::<i64>()
+            .unwrap_or(0);
         if id == 0 {
             return;
         }

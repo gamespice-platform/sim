@@ -54,7 +54,7 @@ names!(Keys {
     state,
     touch = "_touch",
     vehicles,
-    
+
 });
 
 thread_local! {

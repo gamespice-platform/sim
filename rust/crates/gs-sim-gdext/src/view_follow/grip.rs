@@ -5,10 +5,7 @@ use crate::stock::Stock;
 use godot::classes::{Geometry2D, Node3D};
 use godot::prelude::*;
 type Obj = Gd<Object>;
-static MODEL: Stock = Stock::new(
-    "aw_view_model_core.gd",
-    &["art_hand_grip", "art_clear_box"],
-);
+static MODEL: Stock = Stock::new("aw_view_model_core.gd", &["art_hand_grip", "art_clear_box"]);
 static HAND: Stock = Stock::new("gs_player_view_arms_state.gd", &["hand_life_size"]);
 const INDEX: Vector3 = Vector3::new(0.042, 0.025, 0.021);
 fn tooth(name: &str) -> StringName {

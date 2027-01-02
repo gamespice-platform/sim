@@ -302,10 +302,7 @@ fn handle(menu: &mut Obj, event: Gd<InputEvent>) -> bool {
             }
         }
         // A picker still here had Escape or its own toggle key pressed, and both close it.
-        if escape
-            || field == "picker"
-            || (field == "help" && action(menu, &event, "help_action"))
-        {
+        if escape || field == "picker" || (field == "help" && action(menu, &event, "help_action")) {
             match field {
                 "team_screen" | "loadout_screen" => {
                     controls::close(&mut panel, field == "team_screen")

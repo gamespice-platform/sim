@@ -49,9 +49,19 @@ const SLOWEST: f64 = 0.05;
 use crate::game_frame::rows_ready;
 
 fn rows_tick(rows: &mut Gd<Object>, tick: i64, delta: f64) {
-    #[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]
+    #[cfg(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "hull_view"
+    ))]
     crate::roster_lanes::stock_rows::tick(rows, tick, delta);
-    #[cfg(not(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view")))]
+    #[cfg(not(all(
+        feature = "motor",
+        feature = "players",
+        feature = "events",
+        feature = "hull_view"
+    )))]
     rows.call("tick", &[tick.to_variant(), delta.to_variant()]);
 }
 

@@ -72,10 +72,8 @@ fn kind(
     }
     if mask != 0
         && let Some(mut space) = space
-        && let Some(mut ray) = PhysicsRayQueryParameters3D::create(
-            eye,
-            hull.feet + Vector3::UP * (hull.height * 0.5),
-        )
+        && let Some(mut ray) =
+            PhysicsRayQueryParameters3D::create(eye, hull.feet + Vector3::UP * (hull.height * 0.5))
     {
         ray.set_collision_mask(mask as u32);
         if !space.intersect_ray(&ray).is_empty() {
@@ -210,15 +208,18 @@ impl GSSimPhTouch {
         let read = |hull: &VarDictionary, key: &str| {
             crate::game_frame::float(&hull.get(key).unwrap_or_default()) as f32
         };
-        let rows = hulls.iter_shared().map(|row| crate::any_dict::element(&row)).map(|hull| Hull {
-            feet: hull
-                .get("feet")
-                .and_then(|feet| feet.try_to().ok())
-                .unwrap_or_default(),
-            height: read(&hull, "height"),
-            radius: read(&hull, "radius"),
-            friend: hull.get("friend").is_some_and(|friend| friend.booleanize()),
-        });
+        let rows = hulls
+            .iter_shared()
+            .map(|row| crate::any_dict::element(&row))
+            .map(|hull| Hull {
+                feet: hull
+                    .get("feet")
+                    .and_then(|feet| feet.try_to().ok())
+                    .unwrap_or_default(),
+                height: read(&hull, "height"),
+                radius: read(&hull, "radius"),
+                friend: hull.get("friend").is_some_and(|friend| friend.booleanize()),
+            });
         kind(eye, forward, rows, space, mask)
     }
 }

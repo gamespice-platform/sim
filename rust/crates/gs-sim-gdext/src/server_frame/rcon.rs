@@ -266,7 +266,9 @@ fn add(out: &mut Obj, packet: PackedByteArray) {
 }
 fn write(out: &mut Obj, tcp: &mut Gd<StreamPeerTcp>, limit: i64, address: &GString) -> bool {
     if OUTBOX.own(out) & 1 != 0 {
-        return out.call("flush", vslice![*tcp, limit, *address]).booleanize();
+        return out
+            .call("flush", vslice![*tcp, limit, *address])
+            .booleanize();
     }
     let bytes = out.get("_pending").to::<PackedByteArray>();
     if bytes.is_empty() {

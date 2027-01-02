@@ -17,8 +17,7 @@ static TRANSPORT: Stock = Stock::new("gs_map_state_transport.gd", &["send"]);
 
 /// The native queue behind `send`, when it is the stock transport's own `send` and nothing overrides it.
 pub(super) fn queue_of(send: &Callable) -> Option<Gd<GSSimMapStateTransport>> {
-    if send.method_name() != Some(StringName::from("send"))
-        || send.get_bound_arguments_count() != 0
+    if send.method_name() != Some(StringName::from("send")) || send.get_bound_arguments_count() != 0
     {
         return None;
     }

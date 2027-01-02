@@ -202,10 +202,7 @@ pub(super) fn roster(
     walk.set("_busy", &false.to_variant());
     for (name, at) in [("native_rows", 1), ("script_rows", 11)] {
         let raised = (num(rows, name) + told.get(at).unwrap_or_default()).to_variant();
-        rows.set(
-            name,
-            &raised,
-        );
+        rows.set(name, &raised);
     }
     Some(gathered)
 }

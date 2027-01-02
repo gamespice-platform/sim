@@ -76,7 +76,11 @@ fn replicate(
     let answer = result.try_to::<Obj>().ok();
     if !answer.as_ref().is_some_and(|r| flag(r, "ok")) {
         let error = answer.map_or_else(GString::new, |r| r.get("error").stringify());
-        warn(bridge, "could not replicate a body", vdict! {"error" => &error});
+        warn(
+            bridge,
+            "could not replicate a body",
+            vdict! {"error" => &error},
+        );
         return None;
     }
     let id = identity.get("net_id").to::<i64>();

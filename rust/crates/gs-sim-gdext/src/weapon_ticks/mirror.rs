@@ -158,7 +158,10 @@ pub(crate) fn snapshot(host: &mut Obj) -> Array<VarDictionary> {
             0.
         };
         // A freed body has no place to report; the rest of the drops still go out.
-        let Some(body) = row.get("body").and_then(|body| body.try_to::<Gd<Node3D>>().ok()) else {
+        let Some(body) = row
+            .get("body")
+            .and_then(|body| body.try_to::<Gd<Node3D>>().ok())
+        else {
             continue;
         };
         result.push(&vdict!{"id"=>id,"state"=>&row.at("state"),"at"=>body.get_global_transform(),"rest"=>&row.at("rest"),"team"=>&row.at("team"),"life"=>remaining});

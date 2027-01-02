@@ -1,7 +1,7 @@
 //! A loadout picture needs one render after its model scene becomes available.
-use godot::builtin::math::ApproxEq;
 use super::*;
 use crate::gs_weapon::model_cache;
+use godot::builtin::math::ApproxEq;
 use godot::classes::{
     Camera3D, DirectionalLight3D, DisplayServer, Environment, Os, RenderingServer, ResourceLoader,
     Script, WorldEnvironment, resource_loader::ThreadLoadStatus,

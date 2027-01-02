@@ -158,8 +158,7 @@ impl GSSimZombieBrains {
             let (Ok(id), Ok(facts)) = (
                 id.try_to_relaxed::<StringName>(),
                 facts.try_to::<AnyDictionary>(),
-            )
-            else {
+            ) else {
                 continue;
             };
             let is = |name: &str| facts.get(name).is_some_and(|value| value.booleanize());

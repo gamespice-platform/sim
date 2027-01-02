@@ -46,10 +46,16 @@ fn title(client: InstanceId, id: &Variant) -> GString {
         .and_then(|arsenal| obj(&arsenal, "catalogue"))
         .and_then(|mut all| all.call("get_def", &[id.clone()]).try_to::<Obj>().ok());
     match def {
-        Some(mut def) if !DEF.extends(&def) || DEF.own(&def) != 0 => def.call("name_or_id", &[]).stringify(),
+        Some(mut def) if !DEF.extends(&def) || DEF.own(&def) != 0 => {
+            def.call("name_or_id", &[]).stringify()
+        }
         Some(def) => {
             let shown = def.get("display_name").stringify();
-            if shown.is_empty() { def.get("id").stringify() } else { shown }
+            if shown.is_empty() {
+                def.get("id").stringify()
+            } else {
+                shown
+            }
         }
         None => id.stringify(),
     }

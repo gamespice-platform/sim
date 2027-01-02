@@ -159,7 +159,10 @@ impl Voices {
             return desk.bind().shape(handle, scale, 1.0);
         }
         let args = [handle.to_variant(), scale.to_variant()];
-        self.manager.call("shape", &args).try_to_relaxed().unwrap_or(false)
+        self.manager
+            .call("shape", &args)
+            .try_to_relaxed()
+            .unwrap_or(false)
     }
 
     fn playing(&mut self, handle: i64) -> bool {
@@ -323,7 +326,13 @@ impl GSSimAmbience {
         let mood = moods
             .get(&current)
             .and_then(|m| m.try_to::<Gd<Object>>().ok());
-        mood.is_some_and(|m| m.get(&n.beds).call("size", &[]).try_to_relaxed().unwrap_or(0) > 0)
+        mood.is_some_and(|m| {
+            m.get(&n.beds)
+                .call("size", &[])
+                .try_to_relaxed()
+                .unwrap_or(0)
+                > 0
+        })
     }
 
     fn shot_due(&self, layer: &Gd<Object>, clock: f64) -> bool {

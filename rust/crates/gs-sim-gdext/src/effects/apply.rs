@@ -110,10 +110,7 @@ fn strip(
         }
         instances.remove(i);
         taken += 1;
-        manager.emit_signal(
-            "removed",
-            vslice![entity, aggregate::id(&inst), *reason],
-        );
+        manager.emit_signal("removed", vslice![entity, aggregate::id(&inst), *reason]);
     }
     taken
 }

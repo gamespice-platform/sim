@@ -1,6 +1,8 @@
 //! Who and what is in the bowl, on the wire: READY and HELLO, the players, the crates and buses, the bowl and its toys.
 //! An identity is registered after its behaviour, and leaves the registry before its node goes.
-use super::wire::{self, ASK, BOWL, CHAT, CLOCK, HELLO, JOIN, LEAVE, NOTICE, PROP, PROP_GONE, TEAM, TOYS};
+use super::wire::{
+    self, ASK, BOWL, CHAT, CLOCK, HELLO, JOIN, LEAVE, NOTICE, PROP, PROP_GONE, TEAM, TOYS,
+};
 use super::{BRIDGE, CHANNEL, GSSimBusesNet, clock};
 use crate::{
     body_mirror::pull_one,
@@ -125,7 +127,13 @@ fn release(bridge: &Obj, session: i64) {
     }
 }
 /// A crate's or a bus's behaviour and identity on its body, registered under `id`.
-fn embody(bridge: &Obj, body: &Gd<Node3D>, vehicle: Option<&Obj>, bus: bool, id: i64) -> Result<(i64, Obj), GString> {
+fn embody(
+    bridge: &Obj,
+    body: &Gd<Node3D>,
+    vehicle: Option<&Obj>,
+    bus: bool,
+    id: i64,
+) -> Result<(i64, Obj), GString> {
     let lost = || GString::from("not built");
     let mut node = body.clone().upcast::<Node>();
     let kind = if bus { "BfhBusNet" } else { "BfhPropNet" };
@@ -185,9 +193,7 @@ fn join(bridge: &Obj, game: &Obj, session: i64) -> PackedByteArray {
     else {
         return PackedByteArray::new();
     };
-    let side = game
-        .clone()
-        .call("team_of", &[player.get("player_id")]);
+    let side = game.clone().call("team_of", &[player.get("player_id")]);
     let avatar = obj(&player, "avatar").map_or_else(GString::new, |mut avatar| {
         Json::stringify(&avatar.call("to_dict", &[]))
     });
@@ -247,7 +253,12 @@ pub(super) fn admit(bridge: &mut Obj, peer: i64) {
         let bus = BUS.extends(&behaviour);
         let at = behaviour.call("replicated_position", &[]);
         let kind = kind_of(&game, &behaviour, bus);
-        tell(bridge, peer, PROP, &wire::write(PROP, vslice![id, kind, at, bus]));
+        tell(
+            bridge,
+            peer,
+            PROP,
+            &wire::write(PROP, vslice![id, kind, at, bus]),
+        );
     }
     let body = if BRIDGE.own(bridge) & 4 == 0 {
         clock(&mut game)
@@ -268,13 +279,21 @@ fn forget(bridge: &Obj, key: &str, reason: &Variant) {
     };
     hall::table(bridge, "_bodies").remove(id);
     unregister(bridge, id);
-    broadcast(bridge, PROP_GONE, &wire::write(PROP_GONE, vslice![id, *reason]));
+    broadcast(
+        bridge,
+        PROP_GONE,
+        &wire::write(PROP_GONE, vslice![id, *reason]),
+    );
 }
 /// A crate or a bus the world put out becomes a replicated entity.
 fn put_out(bridge: &Obj, thing: &Obj, body: Gd<Node3D>, bus: bool) {
     match embody(bridge, &body, bus.then_some(thing), bus, 0) {
         Ok((id, mut behaviour)) => {
-            let key = format!("{}{}", if bus { 'v' } else { 'p' }, whole(thing, "instance_id"));
+            let key = format!(
+                "{}{}",
+                if bus { 'v' } else { 'p' },
+                whole(thing, "instance_id")
+            );
             hall::table(bridge, "_net_of").set(key.as_str(), id);
             pull_one(&mut behaviour);
             let kind = obj(thing, "def").map_or(Variant::nil(), |def| def.get("id"));
@@ -388,7 +407,10 @@ fn hear_join(bridge: &Obj, game: &mut Obj, told: &VarDictionary) {
         player
     } else {
         let Ok(mut player) = game
-            .call("add_player", &[key.to_variant(), field("name"), team.clone()])
+            .call(
+                "add_player",
+                &[key.to_variant(), field("name"), team.clone()],
+            )
             .try_to::<Obj>()
         else {
             return;
@@ -563,11 +585,7 @@ fn release_toys(bridge: &Obj) {
     let net = obj(bridge, "net");
     let mirrors = obj(bridge, "_toy_holder").and_then(|h| h.try_cast::<Node>().ok());
     for value in hall::toys(bridge).iter_shared() {
-        let Some(behaviour) = value
-            .try_to::<Obj>()
-            .ok()
-            .filter(Gd::is_instance_valid)
-        else {
+        let Some(behaviour) = value.try_to::<Obj>().ok().filter(Gd::is_instance_valid) else {
             continue;
         };
         let holder = behaviour
@@ -857,7 +875,13 @@ impl GSSimBusesNet {
     }
     /// Seats a person or a bot under `session`; `peer` 0 for a bot. A GSResult.
     #[func(gd_self)]
-    fn add_player(_this: Gd<Self>, mut bridge: Obj, peer: i64, session: i64, name: GString) -> Option<Obj> {
+    fn add_player(
+        _this: Gd<Self>,
+        mut bridge: Obj,
+        peer: i64,
+        session: i64,
+        name: GString,
+    ) -> Option<Obj> {
         if !serving(&bridge) {
             return moderation::fail("forbidden", "Only the server adds players.", "");
         }
@@ -876,7 +900,10 @@ impl GSSimBusesNet {
             return moderation::fail("state", "The game refused the player.", "");
         };
         // A READY that overtook the seat is answered now.
-        if hall::table(&bridge, "_ready_unseated").remove(peer).is_some() {
+        if hall::table(&bridge, "_ready_unseated")
+            .remove(peer)
+            .is_some()
+        {
             admit(&mut bridge, peer);
         }
         moderation::success(player.to_variant())
@@ -889,7 +916,10 @@ impl GSSimBusesNet {
         let session = whole(&bridge, "_next_bot_session");
         bridge.set("_next_bot_session", &(session + 1).to_variant());
         obj(&bridge, "game")?
-            .call("add_player", vslice![hall::key(session), name, team, false, true])
+            .call(
+                "add_player",
+                vslice![hall::key(session), name, team, false, true],
+            )
             .try_to()
             .ok()
     }

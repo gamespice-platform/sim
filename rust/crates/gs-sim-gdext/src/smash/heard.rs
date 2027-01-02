@@ -148,7 +148,10 @@ impl GSSimCopter {
             return;
         }
         let who = obj(&client, "game")
-            .and_then(|game| players(&game).get(&StringName::from(format!("u{session_id}").as_str()).to_variant()))
+            .and_then(|game| {
+                players(&game)
+                    .get(&StringName::from(format!("u{session_id}").as_str()).to_variant())
+            })
             .and_then(|who| who.try_to::<Gd<Node3D>>().ok());
         if let Some(who) = who {
             weapon(&client, who.get_global_position(), kind);

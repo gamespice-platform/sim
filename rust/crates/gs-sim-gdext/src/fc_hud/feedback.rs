@@ -1,7 +1,7 @@
 //! Kill feed, medals and score popups. Rows age in place, with redraws only
 //! while a feed entry is fading or leaving.
-use crate::hud_widgets::GSSimHudNode;
 use super::*;
+use crate::hud_widgets::GSSimHudNode;
 use godot::classes::{Engine, IControl, INode, Label, Node, Time};
 static MEDAL: Stock = Stock::new("fc_hud_medal_row.gd", &["advance"]);
 static POPUPS: Stock = Stock::new("fc_hud_base.gd", &["popup"]);
@@ -518,7 +518,8 @@ impl INode for GSSimFcPortraitCache {
     fn process(&mut self, _delta: f64) {
         let mut node = self.to_gd().upcast::<Node>();
         let _free = self.base_mut();
-        if Engine::singleton().get_process_frames() as i64 - whole(&node.clone().upcast(), "_last_build")
+        if Engine::singleton().get_process_frames() as i64
+            - whole(&node.clone().upcast(), "_last_build")
             < 2
         {
             return;

@@ -87,9 +87,7 @@ fn stamp(host: &mut Obj, mut command: Obj) {
         return;
     }
     let fire = flag(host, "_firing")
-        || obj(host, "touch").is_some_and(fire_held)
-            && hunter(host)
-            && !spectating(host);
+        || obj(host, "touch").is_some_and(fire_held) && hunter(host) && !spectating(host);
     let mut buttons = whole(&command, "buttons") & !224;
     buttons |= i64::from(fire) << 5;
     buttons |= i64::from(flag(host, "_alt")) << 6;
@@ -313,7 +311,10 @@ fn camera(host: &mut Obj, delta: f64) {
     if let Some(mut weapons) = weapons {
         let velocity = state.get("velocity").to::<Vector3>();
         let speed = Vector2::new(velocity.x, velocity.z).length();
-        let angles = Vector2::new(crate::fps_state::value::<f64>(&state, "yaw") as f32, num(&state, "pitch") as f32);
+        let angles = Vector2::new(
+            crate::fps_state::value::<f64>(&state, "yaw") as f32,
+            num(&state, "pitch") as f32,
+        );
         #[cfg(feature = "world_hold")]
         crate::gs_weapon::aw_view::drive_rig(
             weapons,
@@ -367,8 +368,8 @@ impl INode for GSSimPhClient {
         let mut host = self.to_gd().upcast::<Object>();
         let _free = self.base_mut();
         if let Some(mut touch) = obj(&host, "touch") {
-            let blocked = covered(&mut host)
-                || crate::game_frame::GSSimGameFrame::platform_blocked(&host);
+            let blocked =
+                covered(&mut host) || crate::game_frame::GSSimGameFrame::platform_blocked(&host);
             let hunter = hunter(&mut host);
             // The script lays the buttons out again, so it is asked only when the side changes.
             if TOUCH.extends(&touch) && TOUCH.own(&touch) == 0 && flag(&touch, "_hunter") == hunter
@@ -453,8 +454,7 @@ impl GSSimPhClient {
     #[func(gd_self)]
     fn touch_live(this: Gd<Self>) -> bool {
         let mut host = this.upcast::<Object>();
-        obj(&host, "player")
-            .is_some_and(|player| crate::prophunt::world::requests::alive(&player))
+        obj(&host, "player").is_some_and(|player| crate::prophunt::world::requests::alive(&player))
             && hunter(&mut host)
             && !spectating(&mut host)
             && !covered(&mut host)

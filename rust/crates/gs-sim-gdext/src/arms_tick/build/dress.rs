@@ -1,9 +1,9 @@
 //! Keep the first-person body and its two hand rigs on the same atlas.
-use crate::any_dict::AnyPush as _;
 use super::{
     ASSETS, LOOK, Obj, Rig,
     strip::{self, Instance, Skel},
 };
+use crate::any_dict::AnyPush as _;
 use godot::classes::{
     GeometryInstance3D, Material, MeshInstance3D, PackedScene, Script, ShaderMaterial,
     mesh::ArrayType,

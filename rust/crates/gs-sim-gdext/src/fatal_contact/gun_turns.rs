@@ -191,8 +191,7 @@ impl GSSimFcGunTurns {
                 };
                 let pressed = held::<Object>(&player, &k._command)
                     .is_some_and(|c| read::<i64>(&c, &k.buttons) & ATTACK != 0);
-                let settles = pressed
-                    && held::<Object>(&player, &k.arsenal).is_some();
+                let settles = pressed && held::<Object>(&player, &k.arsenal).is_some();
                 let index = read::<i64>(&player, &k.fire_weapon);
                 if !settles || index < 1 {
                     continue;

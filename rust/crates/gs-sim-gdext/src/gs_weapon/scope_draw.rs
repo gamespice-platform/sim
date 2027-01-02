@@ -1,9 +1,9 @@
 //! Shared scope artwork. The lens and the thermal effect use the same projected
 //! ocular, including the camera-to-canvas conversion on a stretched viewport.
 use super::scope_lens::GSSimScopeLens;
-use crate::runtime_nodes::GSSimWeaponScopeNode;
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
+use crate::runtime_nodes::GSSimWeaponScopeNode;
 use crate::stock::Stock;
 use godot::classes::{
     Camera3D, Control, DisplayServer, Engine, RenderingServer, SubViewport, Texture2D,
@@ -63,7 +63,8 @@ fn stock_active(p: &Overlay) -> bool {
 }
 
 pub(super) fn frame(p: &Overlay) -> i64 {
-    let held = obj(&p.clone().upcast(), "_native_glass").map_or(-1, |glass| whole(&glass, "test_frame"));
+    let held =
+        obj(&p.clone().upcast(), "_native_glass").map_or(-1, |glass| whole(&glass, "test_frame"));
     if held >= 0 {
         held
     } else {

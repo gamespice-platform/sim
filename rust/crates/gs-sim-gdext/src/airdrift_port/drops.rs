@@ -102,14 +102,21 @@ fn forget_key(k: &Keys, layer: &Obj, id: &Variant) {
         return;
     }
     let kept = layer.get(&k.drop_keys);
-    if let Some(held) = kept.try_to::<AnyDictionary>().ok().and_then(|keys| keys.get(id)) {
+    if let Some(held) = kept
+        .try_to::<AnyDictionary>()
+        .ok()
+        .and_then(|keys| keys.get(id))
+    {
         if let Some(mut key) = object(Some(held)) {
             key.call("reset", &[]);
         }
         kept.call("erase", std::slice::from_ref(id));
     }
     let down = layer.get(&k.down);
-    if down.try_to::<AnyDictionary>().is_ok_and(|down| down.contains_key(id)) {
+    if down
+        .try_to::<AnyDictionary>()
+        .is_ok_and(|down| down.contains_key(id))
+    {
         down.call("erase", std::slice::from_ref(id));
     }
 }
@@ -182,7 +189,9 @@ fn use_with(k: &Keys, layer: &Obj, id: &Variant, who: &Armed, pressed: bool, del
     #[allow(clippy::cast_possible_truncation)] // an entity id
     let taker = Vector2i::new(who.entity as i32, 0);
     let arsenal = Some(who.arsenal.clone());
-    GSSimWeaponKeys {}.use_key(key, drops, arsenal, who.eye, who.aim, taker, pressed, delta, None)
+    GSSimWeaponKeys {}.use_key(
+        key, drops, arsenal, who.eye, who.aim, taker, pressed, delta, None,
+    )
 }
 
 /// The use key of one player for `delta`: true while it is busy with a drop.
@@ -223,7 +232,10 @@ pub(super) fn tick(layer: &Obj, delta: f64) -> Option<()> {
             return None;
         }
         // A throw may let go of a key, so the ids are taken first.
-        let holding: Vec<Variant> = read_dict(layer, &k.down).keys_array().iter_shared().collect();
+        let holding: Vec<Variant> = read_dict(layer, &k.down)
+            .keys_array()
+            .iter_shared()
+            .collect();
         for id in &holding {
             drop_key(layer, id, true, delta);
         }
@@ -247,7 +259,9 @@ pub(super) fn tick(layer: &Obj, delta: f64) -> Option<()> {
             let pressed = down.get(id).map(|v| v.booleanize());
             reach(k, layer, id, pressed.unwrap_or(false), delta);
             if pressed == Some(false) {
-                layer.get(&k.use_down).call("erase", std::slice::from_ref(id));
+                layer
+                    .get(&k.use_down)
+                    .call("erase", std::slice::from_ref(id));
             }
         }
         Some(())

@@ -242,12 +242,7 @@ fn stock_award(
     true
 }
 
-fn evaluate(
-    tracker: &mut Obj,
-    player: &GString,
-    progress: &mut Obj,
-    entries: Vec<Obj>,
-) -> i64 {
+fn evaluate(tracker: &mut Obj, player: &GString, progress: &mut Obj, entries: Vec<Obj>) -> i64 {
     let mut count = 0;
     let mut bars = dict(tracker, "_fractions");
     for mut entry in entries {

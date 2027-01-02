@@ -174,9 +174,7 @@ impl GSSimFcKillviewRows {
                 }
             }
             let eye = if own {
-                server
-                    .call("eye_transform", vslice![p])
-                    .to::<Transform3D>()
+                server.call("eye_transform", vslice![p]).to::<Transform3D>()
             } else {
                 super::side_bits::GSSimFcSideBits {}
                     .eye_transform(p.clone(), super::who::eye_height())

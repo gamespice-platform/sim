@@ -35,7 +35,11 @@ fn spread_row(arsenal: &Gd<Object>) -> PackedFloat64Array {
     } else {
         0.0
     };
-    let f = |r: &Gd<Object>, n: &str| r.get(n).try_to_relaxed::<f64>().unwrap_or(int(&r.get(n)) as f64);
+    let f = |r: &Gd<Object>, n: &str| {
+        r.get(n)
+            .try_to_relaxed::<f64>()
+            .unwrap_or(int(&r.get(n)) as f64)
+    };
     let mut row = vec![enabled];
     for n in [
         "scale",

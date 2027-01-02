@@ -192,8 +192,7 @@ fn marker(
     local_view: bool,
     period: f64,
 ) -> bool {
-    let on =
-        (read::<bool>(player, &k.beacon) || read::<bool>(player, &k.marked)) && alive(player);
+    let on = (read::<bool>(player, &k.beacon) || read::<bool>(player, &k.marked)) && alive(player);
     let Some(mut marker) = crowd::marker(player, on, &[period.to_variant()]) else {
         return false;
     };

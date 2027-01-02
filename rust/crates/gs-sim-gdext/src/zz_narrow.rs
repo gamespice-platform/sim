@@ -46,13 +46,20 @@ impl GSSimZzNarrow {
             flags.resize(points.len());
         }
 
-        let mut at = graph.get("_narrow_at").try_to_relaxed::<i64>().unwrap_or(0).max(0) as usize;
+        let mut at = graph
+            .get("_narrow_at")
+            .try_to_relaxed::<i64>()
+            .unwrap_or(0)
+            .max(0) as usize;
         let (mut count, mut changed) = if at == 0 {
             (0_i64, false)
         } else {
             (
                 graph.get("narrow_count").try_to_relaxed().unwrap_or(0),
-                graph.get("_narrow_changed").try_to_relaxed().unwrap_or(false),
+                graph
+                    .get("_narrow_changed")
+                    .try_to_relaxed()
+                    .unwrap_or(false),
             )
         };
 

@@ -160,11 +160,8 @@ pub(crate) fn event_of(course: &mut Obj, state: &Obj) -> i64 {
 }
 
 fn event(k: &Keys, course: &mut Obj, state: &Obj, p: Vector3) -> i64 {
-    static REPLAY: Stock = Stock::inner(
-        "res://game/fc_surf_rides.gd",
-        "ReplayCourse",
-        &["event_at"],
-    );
+    static REPLAY: Stock =
+        Stock::inner("res://game/fc_surf_rides.gd", "ReplayCourse", &["event_at"]);
     if REPLAY.extends(course)
         && REPLAY.own(course) == 0
         && course.get("current").try_to::<Gd<Object>>().is_ok()
@@ -356,9 +353,7 @@ impl GSSimSurfRide {
     fn event_at(&self, course: Obj, state: Obj) -> i64 {
         crate::calls::hit("GSSimSurfRide.event_at");
         #[cfg(feature = "airdrift")]
-        if let Some(event) =
-            crate::airdrift_port::course::event(&mut course.clone(), &state)
-        {
+        if let Some(event) = crate::airdrift_port::course::event(&mut course.clone(), &state) {
             return event;
         }
         KEYS.with(|k| {

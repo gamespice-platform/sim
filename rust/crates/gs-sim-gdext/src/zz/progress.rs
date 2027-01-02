@@ -132,7 +132,10 @@ fn publish(progress: &mut Obj, id: &Variant) {
             return;
         }
         let values = stats.call("session_values", vslice![key]);
-        rank.call("publish_lifetime", vslice![*id, values, stats.get("schema")]);
+        rank.call(
+            "publish_lifetime",
+            vslice![*id, values, stats.get("schema")],
+        );
     }
 }
 

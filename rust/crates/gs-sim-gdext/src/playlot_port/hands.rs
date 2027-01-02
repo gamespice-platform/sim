@@ -447,9 +447,7 @@ pub(super) fn eye_at(
 /// `GSFpsMotor.eye_position` of `state`.
 fn motor_eye(k: &Keys, motor: &Gd<Object>, state: &Gd<Object>) -> Option<Vector3> {
     if MOTOR.own(motor) != 0 {
-        let eye = motor
-            .clone()
-            .call(&k.eye_position, &[state.to_variant()]);
+        let eye = motor.clone().call(&k.eye_position, &[state.to_variant()]);
         return eye.try_to().ok();
     }
     let tunables = held::<Object>(motor, &k.tunables)?;
@@ -537,7 +535,11 @@ fn repeat_place(
         write(toy, &k.since, since);
         return Variant::nil();
     }
-    write(toy, &k.since, if every <= 0.0 { 0.0 } else { since % every });
+    write(
+        toy,
+        &k.since,
+        if every <= 0.0 { 0.0 } else { since % every },
+    );
     let aim = aim.try_normalized().unwrap_or(Vector3::ZERO);
     toy.call(
         &k.place,

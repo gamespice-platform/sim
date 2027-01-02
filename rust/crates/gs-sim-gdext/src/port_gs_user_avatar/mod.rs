@@ -31,7 +31,9 @@ fn filled(avatar: &mut Obj) -> Vec<(StringName, GString)> {
         }
     }
     rows.sort_by(|a, b| a.0.cmp(&b.0));
-    rows.into_iter().map(|(_, slot, part)| (slot, part)).collect()
+    rows.into_iter()
+        .map(|(_, slot, part)| (slot, part))
+        .collect()
 }
 
 /// The rows the digest hashes; a class with its own `filled_slots` picks and orders them itself.
@@ -41,9 +43,7 @@ fn digest_rows(avatar: &mut Obj) -> Vec<(StringName, GString)> {
         return filled(avatar);
     }
     let parts = avatar.get("parts").to::<VarDictionary>();
-    let slots = avatar
-        .call("filled_slots", &[])
-        .to::<Array<StringName>>();
+    let slots = avatar.call("filled_slots", &[]).to::<Array<StringName>>();
     slots
         .iter_shared()
         .map(|slot| {
@@ -63,7 +63,10 @@ impl GSSimAvatarDocument {
     #[func]
     fn filled_slots(avatar: Gd<Object>) -> Array<StringName> {
         let mut avatar = avatar;
-        filled(&mut avatar).into_iter().map(|(slot, _)| slot).collect()
+        filled(&mut avatar)
+            .into_iter()
+            .map(|(slot, _)| slot)
+            .collect()
     }
 
     /// The first 16 hex digits of the SHA-256 of `schema|version|slot=part:colour,colour;...`, as the site computes it.

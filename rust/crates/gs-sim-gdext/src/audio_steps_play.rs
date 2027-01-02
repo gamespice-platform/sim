@@ -114,8 +114,7 @@ impl StepPlay {
         }
         if self.hooks & 8 != 0 {
             for i in (0..rows.len()).step_by(2) {
-                self.owner
-                    .call("_on_splash", &[rows.at(i), rows.at(i + 1)]);
+                self.owner.call("_on_splash", &[rows.at(i), rows.at(i + 1)]);
             }
             return;
         }
@@ -169,7 +168,13 @@ impl StepPlay {
     }
 
     /// Hands a due step to the owner's own `_land` or `_step`; false when the class has neither.
-    fn own_step(&mut self, bodies: &VarDictionary, key: &Variant, base: f64, landing: bool) -> bool {
+    fn own_step(
+        &mut self,
+        bodies: &VarDictionary,
+        key: &Variant,
+        base: f64,
+        landing: bool,
+    ) -> bool {
         if self.hooks & 3 == 0 || (self.hooks & 1 == 0 && !landing) {
             return false;
         }

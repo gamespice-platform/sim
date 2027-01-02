@@ -10,7 +10,12 @@ mod draw;
 mod game;
 mod gear;
 mod hands;
-#[cfg(all(feature = "brain", feature = "navjoin", feature = "navpoly", feature = "navroute"))]
+#[cfg(all(
+    feature = "brain",
+    feature = "navjoin",
+    feature = "navpoly",
+    feature = "navroute"
+))]
 mod io_bot;
 mod listen;
 mod machines;

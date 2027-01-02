@@ -141,13 +141,8 @@ fn write(policy: &Obj, act: &PackedFloat32Array, p: &Variant, dt: f64, out: &mut
                 } else {
                     delta
                 };
-                let yaw = godot::global::wrapf(
-                    num(out, "yaw") + f64::from(delta.x),
-                    -180.,
-                    180.,
-                );
-                let pitch =
-                    (num(out, "pitch") + f64::from(delta.y)).clamp(-85., 85.);
+                let yaw = godot::global::wrapf(num(out, "yaw") + f64::from(delta.x), -180., 180.);
+                let pitch = (num(out, "pitch") + f64::from(delta.y)).clamp(-85., 85.);
                 out.set("yaw", &yaw.to_variant());
                 out.set("pitch", &pitch.to_variant());
             }

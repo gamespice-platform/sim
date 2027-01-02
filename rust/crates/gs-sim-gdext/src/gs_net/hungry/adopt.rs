@@ -1,7 +1,7 @@
 //! Client adoption of a round replacement and the first state before prediction.
-use godot::builtin::math::ApproxEq;
 use super::{Obj, num, obj, whole, world::GSSimHungryWorldNode};
 use crate::stock::Stock;
+use godot::builtin::math::ApproxEq;
 use godot::prelude::*;
 static WORLD: Stock = Stock::new(
     "hungry_world.gd",

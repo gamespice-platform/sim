@@ -190,7 +190,9 @@ fn now_tick(game: &mut Gd<Object>, tick: &Cell<Option<i64>>, k: &Keys) -> i64 {
         let at = if GAME.extends(game) && GAME.own(game) == 0 {
             read(game, &k.tick_now)
         } else {
-            game.call(&k.current_tick, &[]).try_to_relaxed().unwrap_or(0)
+            game.call(&k.current_tick, &[])
+                .try_to_relaxed()
+                .unwrap_or(0)
         };
         tick.set(Some(at));
         at
@@ -460,9 +462,7 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
 
     // Nothing pressed and nothing under way: the rig's idle tick reads no context, so none of the muzzle or the wall
     // rays is worked out for a tick no shot can leave.
-    if idle_path
-        && entity.get(&k.idle_rig_ticks).booleanize()
-        && would_idle(&mut rig, &command, k)
+    if idle_path && entity.get(&k.idle_rig_ticks).booleanize() && would_idle(&mut rig, &command, k)
     {
         let at = now_tick(&mut game, tick, k);
         simulate(&mut rig, &command, at, None, k);

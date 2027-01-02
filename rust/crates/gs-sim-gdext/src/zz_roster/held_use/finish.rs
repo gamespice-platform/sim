@@ -42,10 +42,7 @@ pub(in crate::zz_roster) fn pills(game: &mut Obj, player: &mut Obj) {
         let health_now = (num(&health, "health") + add).to_variant();
         health.set("health", &health_now);
         let temp_health = (num(player, "temp_health") + add).to_variant();
-        player.set(
-            "temp_health",
-            &temp_health,
-        );
+        player.set("temp_health", &temp_health);
         add
     } else {
         0.

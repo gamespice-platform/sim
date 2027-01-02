@@ -74,10 +74,7 @@ pub(crate) fn flag(
         return;
     }
     if OBJECTIVE.own(o) & 256 != 0 {
-        o.call(
-            "set_flag",
-            vslice![team, home, at, carrier, state, capture],
-        );
+        o.call("set_flag", vslice![team, home, at, carrier, state, capture]);
         return;
     }
     let i = team as usize;

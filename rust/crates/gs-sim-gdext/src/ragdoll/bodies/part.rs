@@ -1,6 +1,6 @@
 //! Allocate and dress the physical parts of a corpse in its current pose.
-use crate::any_dict::AnyPush as _;
 use super::GSSimRagdollBodies;
+use crate::any_dict::AnyPush as _;
 use godot::builtin::AnyArray;
 use godot::classes::{
     BoxShape3D, CollisionShape3D, MeshInstance3D, Node3D, PhysicsMaterial, RigidBody3D, Script,

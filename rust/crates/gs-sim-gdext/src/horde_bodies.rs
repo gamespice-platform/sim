@@ -368,7 +368,11 @@ pub(crate) fn limb_scale(body: &Gd<Object>, attack: bool) -> f64 {
         } else {
             "limb_speed_scale"
         };
-        return body.clone().call(method, &[]).try_to_relaxed().unwrap_or(1.0);
+        return body
+            .clone()
+            .call(method, &[])
+            .try_to_relaxed()
+            .unwrap_or(1.0);
     }
     let Ok(mut limbs) = body.get("limbs").try_to::<Gd<Object>>() else {
         return 1.0;

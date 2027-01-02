@@ -5,7 +5,7 @@ use godot::classes::{Camera3D, Engine, INode, Input, InputMap, Node, Time};
 use godot::global::Key;
 #[path = "gs_net/game_runtime/pointer.rs"]
 pub(crate) mod pointer;
-#[cfg(feature="audio")]
+#[cfg(feature = "audio")]
 mod slides;
 use godot::prelude::*;
 
@@ -18,10 +18,20 @@ use crate::stock::Stock;
 type Obj = Gd<Object>;
 
 /// Whether `rows` (`gs_fps_roster_rows.gd`) can take the tick: the stock check with no script run, a class's own asked.
-#[cfg(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view"))]
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "hull_view"
+))]
 #[allow(unused_imports)]
 pub(crate) use crate::roster_lanes::stock_rows::ready as rows_ready;
-#[cfg(not(all(feature = "motor", feature = "players", feature = "events", feature = "hull_view")))]
+#[cfg(not(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "hull_view"
+)))]
 #[allow(dead_code)]
 pub(crate) fn rows_ready(rows: &Gd<Object>) -> bool {
     rows.clone().call("ready", &[]).booleanize()
@@ -650,9 +660,9 @@ impl GSSimGameFrame {
             if let Some(now) = asked(&node, hook).and_then(|now| held(&now))
                 && obj(&node, bound).as_ref() != Some(&now)
             {
-                #[cfg(feature="audio")]
-                slides::bind(&mut node,now,bind=="_bind_link");
-                #[cfg(not(feature="audio"))]
+                #[cfg(feature = "audio")]
+                slides::bind(&mut node, now, bind == "_bind_link");
+                #[cfg(not(feature = "audio"))]
                 if node.has_method(bind) {
                     node.call(bind, &[now.to_variant()]);
                 }
@@ -667,9 +677,9 @@ impl GSSimGameFrame {
             || obj(&node, "_kept_slide").as_ref() != Some(&slide)
             || obj(&node, "_kept_surf") != obj(&node, "surf")
         {
-            #[cfg(feature="audio")]
-            slides::keep(&mut node,&mut slide);
-            #[cfg(not(feature="audio"))]
+            #[cfg(feature = "audio")]
+            slides::keep(&mut node, &mut slide);
+            #[cfg(not(feature = "audio"))]
             if node.has_method("_keep_followed") {
                 node.call("_keep_followed", &[]);
             }

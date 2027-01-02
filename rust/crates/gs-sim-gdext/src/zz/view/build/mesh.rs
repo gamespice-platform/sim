@@ -39,9 +39,7 @@ pub(super) fn cut(
             } else {
                 GString::from(&skin.get_bind_name(index))
             };
-            bones
-                .iter_shared()
-                .any(|b| b.stringify() == name)
+            bones.iter_shared().any(|b| b.stringify() == name)
         })
         .collect();
     let mut dst = ArrayMesh::new_gd();

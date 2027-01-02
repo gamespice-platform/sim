@@ -42,14 +42,18 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     let name = crate::net_packets::stock_name(&message);
     if method == "_on_request"
         && hooks & 2 == 0
-        && name.as_ref().is_some_and(|v| v.stringify() == "arena.request")
+        && name
+            .as_ref()
+            .is_some_and(|v| v.stringify() == "arena.request")
     {
         request(bridge, message);
         return true;
     }
     if method == "_on_event"
         && hooks & 1 == 0
-        && name.as_ref().is_some_and(|v| v.stringify() == "arena.event")
+        && name
+            .as_ref()
+            .is_some_and(|v| v.stringify() == "arena.event")
     {
         event(bridge, message);
         return true;
@@ -158,10 +162,7 @@ fn event(mut bridge: Obj, message: Obj) {
         }
         20 => {
             if let Some((clip, info)) = crate::killview_wire::unpack(&body(&message)) {
-                bridge.emit_signal(
-                    "killview_received",
-                    &[clip.to_variant(), info.to_variant()],
-                );
+                bridge.emit_signal("killview_received", &[clip.to_variant(), info.to_variant()]);
             }
         }
         _ if BRIDGE.own(&bridge) & 4 != 0 => {

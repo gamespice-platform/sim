@@ -13,8 +13,8 @@ use std::cell::OnceCell;
 
 use godot::builtin::AnyArray;
 use godot::classes::{
-    Node, Node3D, PhysicsDirectBodyState3D, PhysicsRayQueryParameters3D, PhysicsServer3D, RigidBody3D,
-    VehicleBody3D, VehicleWheel3D,
+    Node, Node3D, PhysicsDirectBodyState3D, PhysicsRayQueryParameters3D, PhysicsServer3D,
+    RigidBody3D, VehicleBody3D, VehicleWheel3D,
 };
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};

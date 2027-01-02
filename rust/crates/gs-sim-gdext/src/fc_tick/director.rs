@@ -440,8 +440,7 @@ fn pick(
         if best.is_none() || value > score {
             best = Some(site.clone());
             score = value;
-        } else if (value == score
-            || (value - score).abs() < (value.abs() * 0.00001).max(0.00001))
+        } else if (value == score || (value - score).abs() < (value.abs() * 0.00001).max(0.00001))
             && best.as_ref().is_some_and(|b| {
                 let prev = whole(b, "priority");
                 priority > prev

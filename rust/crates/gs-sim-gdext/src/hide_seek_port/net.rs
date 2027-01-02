@@ -11,7 +11,7 @@ use godot::builtin::AnyDictionary;
 use gs_sim_snapshot::{Reader, Writer};
 type Obj = Gd<Object>;
 pub(crate) mod events;
-#[cfg(feature="net_bits")]
+#[cfg(feature = "net_bits")]
 pub(crate) mod roster;
 pub(crate) static BRIDGE: Stock = Stock::new(
     "hs_net_bridge_state.gd",

@@ -325,8 +325,7 @@ impl Looks {
 }
 
 fn log(level: &str, message: &str, fields: &VarDictionary) {
-    if let Ok(mut script) =
-        godot::tools::try_load::<Script>("res://addons/gs_core/core/gs_log.gd")
+    if let Ok(mut script) = godot::tools::try_load::<Script>("res://addons/gs_core/core/gs_log.gd")
     {
         script.call(level, vslice![CHANNEL, message, *fields]);
     }
@@ -353,7 +352,12 @@ fn effective_scale(config: &Gd<Resource>) -> f64 {
     let light = ["web", "android", "ios"]
         .iter()
         .any(|&feature| os.has_feature(feature));
-    num(config, "scale") * if light { num(config, "light_scale") } else { 1. }
+    num(config, "scale")
+        * if light {
+            num(config, "light_scale")
+        } else {
+            1.
+        }
 }
 
 #[derive(GodotClass)]

@@ -565,7 +565,11 @@ impl Turn<'_> {
         }
         let k = self.k;
         // A held trigger (a round's freeze): everything but firing and reloading goes on.
-        let held = self.a.get(&k.holds_fire).try_to_relaxed::<bool>().unwrap_or(false);
+        let held = self
+            .a
+            .get(&k.holds_fire)
+            .try_to_relaxed::<bool>()
+            .unwrap_or(false);
         let fire = if held { ATTACK | ALT | RELOAD } else { 0 };
         let buttons = read::<i64>(command, &k.buttons) & !fire;
         let before: i64 = previous.map_or(0, |p| read::<i64>(&p, &k.buttons) & !fire);

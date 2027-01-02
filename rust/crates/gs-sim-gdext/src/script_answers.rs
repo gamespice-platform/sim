@@ -336,8 +336,10 @@ pub(crate) struct Gun {
 
 fn index_of(k: &Keys, mounts: &Obj, id: &StringName) -> Option<usize> {
     let ids = read_array(mounts, &k._ids);
-    ids.iter_shared()
-        .position(|own| own.try_to_relaxed::<StringName>().is_ok_and(|own| own == *id))
+    ids.iter_shared().position(|own| {
+        own.try_to_relaxed::<StringName>()
+            .is_ok_and(|own| own == *id)
+    })
 }
 
 /// The aim row of gun `at`: yaw, pitch and the seconds of reload left.

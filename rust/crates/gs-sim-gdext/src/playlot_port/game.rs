@@ -291,7 +291,9 @@ fn session_may_noclip(module: &Obj, player_id: &str) -> bool {
             .as_slice()
             .iter()
             .any(|held| {
-                *held == wanted || *held == GString::from("cheats") || *held == GString::from("root")
+                *held == wanted
+                    || *held == GString::from("cheats")
+                    || *held == GString::from("root")
             })
 }
 
@@ -335,8 +337,7 @@ fn noclip(game: &mut Obj, players: &AnyDictionary) {
         else {
             continue;
         };
-        let wanted =
-            mode != "off" && (mode == "everyone" || !policy.is_valid() || allowed(id));
+        let wanted = mode != "off" && (mode == "everyone" || !policy.is_valid() || allowed(id));
         if crate::movement_modifiers::has(&mut controller, &permit) == wanted {
             continue;
         }
@@ -422,7 +423,10 @@ fn note_all(hits: &mut Obj, live: &Variant, players: &AnyDictionary) {
     }
     for (id, player) in super::rows(players) {
         if let Some(state) = object(&player).and_then(|player| super::state_of(&player)) {
-            hits.call("note_walker", &[id, crate::fps_state::get(&state, "velocity")]);
+            hits.call(
+                "note_walker",
+                &[id, crate::fps_state::get(&state, "velocity")],
+            );
         }
     }
 }

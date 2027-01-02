@@ -1,7 +1,7 @@
 //! Team search uses its own graph filter. Restore the horde's filter
 //! before returning to a bot that may immediately ask another question.
-use crate::any_dict::AnySet as _;
 use super::{BEHAVIOURS, FAR, GSSimZzBots};
+use crate::any_dict::AnySet as _;
 use crate::{
     game_frame::obj,
     stock::Stock,

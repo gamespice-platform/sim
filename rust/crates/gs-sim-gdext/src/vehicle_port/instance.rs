@@ -225,7 +225,10 @@ impl GSSimVehicleView {
         let on = wet && fast > SPRAY_FROM;
         plume.set_emitting(on);
         if on {
-            plume.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, (3.5 + fast * 0.1) as f32);
+            plume.set_param_max(
+                Parameter::INITIAL_LINEAR_VELOCITY,
+                (3.5 + fast * 0.1) as f32,
+            );
         }
     }
 }

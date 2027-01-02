@@ -1,7 +1,7 @@
 //! The item, round and map events sent at the point of change and applied on arrival.
-use crate::any_dict::AnySet as _;
 use super::signals::{broadcast, peer, session, tell};
 use super::{GSSimZzNetworkNode, Obj, at, int, num, obj, real};
+use crate::any_dict::AnySet as _;
 use crate::net_bits::stream::write_text;
 use godot::prelude::*;
 use gs_sim_snapshot::{Reader, Writer};

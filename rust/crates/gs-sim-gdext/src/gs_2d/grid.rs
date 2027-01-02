@@ -42,8 +42,9 @@ fn field_worth(asks: &Callable, id: i64) -> Option<f64> {
         return None;
     }
     Some(
-        crate::game_frame::obj(&world, "field")
-            .map_or(0.0, |mut field| crate::gs_net::hungry::food_mass(&mut field, id)),
+        crate::game_frame::obj(&world, "field").map_or(0.0, |mut field| {
+            crate::gs_net::hungry::food_mass(&mut field, id)
+        }),
     )
 }
 #[cfg(not(all(feature = "net_bits", feature = "hunger")))]
@@ -64,9 +65,8 @@ fn weigh(grid: &Gd<Object>, id: i64) {
         && let Ok(asks) = grid.get("worth_of").try_to::<Callable>()
         && asks.is_valid()
     {
-        worth = field_worth(&asks, id).unwrap_or_else(|| {
-            asks.call(vslice![id]).try_to_relaxed().unwrap_or_default()
-        });
+        worth = field_worth(&asks, id)
+            .unwrap_or_else(|| asks.call(vslice![id]).try_to_relaxed().unwrap_or_default());
     }
     native.bind_mut().set_worth(id, worth);
 }

@@ -116,12 +116,15 @@ fn tint(widget: &Gd<Control>, field: &str, key: &str, default: Color) -> Color {
     let own = widget.get(field).to::<Color>();
     if own.a > 0.0 {
         own
-    } else if widget.has_theme_color_ex(key)
-        .theme_type("GSHudPiece")
-        .done() {
-        widget.get_theme_color_ex(key)
+    } else if widget
+        .has_theme_color_ex(key)
         .theme_type("GSHudPiece")
         .done()
+    {
+        widget
+            .get_theme_color_ex(key)
+            .theme_type("GSHudPiece")
+            .done()
     } else {
         default
     }

@@ -124,9 +124,7 @@ fn clock(game: &mut Obj) -> PackedByteArray {
         game.get("_watch")
             .try_to::<Gd<GSSimWipeoutWatch>>()
             .ok()
-            .map_or(0, |watch| {
-                watch.bind().up(players.values_array())
-            })
+            .map_or(0, |watch| watch.bind().up(players.values_array()))
     };
     let playable = if !stock || own & 32 != 0 {
         game.call("sides_are_playable", &[]).booleanize()

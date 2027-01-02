@@ -1,16 +1,10 @@
 //! What a thrown item does to somebody, through gs-combat's rules. `HungryCombat` keeps the damage types and the setup.
 use super::{Obj, actions, flag, num, obj};
 use crate::stock::Stock;
-use godot::{
-    builtin::AnyDictionary,
-    prelude::*,
-};
+use godot::{builtin::AnyDictionary, prelude::*};
 use std::cell::RefCell;
 
-static COMBAT: Stock = Stock::new(
-    "hungry_combat.gd",
-    &["gate", "resolve_throw", "pieces_for"],
-);
+static COMBAT: Stock = Stock::new("hungry_combat.gd", &["gate", "resolve_throw", "pieces_for"]);
 static RESOLVER: Stock = Stock::new("gs_damage_resolver.gd", &["resolve"]);
 const CHANNEL: &str = "hungry.combat";
 /// `HungryContent.PEPPER_PIECES`: what a point-blank pepper scatters a monster into.
@@ -170,8 +164,7 @@ impl GSSimHungryCombat {
         item: StringName,
         distance: f64,
     ) -> VarDictionary {
-        let (allowed, pieces) =
-            decide(&mut this.upcast(), thrower_id, victim_id, &item, distance);
+        let (allowed, pieces) = decide(&mut this.upcast(), thrower_id, victim_id, &item, distance);
         vdict! {"allowed": allowed, "pieces": pieces}
     }
 }

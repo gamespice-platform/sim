@@ -40,7 +40,9 @@ pub(super) fn step(rule: &mut Obj, offence: i64) -> Option<Obj> {
 }
 pub(super) fn exemption(rule: &mut Obj, session: Option<&Obj>) -> GString {
     if RULE.own(rule) & 2 != 0 {
-        return rule.call("exemption_for", vslice![session.cloned()]).stringify();
+        return rule
+            .call("exemption_for", vslice![session.cloned()])
+            .stringify();
     }
     let Some(session) = session else {
         return GString::new();

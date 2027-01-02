@@ -548,7 +548,7 @@ impl GSSimNetBehaviourNode {
 
 #[cfg(feature = "net_core")]
 mod behaviour {
-    use super::{GSSimNetBehaviourNode, __godot_GSSimNetBehaviourNode_Funcs};
+    use super::{__godot_GSSimNetBehaviourNode_Funcs, GSSimNetBehaviourNode};
     use crate::game_frame::{num, obj};
     use crate::gs_net::batch_calls;
     use crate::net_bits::var;

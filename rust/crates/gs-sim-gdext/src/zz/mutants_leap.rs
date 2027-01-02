@@ -214,12 +214,9 @@ fn hazard_near(s: &Special, mut game: Gd<Object>, at: Vector3, radius: f64) -> V
             });
         }
     }
-    game.call(
-        &s.m.nearest_hazard,
-        &[at.to_variant(), radius.to_variant()],
-    )
-    .try_to()
-    .unwrap_or(Vector3::INF)
+    game.call(&s.m.nearest_hazard, &[at.to_variant(), radius.to_variant()])
+        .try_to()
+        .unwrap_or(Vector3::INF)
 }
 
 /// Steers the survivor it rides: away from the others, towards commons and hazards, or where its player says.

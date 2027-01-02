@@ -79,9 +79,7 @@ fn read_devices(node: &Gd<Node>) -> Option<Gd<Object>> {
         .enumerate()
         {
             let action: StringName = read(&at, key);
-            if !action.is_empty()
-                && actions.has_action(&action)
-                && input.is_action_pressed(&action)
+            if !action.is_empty() && actions.has_action(&action) && input.is_action_pressed(&action)
             {
                 held_buttons |= 1 << bit;
             }

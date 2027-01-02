@@ -415,7 +415,8 @@ impl GSSimHungryField {
         this: Gd<Self>,
         added: AnyArray,
         removed: AnyArray,
-        #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))] planted: crate::any_dict::Opt<AnyDictionary>,
+        #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))]
+        planted: crate::any_dict::Opt<AnyDictionary>,
     ) {
         delta(&mut this.upcast(), &added, &removed, &planted.0);
     }
@@ -427,7 +428,8 @@ impl GSSimHungryWorldNode {
         this: Gd<Self>,
         added: AnyArray,
         removed: AnyArray,
-        #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))] planted: crate::any_dict::Opt<AnyDictionary>,
+        #[opt(default=crate::any_dict::Opt(crate::any_dict::no_dict()))]
+        planted: crate::any_dict::Opt<AnyDictionary>,
     ) {
         apply_stock(&mut this.upcast(), added, removed, planted.0);
     }

@@ -209,7 +209,9 @@ fn fly(m: &mut Obj, s: &mut Obj, c: &Obj, t: &Obj, e: &Obj, delta: f64) {
         m.call("_simulate_noclip", vslice![*s, *c, delta]);
         return;
     }
-    let (sy, cy) = crate::fps_state::value::<f64>(s, "yaw").to_radians().sin_cos();
+    let (sy, cy) = crate::fps_state::value::<f64>(s, "yaw")
+        .to_radians()
+        .sin_cos();
     let (sp, cp) = value(s, "pitch").to_radians().sin_cos();
     let right = Vector3::new(cy as f32, 0.0, -sy as f32);
     let forward = Vector3::new((-sy * cp) as f32, sp as f32, (-cy * cp) as f32);
@@ -323,7 +325,11 @@ fn custom_tun(
                 height,
             );
             if touching.size != Vector3::ZERO {
-                let now = if game { custom.get("now") } else { s.get("tick") };
+                let now = if game {
+                    custom.get("now")
+                } else {
+                    s.get("tick")
+                };
                 custom.set("_jumped_off_tick", &now);
             }
         }
@@ -421,7 +427,9 @@ pub(crate) fn can_wait(m: &Obj, s: &Obj, c: &Obj, t: &Obj) -> bool {
 
 fn head(m: &mut Obj, s: &mut Obj, c: &Obj, delta: f64, batch: bool, wait: bool) -> bool {
     if MOTOR.own(m) & 64 != 0 {
-        return m.call("_simulate_head", vslice![*s, *c, delta]).booleanize();
+        return m
+            .call("_simulate_head", vslice![*s, *c, delta])
+            .booleanize();
     }
     if profiled(m) {
         set(m, "_lap_at", Time::singleton().get_ticks_usec() as i64);
@@ -666,14 +674,18 @@ fn stock_prepare(
     if !custom {
         lap(m, 0);
         pending = (native_crouch
-            || number(m, "batch_stand_hulls") != 0 && crate::fps_state::value::<f64>(s, "crouch_fraction") > 0.0)
+            || number(m, "batch_stand_hulls") != 0
+                && crate::fps_state::value::<f64>(s, "crouch_fraction") > 0.0)
             && !profiled(m);
         set(m, "_crouch_pending", pending);
         if !pending {
             crouch(m, s, c, delta);
         }
         lap(m, 1);
-        if profiled(m) || pending && !native_crouch || !matches!(crate::fps_state::value::<i64>(s, "mode"), GROUND | AIR) {
+        if profiled(m)
+            || pending && !native_crouch
+            || !matches!(crate::fps_state::value::<i64>(s, "mode"), GROUND | AIR)
+        {
             settle_clocks(m, s, c, delta);
             return DEFER;
         }

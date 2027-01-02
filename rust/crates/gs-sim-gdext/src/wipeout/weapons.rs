@@ -1,8 +1,8 @@
 //! A fighter takes a floor gun only in the finale. Record the difference
 //! between the arsenal's hands and shelves before and after the pickup.
 
-use super::watch::GSSimWipeoutWatch;
 use super::map::{child, flag, num};
+use super::watch::GSSimWipeoutWatch;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -33,7 +33,11 @@ pub(super) fn toys_live(toys: &Obj) -> bool {
 
 fn weapon(slot: &Obj) -> StringName {
     if SLOT.own(slot) != 0 || !SLOT.extends(slot) {
-        return slot.clone().call("id", &[]).try_to_relaxed().unwrap_or_default();
+        return slot
+            .clone()
+            .call("id", &[])
+            .try_to_relaxed()
+            .unwrap_or_default();
     }
     child(slot, "def")
         .and_then(|def| def.get("id").try_to().ok())
@@ -100,7 +104,11 @@ fn stock_floor(layer: &mut Obj, game: &Obj) {
         return;
     }
     let exists = if DROPS.own(&drops) != 0 {
-        drops.call("count", &[]).try_to_relaxed::<i64>().unwrap_or_default() > 0
+        drops
+            .call("count", &[])
+            .try_to_relaxed::<i64>()
+            .unwrap_or_default()
+            > 0
     } else {
         !drops.get("_entries").to::<VarDictionary>().is_empty()
     };

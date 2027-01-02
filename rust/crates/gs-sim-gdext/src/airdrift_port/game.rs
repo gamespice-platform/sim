@@ -167,10 +167,7 @@ fn bots(mut bots: Obj, delta: f64) {
     );
     if let Some(mut route) = obj(&bots, "AirdriftRouteBot") {
         let native_driven = (whole(&route, "native_driven") + count).to_variant();
-        route.set(
-            "native_driven",
-            &native_driven,
-        );
+        route.set("native_driven", &native_driven);
     }
 }
 

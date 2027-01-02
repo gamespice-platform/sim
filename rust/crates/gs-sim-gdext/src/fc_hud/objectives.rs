@@ -1,6 +1,6 @@
 //! HUD control point and flag status. Read the mirrored objective state directly.
-use crate::hud_piece::GSSimHudPiece;
 use super::*;
+use crate::hud_piece::GSSimHudPiece;
 use godot::classes::{ColorRect, Label, Label3D, ShaderMaterial};
 static POINTS: Stock = Stock::new(
     "fc_hud_control_points.gd",

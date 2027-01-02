@@ -151,7 +151,11 @@ pub(super) fn turn(mut walker: Obj, controller: Obj, tick: i64, delta: f64) -> b
     let walked = if WALKER.extends(&walker) && WALKER.own(&walker) == 0 {
         super::drive::walk_one(walker, controller.clone(), tick, delta)
     } else {
-        let args = [controller.to_variant(), tick.to_variant(), delta.to_variant()];
+        let args = [
+            controller.to_variant(),
+            tick.to_variant(),
+            delta.to_variant(),
+        ];
         walker.call("walk", &args).booleanize()
     };
     if !walked {
@@ -170,7 +174,12 @@ pub(crate) fn eye_transform(controller: &Obj) -> Option<Transform3D> {
         let tuning = obj(controller, "tunables")?;
         (tuning.get("stand_height").to::<f64>() - tuning.get("radius").to::<f64>() * 0.5) as f32
     };
-    let (yaw, pitch) = KEYS.with(|k| (crate::fps_state::read::<f64>(&state, "yaw"), read::<f64>(&state, &k.pitch)));
+    let (yaw, pitch) = KEYS.with(|k| {
+        (
+            crate::fps_state::read::<f64>(&state, "yaw"),
+            read::<f64>(&state, &k.pitch),
+        )
+    });
     let basis = Basis::from_axis_angle(Vector3::UP, yaw.to_radians() as f32)
         * Basis::from_axis_angle(Vector3::RIGHT, pitch.to_radians() as f32);
     Some(Transform3D::new(basis, at + Vector3::UP * height))

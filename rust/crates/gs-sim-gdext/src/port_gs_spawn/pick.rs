@@ -134,8 +134,10 @@ impl Walk<'_> {
         if names.is_empty() {
             return self.pick(&placed(pool), None);
         }
-        names.as_slice().iter().find_map(|name| {
-            match name.to_string().as_str() {
+        names
+            .as_slice()
+            .iter()
+            .find_map(|name| match name.to_string().as_str() {
                 "scatter" => {
                     let recent = points(&self.director.get("_recent"));
                     scatter::pick(&self.rules, &recent, pool, self.scene, &mut self.rng)
@@ -148,8 +150,7 @@ impl Walk<'_> {
                 "near_team" => self.pick(&placed(pool), Some(NEAREST_FRIEND)),
                 "far_from_enemies" => self.pick(&placed(pool), Some(FURTHEST)),
                 _ => self.pick(&placed(pool), None),
-            }
-        })
+            })
     }
 
     /// The rules' mode, or `mode` in its place. A game's own `_pick` answers when it has one.

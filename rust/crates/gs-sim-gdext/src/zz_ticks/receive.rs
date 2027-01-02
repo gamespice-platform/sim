@@ -13,7 +13,10 @@ const PART: usize = wire::MAP_PART_BYTES;
 const SKY_SIZE_STEP: f64 = 0.02;
 
 fn alive(value: &Variant) -> Option<Obj> {
-    value.try_to::<Obj>().ok().filter(|held| held.is_instance_valid())
+    value
+        .try_to::<Obj>()
+        .ok()
+        .filter(|held| held.is_instance_valid())
 }
 
 fn free(held: &mut Obj) {
@@ -155,10 +158,7 @@ pub(super) fn drop_zombie_mirror(bridge: &mut Obj, net_id: i64, killed: bool, de
     // The body stays for its fall when it was killed; nothing replicates it from here on.
     free(&mut behaviour);
     body.set("death", death);
-    bridge.emit_signal(
-        "npc_removed",
-        &[id, killed.to_variant(), body.to_variant()],
-    );
+    bridge.emit_signal("npc_removed", &[id, killed.to_variant(), body.to_variant()]);
     if !killed && body.is_instance_valid() {
         free(&mut body);
     }
@@ -173,7 +173,9 @@ fn adopt_rate(bridge: &Obj, rate: i64) {
     let before = int(&game, "tick_rate");
     if flag(&net, "is_server")
         || rate == before
-        || !game.call("set_tick_rate", &[rate.to_variant()]).booleanize()
+        || !game
+            .call("set_tick_rate", &[rate.to_variant()])
+            .booleanize()
     {
         return;
     }
@@ -334,7 +336,11 @@ fn map_part(bridge: &mut Obj, r: &mut Reader) {
         .get("_incoming_map")
         .try_to::<VarDictionary>()
         .unwrap_or_default();
-    if incoming.is_empty() || incoming.get("seq").is_none_or(|seq| real(&seq) as i64 != part.seq) {
+    if incoming.is_empty()
+        || incoming
+            .get("seq")
+            .is_none_or(|seq| real(&seq) as i64 != part.seq)
+    {
         incoming = VarDictionary::new();
         incoming.set("seq", part.seq);
         incoming.set("count", part.count);
@@ -357,7 +363,9 @@ fn map_part(bridge: &mut Obj, r: &mut Reader) {
     }
     let mut whole = Vec::with_capacity(count.max(0) as usize * PART);
     for index in 0..count {
-        let piece = pieces.get(index).and_then(|p| p.try_to::<PackedByteArray>().ok());
+        let piece = pieces
+            .get(index)
+            .and_then(|p| p.try_to::<PackedByteArray>().ok());
         let Some(piece) = piece else {
             return;
         };
@@ -374,7 +382,12 @@ fn toy_nets(bridge: &Obj) -> VarArray {
 }
 
 /// A toy's behaviour and identity: under the toy itself, or (`toy` None) under a holder in `parent`.
-fn toy_entity(bridge: &Obj, toy: Option<&Obj>, parent: Option<&mut Obj>, net_id: i64) -> Option<Obj> {
+fn toy_entity(
+    bridge: &Obj,
+    toy: Option<&Obj>,
+    parent: Option<&mut Obj>,
+    net_id: i64,
+) -> Option<Obj> {
     let mut nets = toy_nets(bridge);
     let mut behaviour = create(bridge, "ZzToyNet")?;
     let mut identity = server_identity(bridge)?;
@@ -673,7 +686,14 @@ impl GSSimZzNetworkNode {
 
     /// Server: one shot of the game's sky, to everybody. Connected to the sky field's `shot`.
     #[func(gd_self)]
-    fn _on_sky_shot(this: Gd<Self>, kind: i64, from: Vector3, to: Vector3, seconds: f64, size: f64) {
+    fn _on_sky_shot(
+        this: Gd<Self>,
+        kind: i64,
+        from: Vector3,
+        to: Vector3,
+        seconds: f64,
+        size: f64,
+    ) {
         let mut w = Writer::new();
         w.write_bits(kind, 2);
         write_point(&mut w, from);

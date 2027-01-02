@@ -129,7 +129,10 @@ pub(in crate::gs_net::playlot) fn take(
 pub(super) fn give(bags: &mut Obj, key: &StringName, item: &StringName, check: bool) -> Variant {
     let bit = if check { 32 } else { 16 };
     if !BAGS.extends(bags) || BAGS.own(bags) & bit != 0 {
-        return bags.call(if check { "may_give" } else { "give" }, vslice![*key, *item]);
+        return bags.call(
+            if check { "may_give" } else { "give" },
+            vslice![*key, *item],
+        );
     }
     let Some(mut manager) = player(bags, key) else {
         return Variant::nil();

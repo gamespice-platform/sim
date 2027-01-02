@@ -416,7 +416,10 @@ impl GSSimPlaylotTick {
                 if let Some(state) = object(&row).and_then(|p| state_of(&p)) {
                     hits.call(
                         "place_walker",
-                        &[id, crate::fps_state::value::<Vector3>(&state, "position").to_variant()],
+                        &[
+                            id,
+                            crate::fps_state::value::<Vector3>(&state, "position").to_variant(),
+                        ],
                     );
                 }
             }
@@ -430,7 +433,10 @@ impl GSSimPlaylotTick {
             {
                 hits.call(
                     "place_walker",
-                    &[id, crate::fps_state::value::<Vector3>(&state, "position").to_variant()],
+                    &[
+                        id,
+                        crate::fps_state::value::<Vector3>(&state, "position").to_variant(),
+                    ],
                 );
             }
         }
@@ -492,7 +498,9 @@ impl GSSimPlaylotTick {
             let Some(player) = object(&row) else {
                 continue;
             };
-            let velocity = state_of(&player).map_or(Vector3::ZERO, |s| crate::fps_state::value::<Vector3>(&s, "velocity"));
+            let velocity = state_of(&player).map_or(Vector3::ZERO, |s| {
+                crate::fps_state::value::<Vector3>(&s, "velocity")
+            });
             // Loudness is the player's own speed: a sprinter is heard further than somebody edging along a wall.
             let loudness = f64::from(velocity.x.hypot(velocity.z)) * 0.9;
             let at = vector(&player, "global_position");
@@ -568,7 +576,10 @@ impl GSSimPlaylotTick {
                 "id",
                 &StringName::from(&format!("{prefix}{id}")).to_variant(),
             );
-            made.set("position", &crate::fps_state::value::<Vector3>(&state, "position").to_variant());
+            made.set(
+                "position",
+                &crate::fps_state::value::<Vector3>(&state, "position").to_variant(),
+            );
             made.set("faction", &faction);
             made.set("loudness", &loudness.to_variant());
             out.call("append", &[made.to_variant()]);

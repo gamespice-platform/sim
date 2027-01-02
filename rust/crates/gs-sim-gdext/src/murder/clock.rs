@@ -3,14 +3,17 @@
 use godot::prelude::*;
 
 use super::world::GSSimMmGame;
+use crate::game_frame::num;
 #[cfg(not(feature = "survivors"))]
 use crate::game_frame::obj;
-use crate::game_frame::num;
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
-static GAME: Stock = Stock::new("mm_game.gd", &["seconds_left", "grace_limit", "round_limit"]);
+static GAME: Stock = Stock::new(
+    "mm_game.gd",
+    &["seconds_left", "grace_limit", "round_limit"],
+);
 
 /// `MmGame.Phase.GRACE`.
 pub(super) const GRACE: i64 = 1;

@@ -427,12 +427,7 @@ impl GSSimFcRetier {
     /// rate, whether ticks are over their length (1), the seconds passed, and the cost in seconds (-1 unknown). Returns
     /// the rate to move to, 0 to stay.
     #[func]
-    pub(crate) fn step(
-        &self,
-        retier: Gd<Object>,
-        spec: Variant,
-        asked: PackedFloat64Array,
-    ) -> i64 {
+    pub(crate) fn step(&self, retier: Gd<Object>, spec: Variant, asked: PackedFloat64Array) -> i64 {
         crate::calls::hit("GSSimFcRetier.step");
         let &[players, current, default_rate, over, dt, cost] = asked.as_slice() else {
             return 0;

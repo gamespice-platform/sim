@@ -31,9 +31,7 @@ fn number(cvar: &mut Obj, method: &str, bit: u32, whole: bool) -> Variant {
     let text = text.trim();
     let value = text.parse::<f64>().unwrap_or_default();
     if whole {
-        text.parse::<i64>()
-            .unwrap_or(value as i64)
-            .to_variant()
+        text.parse::<i64>().unwrap_or(value as i64).to_variant()
     } else {
         value.to_variant()
     }
@@ -87,7 +85,10 @@ fn base(aoi: &mut Obj, interest: &Obj) -> VarDictionary {
         kept.set(name, &interest.get(name));
     }
     let cone = interest.get("aim_cone_deg");
-    kept.set("aim_cone_deg", if cone.is_nil() { 0.0 } else { float(&cone) });
+    kept.set(
+        "aim_cone_deg",
+        if cone.is_nil() { 0.0 } else { float(&cone) },
+    );
     let radius = if DISTANCE.extends(interest) {
         float(&interest.get("radius"))
     } else {

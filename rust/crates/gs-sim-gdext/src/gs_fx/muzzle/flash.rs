@@ -2,8 +2,8 @@
 use super::{GSSimFxLightBudget, GSSimFxMuzzle};
 use crate::stock::Stock;
 use godot::classes::{
-    AnimationPlayer, DisplayServer, GeometryInstance3D, GpuParticles3D, OmniLight3D,
-    PackedScene, Script, ShaderMaterial,
+    AnimationPlayer, DisplayServer, GeometryInstance3D, GpuParticles3D, OmniLight3D, PackedScene,
+    Script, ShaderMaterial,
 };
 use godot::prelude::*;
 use godot::tools::try_load;

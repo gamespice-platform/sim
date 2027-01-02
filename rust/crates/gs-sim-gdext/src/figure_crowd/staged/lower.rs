@@ -626,13 +626,7 @@ fn legs_of(this: &mut Gd<GSSimFigureSteps>, slot: i32) -> Option<Gd<crate::figur
 }
 
 /// Hands the body's floor settings to the list, after one changed. False: the list refused them.
-fn tell_limits(
-    this: &mut Gd<GSSimFigureSteps>,
-    k: &Kit,
-    n: &Names,
-    f: &Script,
-    slot: i32,
-) -> bool {
+fn tell_limits(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script, slot: i32) -> bool {
     let limits = PackedFloat64Array::from(
         &[
             real(f, &k.b.height),
@@ -678,8 +672,7 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
 
     if weight <= 0.0 && run_weight <= 0.0 {
         lift(k, f, state, native);
-        let told =
-            !f.get(&k.b._lower_tune).booleanize() || tell_limits(this, k, n, f, slot);
+        let told = !f.get(&k.b._lower_tune).booleanize() || tell_limits(this, k, n, f, slot);
         if told {
             let shoes = seen
                 && field::<PackedFloat64Array>(f, &k.b._limit_args)

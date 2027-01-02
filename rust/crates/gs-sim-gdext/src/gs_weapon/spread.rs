@@ -298,10 +298,7 @@ pub(super) fn cones_for(mut h: Obj, b: &Obj) -> Option<Gd<GSSimWeaponSpread>> {
     ready.then_some(twin)
 }
 
-static HITSCAN: Stock = Stock::new(
-    "gs_weapon_hitscan.gd",
-    &["spread_now", "_ballistics"],
-);
+static HITSCAN: Stock = Stock::new("gs_weapon_hitscan.gd", &["spread_now", "_ballistics"]);
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["spread_now"]);
 static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 

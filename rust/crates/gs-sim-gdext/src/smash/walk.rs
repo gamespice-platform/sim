@@ -1,8 +1,8 @@
 //! Crew steps. A roster owns the carry while batched, and the controller's
 //! simulated signal owns it when a custom hull view or the load gate takes over.
 
-use crate::copter::GSSimCopter;
 use super::game::{GAME, Obj, flag, int, players, sim};
+use crate::copter::GSSimCopter;
 use crate::game_frame::obj;
 use crate::roster_step::GSSimRosterStep;
 use crate::stock::Stock;
@@ -170,10 +170,7 @@ fn batch(game: &Obj, rows: &mut Obj, tick: i64, delta: f64) -> Option<()> {
     }
     if let Some(mut view) = shared {
         let moved_total = (int(&view, "moved_total") + counts[6]).to_variant();
-        view.set(
-            "moved_total",
-            &moved_total,
-        );
+        view.set("moved_total", &moved_total);
         let mut totals = view.get("counts").to::<VarDictionary>();
         for (name, index) in [("ring", 7), ("teleport", 9), ("none", 10)] {
             let last = totals

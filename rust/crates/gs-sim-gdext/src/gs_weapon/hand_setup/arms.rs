@@ -169,9 +169,7 @@ fn build(arms: &mut Obj, zee: bool) -> bool {
         };
         for (name, field) in [("arm-left", "_left"), ("arm-right", "_right")] {
             let part = if own & 8 != 0 {
-                arms.call("_find_named", vslice![model, name])
-                    .try_to()
-                    .ok()
+                arms.call("_find_named", vslice![model, name]).try_to().ok()
             } else {
                 find(&model.clone().upcast(), name)
             };

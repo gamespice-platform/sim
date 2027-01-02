@@ -96,6 +96,7 @@ mod hunter;
     feature = "figure"
 ))]
 mod input;
+pub(crate) mod panes;
 #[cfg(all(
     feature = "killview",
     feature = "motor",
@@ -109,7 +110,6 @@ mod input;
     feature = "figure"
 ))]
 mod picture;
-pub(crate) mod panes;
 pub(crate) mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]

@@ -212,8 +212,9 @@ fn patrol_point(k: &Keys, hunters: &Gd<Object>, fraction: f64) -> Option<Vector3
             .ok();
     }
     Some(
-        held::<Object>(hunters, &k.flow)
-            .map_or(Vector3::ZERO, |mut flow| flow_point(k, &mut flow, fraction.clamp(0.0, 1.0))),
+        held::<Object>(hunters, &k.flow).map_or(Vector3::ZERO, |mut flow| {
+            flow_point(k, &mut flow, fraction.clamp(0.0, 1.0))
+        }),
     )
 }
 

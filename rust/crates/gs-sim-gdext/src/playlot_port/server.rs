@@ -257,7 +257,9 @@ fn wave_turn(mut waves: Obj, game: &Obj, tick: i64, step: f64) {
     if let (Ok(ticks), Ok(candidate)) = (
         host.get("_ticks")
             .try_to::<Gd<super::tick::GSSimPlaylotTick>>(),
-        waves.get("_candidate_type").try_to::<Gd<godot::classes::Script>>(),
+        waves
+            .get("_candidate_type")
+            .try_to::<Gd<godot::classes::Script>>(),
     ) {
         ticks.bind().wave_candidates(
             rows.clone(),
@@ -330,7 +332,10 @@ impl GSSimPlaylotArenaNode {
     #[func(gd_self)]
     fn health_fraction(this: Gd<Self>, id: Variant) -> f64 {
         crate::calls::hit("GSSimPlaylotArenaNode.health_fraction");
-        let table = this.upcast::<Object>().get("_health").try_to::<AnyDictionary>();
+        let table = this
+            .upcast::<Object>()
+            .get("_health")
+            .try_to::<AnyDictionary>();
         let row = table.ok().and_then(|table| object(&table.get(&id)?));
         let Some(health) = row else {
             return 1.0;

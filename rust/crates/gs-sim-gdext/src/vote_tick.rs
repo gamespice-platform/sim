@@ -462,10 +462,7 @@ fn state(director: Option<&Obj>, people_fn: &Callable) -> VarDictionary {
         let key = id.to_variant();
         let mut row = VarDictionary::new();
         row.set("id", &id.to_string().to_variant());
-        row.set(
-            "label",
-            &cut(&label(director, &id), MAX_LABEL).to_variant(),
-        );
+        row.set("label", &cut(&label(director, &id), MAX_LABEL).to_variant());
         row.set("votes", counts.get(&key).map_or(0.0, |votes| real(&votes)));
         index.set(&key, &(at as i64).to_variant());
         options.push(&row.to_variant());
@@ -568,7 +565,9 @@ fn layouts(game: &mut Obj) {
         .get("entries")
         .try_to::<AnyArray>()
         .map_or(0, |entries| entries.len());
-    if wanted.len() != had || i64::from(wanted.to_variant().hash_u32()) != int(game, "_layouts_hash") {
+    if wanted.len() != had
+        || i64::from(wanted.to_variant().hash_u32()) != int(game, "_layouts_hash")
+    {
         game.call("refresh_maps", &[]);
     }
 }
@@ -872,11 +871,7 @@ impl GSSimVoteTick {
 
     /// The ballot [param director] has open as a client draws it, or a closed one when it has none or is null.
     #[func(gd_self)]
-    fn ballot_state(
-        _this: Gd<Self>,
-        director: Option<Obj>,
-        people_fn: Callable,
-    ) -> VarDictionary {
+    fn ballot_state(_this: Gd<Self>, director: Option<Obj>, people_fn: Callable) -> VarDictionary {
         crate::calls::hit("GSSimVoteTick.ballot_state");
         state(director.as_ref(), &people_fn)
     }

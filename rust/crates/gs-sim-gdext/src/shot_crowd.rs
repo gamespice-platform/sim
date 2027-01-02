@@ -1226,7 +1226,10 @@ fn ray(
         at: hit.get("position")?.try_to().ok()?,
         normal: hit.get("normal")?.try_to().ok()?,
         collider: hit.get("collider").and_then(|c| c.try_to().ok()),
-        shape: hit.get("shape").and_then(|s| s.try_to_relaxed().ok()).unwrap_or(-1),
+        shape: hit
+            .get("shape")
+            .and_then(|s| s.try_to_relaxed().ok())
+            .unwrap_or(-1),
     })
 }
 
@@ -1293,7 +1296,10 @@ fn told(tracer: &Callable, eye: Vector3, dir: Vector3, reach: f64) -> Option<Fou
             .and_then(|n| n.try_to().ok())
             .unwrap_or(-dir),
         collider: d.get("collider").and_then(|c| c.try_to().ok()),
-        shape: d.get("shape").and_then(|s| s.try_to_relaxed().ok()).unwrap_or(-1),
+        shape: d
+            .get("shape")
+            .and_then(|s| s.try_to_relaxed().ok())
+            .unwrap_or(-1),
     })
 }
 

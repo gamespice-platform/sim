@@ -110,8 +110,10 @@ fn tilt(hud: &Obj, blind: bool) {
     let color = if tilt >= 0.244 {
         Color::from_rgba(0.92, 0.28, 0.26, 0.95)
     } else {
-        Color::from_rgba(0.45, 0.82, 0.48, 0.9)
-            .lerp(Color::from_rgba(0.95, 0.76, 0.28, 0.92), f64::from(fraction))
+        Color::from_rgba(0.45, 0.82, 0.48, 0.9).lerp(
+            Color::from_rgba(0.95, 0.76, 0.28, 0.92),
+            f64::from(fraction),
+        )
     };
     fill.set_color(color);
 }

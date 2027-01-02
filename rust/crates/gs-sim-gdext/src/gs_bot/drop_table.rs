@@ -60,15 +60,14 @@ fn load(world: &mut Obj, version: i64) -> Option<Obj> {
     } else if let Some(mut packer) = obj(world, "_drop_packer")
         && hook(world, "drops_fn") == hook(world, "_stock_drop_fn")
     {
-        pack(world, &mut packer)
-            .unwrap_or_else(|| {
-                varray![
-                    &PackedInt64Array::new(),
-                    &PackedVector3Array::new(),
-                    &PackedFloat64Array::new()
-                ]
-                .to_variant()
-            })
+        pack(world, &mut packer).unwrap_or_else(|| {
+            varray![
+                &PackedInt64Array::new(),
+                &PackedVector3Array::new(),
+                &PackedFloat64Array::new()
+            ]
+            .to_variant()
+        })
     } else {
         Variant::nil()
     };
@@ -93,7 +92,12 @@ fn load(world: &mut Obj, version: i64) -> Option<Obj> {
                 Variant::nil()
             }
         };
-        GSSimBotLists::drops(drops.try_to().unwrap_or_else(|_| crate::any_dict::no_array())).upcast_any_array()
+        GSSimBotLists::drops(
+            drops
+                .try_to()
+                .unwrap_or_else(|_| crate::any_dict::no_array()),
+        )
+        .upcast_any_array()
     };
     let mut next = obj(world, "_drop_spare").or_else(|| {
         obj(world, "_drop_type")?
@@ -259,7 +263,10 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
     } else if BODIES.extends(&drops) && BODIES.own(&drops) == 0 {
         integer(&drops, "_contents_revision")
     } else {
-        drops.call("contents_revision", &[]).try_to_relaxed().unwrap_or(-1)
+        drops
+            .call("contents_revision", &[])
+            .try_to_relaxed()
+            .unwrap_or(-1)
     };
     let packed = packer.get("packed");
     if keyed
@@ -355,10 +362,7 @@ fn pack(world: &Obj, packer: &mut Obj) -> Option<Variant> {
         Variant::nil()
     };
     let full_packs = (integer(packer, "full_packs") + 1).to_variant();
-    packer.set(
-        "full_packs",
-        &full_packs,
-    );
+    packer.set("full_packs", &full_packs);
     packer.set(
         "packed",
         &if keyed { value.clone() } else { Variant::nil() },

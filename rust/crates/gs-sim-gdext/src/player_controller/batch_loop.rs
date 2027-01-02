@@ -1121,7 +1121,12 @@ impl GSSimControllerBatch {
         rows.resize(n, ABSENT);
         plain.resize(n, 0);
         let slots = slots(&mut events);
-        let ends = slots && batch.get("_loop_flags").try_to_relaxed::<i64>().unwrap_or(-1) >= 0;
+        let ends = slots
+            && batch
+                .get("_loop_flags")
+                .try_to_relaxed::<i64>()
+                .unwrap_or(-1)
+                >= 0;
         let profile = self
             .motor
             .as_ref()

@@ -145,7 +145,9 @@ pub(super) fn hurt(game: &Obj, hit: &Hit) {
 /// instead where somebody set it.
 pub(super) fn burn(game: &Obj, victim: &StringName, amount: f64) -> bool {
     if let Some(own) = hook(game, "hazard_hurt") {
-        return own.call(&[victim.to_variant(), amount.to_variant()]).booleanize();
+        return own
+            .call(&[victim.to_variant(), amount.to_variant()])
+            .booleanize();
     }
     let hit = Hit {
         attacker: &StringName::default(),

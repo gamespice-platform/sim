@@ -81,7 +81,10 @@ fn take(
         return Err((PARSE, "state message without a tick"));
     };
     if flag(io, "authoritative") {
-        return Err((STATE, "an authoritative runtime takes no state from outside"));
+        return Err((
+            STATE,
+            "an authoritative runtime takes no state from outside",
+        ));
     }
     if raw.get_type() == VariantType::FLOAT && (!time.is_finite() || time.abs() > 1.0e12) {
         return Err((INVALID, "state message tick is not a usable number"));

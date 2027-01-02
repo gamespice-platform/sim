@@ -120,7 +120,9 @@ fn key(module: &Obj, id: i64) -> StringName {
     }
     table(module, "_stat_keys")
         .get(id)
-        .map_or_else(StringName::default, |key| StringName::from(&key.stringify()))
+        .map_or_else(StringName::default, |key| {
+            StringName::from(&key.stringify())
+        })
 }
 fn record(module: &mut Obj, id: i64, name: &str, mass: Option<f64>) -> bool {
     let key = key(module, id);
@@ -170,7 +172,10 @@ fn publish_rank(module: &mut Obj, key: &StringName) {
         return;
     }
     let values = stats.call("session_values", vslice![*key]);
-    rank.call("publish_lifetime", vslice![*key, values, stats.get("schema")]);
+    rank.call(
+        "publish_lifetime",
+        vslice![*key, values, stats.get("schema")],
+    );
 }
 fn note_mass(module: &mut Obj, id: i64) {
     if STATS.own(module) & 2 != 0 {

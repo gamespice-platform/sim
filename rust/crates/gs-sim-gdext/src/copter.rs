@@ -369,7 +369,9 @@ impl GSSimCopter {
             if let Some((by_body, decks)) = &maps {
                 self.carry(player, state, by_body.clone(), decks.clone());
             } else {
-                player.set_global_position(crate::fps_state::field(&state, "position").unwrap_or_default());
+                player.set_global_position(
+                    crate::fps_state::field(&state, "position").unwrap_or_default(),
+                );
                 put(&mut me, &k.standing_on, -1_i64);
             }
         }

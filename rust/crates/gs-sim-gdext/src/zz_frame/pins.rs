@@ -70,7 +70,9 @@ fn tongue(view: &mut Obj, victim: Gd<Node3D>, holder: Gd<Node3D>) {
     knot.set_mesh(&mesh);
     knot.set_material_override(&flesh);
     parent.add_child(&knot);
-    scene.bind_mut().tongue(victim, holder, pieces, knot.upcast());
+    scene
+        .bind_mut()
+        .tongue(victim, holder, pieces, knot.upcast());
 }
 
 pub(super) fn unpin(view: &mut Obj, victim: &Gd<Node3D>) {

@@ -160,10 +160,7 @@ impl GSSimFrameWatch {
     /// Adds the frame to a `GSProfilerSession`: its log, its tree, and the frames it keeps when the log asks.
     fn record(session: Obj, rec: &VarDictionary, ticks: PackedInt64Array) {
         let log = obj(&session, "_log");
-        let log = log.and_then(|v| {
-            v.try_cast::<crate::profiler_frames::GSSimFrameLog>()
-                .ok()
-        });
+        let log = log.and_then(|v| v.try_cast::<crate::profiler_frames::GSSimFrameLog>().ok());
         let Some(mut log) = log else {
             return;
         };

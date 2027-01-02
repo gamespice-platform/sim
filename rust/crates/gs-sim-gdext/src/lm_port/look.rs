@@ -6,7 +6,8 @@ use godot::classes::Node3D;
 use godot::prelude::*;
 
 use super::play::{
-    CARRIES, GAME, Here, Keys, LEVEL, LOOKS, Obj, PLAYER, carry, object, pose_level, table, text, vector,
+    CARRIES, GAME, Here, Keys, LEVEL, LOOKS, Obj, PLAYER, carry, object, pose_level, table, text,
+    vector,
 };
 use crate::any_dict::element;
 use crate::names::{alive, names, read, write};
@@ -75,7 +76,8 @@ fn eye_of(player: &mut Obj, k: &Keys, own: &Own) -> Option<(Vector3, Vector3)> {
         let look = player.call(&own.look_direction, &[]).try_to().ok()?;
         return Some((eye, look));
     }
-    let state = alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state))?;
+    let state =
+        alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state))?;
     let crouching = crate::fps_state::read::<f64>(&state, "crouch_fraction") > 0.5;
     let up = EYE_HEIGHT * if crouching { EYE_CROUCHED } else { 1.0 };
     let turn = |name: &StringName| read::<f64>(&state, name).to_radians() as f32;

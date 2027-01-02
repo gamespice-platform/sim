@@ -57,8 +57,7 @@ fn equip_allowed(player: &Script, k: &Names) -> bool {
 fn equip(player: &mut Script, id: &StringName, remote: bool, k: &Names) {
     #[cfg(feature = "motor")]
     if let Some(port) = late(player, 1) {
-        port.bind()
-            .equip_held(player.clone(), id.clone(), remote);
+        port.bind().equip_held(player.clone(), id.clone(), remote);
         return;
     }
     player.call(&k._equip_held, vslice![*id, remote]);

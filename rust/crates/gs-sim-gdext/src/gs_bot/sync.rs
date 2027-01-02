@@ -215,7 +215,9 @@ fn num(of: &Obj, name: &StringName) -> f64 {
 }
 
 fn yes(of: &mut Obj, method: &StringName, args: &[Variant]) -> bool {
-    of.call(method, args).try_to_relaxed::<bool>().unwrap_or(false)
+    of.call(method, args)
+        .try_to_relaxed::<bool>()
+        .unwrap_or(false)
 }
 
 /// Script's `a.x == b.y`, for each pair.
@@ -789,11 +791,7 @@ fn idle(k: &Names, brain: &Obj, p: &Obj, now: f64) -> bool {
 fn hook_mask(k: &Names, brain: &mut Obj, marks: i64) -> i64 {
     static BRAIN_MARKS: Stock = Stock::new(
         "gs_bot_brain.gd",
-        &[
-            "_style_cover",
-            "_style_hide",
-            "_style_legs",
-        ],
+        &["_style_cover", "_style_hide", "_style_legs"],
     );
     static BRAIN_FREE: Stock = Stock::new(
         "gs_bot_brain.gd",

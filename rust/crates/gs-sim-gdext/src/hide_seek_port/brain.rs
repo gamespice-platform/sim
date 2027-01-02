@@ -991,7 +991,10 @@ impl GSSimHideBrain {
         let values = self.names.values(&player)?;
         let values = values.as_slice();
         let mode = values.get(MODE).copied().unwrap_or(0.0) as i64;
-        let (yaw, pitch) = (crate::fps_state::value::<f64>(&state, "yaw"), number(&state, &k.pitch));
+        let (yaw, pitch) = (
+            crate::fps_state::value::<f64>(&state, "yaw"),
+            number(&state, &k.pitch),
+        );
         let held_still = state.get(&k.modifiers).booleanize()
             && controller
                 .clone()

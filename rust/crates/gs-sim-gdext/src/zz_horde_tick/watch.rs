@@ -1,7 +1,7 @@
 //! The mover watch applies its verdicts immediately. Removing one NPC can
 //! release a maker slot and invalidate that NPC's combat and AI indexes.
-use crate::any_dict::AnyPush as _;
 use super::{GSSimZzHordeTick, Obj, int, npc, num, obj};
+use crate::any_dict::AnyPush as _;
 use crate::{
     gs_npc::events,
     stock::Stock,
@@ -167,10 +167,7 @@ fn step(watch: &Obj, id: i64, verdict: &Obj) {
     let from = body.get_global_position();
     if toward != Vector3::INF && nudge(body, toward - from) {
         let stuck_nudges = (int(&horde, "stuck_nudges") + 1).to_variant();
-        horde.set(
-            "stuck_nudges",
-            &stuck_nudges,
-        );
+        horde.set("stuck_nudges", &stuck_nudges);
     }
 }
 
@@ -204,10 +201,7 @@ fn fallen(horde: &mut Obj, npc: &Obj) {
     places.push(&from.to_variant());
     reasons.push(how.as_str());
     let fallen_count = (int(horde, "fallen_count") + 1).to_variant();
-    horde.set(
-        "fallen_count",
-        &fallen_count,
-    );
+    horde.set("fallen_count", &fallen_count);
     if places.len() > 16 {
         places.pop_front();
         if !reasons.is_empty() {
@@ -238,10 +232,7 @@ fn despawn(watch: &Obj, id: i64, verdict: &Obj) {
     }
     if npc.get("owner_id").stringify() == "wave" {
         let refused_wave = (int(&horde, "refused_wave") + 1).to_variant();
-        horde.set(
-            "refused_wave",
-            &refused_wave,
-        );
+        horde.set("refused_wave", &refused_wave);
     }
     events::remove(&mut spawner, id, StringName::from("cleanup"));
 }

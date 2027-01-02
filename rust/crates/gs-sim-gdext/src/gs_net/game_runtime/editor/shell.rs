@@ -46,10 +46,9 @@ fn move_fly(host: &Obj, delta: f64) {
         } else {
             8.
         };
-        let global_position = cam.get_global_position() + movement.normalized() * (speed * delta as f32);
-        cam.set_global_position(
-            global_position,
-        );
+        let global_position =
+            cam.get_global_position() + movement.normalized() * (speed * delta as f32);
+        cam.set_global_position(global_position);
     }
 }
 fn turn(host: &Obj, by: Vector2) {

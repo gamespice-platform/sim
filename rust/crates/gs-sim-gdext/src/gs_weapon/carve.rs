@@ -163,10 +163,7 @@ pub(super) fn watched(weapon: &Model, holder: &Model, art: &Obj) -> Option<Model
     if box_.size == Vector3::ZERO {
         return None;
     }
-    let whole = script
-        .get("_whole")
-        .call("get", vslice![path])
-        .booleanize();
+    let whole = script.get("_whole").call("get", vslice![path]).booleanize();
     carve(
         weapon,
         holder,

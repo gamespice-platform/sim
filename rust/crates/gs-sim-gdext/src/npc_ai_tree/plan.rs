@@ -101,8 +101,7 @@ fn declared(script: &Gd<Script>) -> [usize; HOOKS.len()] {
 }
 
 fn lives(id: i64) -> bool {
-    InstanceId::try_from_i64(id)
-        .is_some_and(|id| Gd::<Object>::try_from_instance_id(id).is_ok())
+    InstanceId::try_from_i64(id).is_some_and(|id| Gd::<Object>::try_from_instance_id(id).is_ok())
 }
 
 impl GSSimNpcAiTree {
@@ -171,7 +170,11 @@ impl GSSimNpcAiTree {
         }
         let me = self.base().instance_id().to_i64();
         for mut node in claimed {
-            if node.get("_walk_id").try_to::<i64>().is_ok_and(|id| id == me) {
+            if node
+                .get("_walk_id")
+                .try_to::<i64>()
+                .is_ok_and(|id| id == me)
+            {
                 node.set("_walk_id", &0i64.to_variant());
             }
         }

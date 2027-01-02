@@ -136,7 +136,8 @@ impl INode for GSSimAwWorldTicks {
             step_resting(&ticks, frame, k);
             let Some(awake) = core(&ticks) else { return };
             if let Ok(mut spares) = ticks.get("_spares").try_to::<Gd<godot::classes::Script>>() {
-                if spares.get("wanted").booleanize() && num(&spares.clone().upcast(), "built_frame") as i64 != frame
+                if spares.get("wanted").booleanize()
+                    && num(&spares.clone().upcast(), "built_frame") as i64 != frame
                 {
                     crate::port_arena_weapons::spares::pump(&mut spares);
                 }
@@ -196,8 +197,7 @@ fn ticker(model: &Gun) -> Option<Ticker> {
     let mut ticks = script.call("new", &[]).try_to::<Ticker>().ok()?;
     ticks.set_name("AwWorldTicks");
     ticks.set_process_mode(ProcessMode::ALWAYS);
-    crate::tree_root::of(&tree)?
-        .call_deferred("add_child", &[ticks.to_variant()]);
+    crate::tree_root::of(&tree)?.call_deferred("add_child", &[ticks.to_variant()]);
     tree.set_meta(key, &ticks.to_variant());
     Some(ticks)
 }

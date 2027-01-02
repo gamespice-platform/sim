@@ -322,7 +322,11 @@ impl GSSimVehicleDamage {
             total += worn(&mut model, index as i64).1;
             count += 1;
         }
-        if count > 0 { total / f64::from(count) } else { 0. }
+        if count > 0 {
+            total / f64::from(count)
+        } else {
+            0.
+        }
     }
     /// `grip_of`: the grip wheel `index` has left, as a fraction of an intact one's.
     #[func(gd_self)]

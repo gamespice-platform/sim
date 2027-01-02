@@ -215,7 +215,8 @@ impl GSSimHungerLevel {
             let Ok(mut scatter) = field.get(name).try_to::<Gd<Object>>() else {
                 continue;
             };
-            let int = |s: &Gd<Object>, n: &str| s.get(n).try_to_relaxed::<i64>().unwrap_or_default();
+            let int =
+                |s: &Gd<Object>, n: &str| s.get(n).try_to_relaxed::<i64>().unwrap_or_default();
             let Ok(mut alive) = scatter.get("_alive").try_to::<VarDictionary>() else {
                 continue;
             };

@@ -1,6 +1,6 @@
 //! Effect registration, holder selection, expiry merging and per-opening draws.
-use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::{Obj, Stock, as_obj, at, data_of, expiry, int, obj, real};
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use crate::{
     zz::loot,
     zz_asks::{dict, list, now},
@@ -40,7 +40,10 @@ fn draw(boxes: &Obj, range: Vector2) -> f64 {
 
 fn span(boxes: &Obj, id: &StringName, key: &str, low: f64, high: f64) -> Vector2 {
     if BOXES.own(boxes) & 256 != 0 {
-        return boxes.clone().call("span", vslice![*id, key, low, high]).to();
+        return boxes
+            .clone()
+            .call("span", vslice![*id, key, low, high])
+            .to();
     }
     loot::span(boxes, id, key, low, high)
 }
@@ -119,7 +122,10 @@ fn duration(
                 }
             }
         } else if crate::zz_own::says_again(handler, &["duration"]) {
-            spec = handler.clone().call("duration", vslice![*config, spec]).to();
+            spec = handler
+                .clone()
+                .call("duration", vslice![*config, spec])
+                .to();
         }
     }
     let mut lo = real(&at(&spec, "min"));
@@ -254,10 +260,10 @@ fn start(
         if stacked {
             data.set("left", int(&at(&data, "left")) + left);
         } else {
-            let player = ctx
-                .get("opener")
-                .and_then(|v| as_obj(&v))
-                .map_or_else(|| StringName::default().to_variant(), |p| p.get("player_id"));
+            let player = ctx.get("opener").and_then(|v| as_obj(&v)).map_or_else(
+                || StringName::default().to_variant(),
+                |p| p.get("player_id"),
+            );
             data.set("player", &player);
             data.set("boom", &at(fx, "until"));
             data.set("left", left);
@@ -580,7 +586,9 @@ pub(crate) fn activate(
             boxes
                 .call(
                     "_start_one",
-                    vslice![handler, *effect, row, *id, seconds, *who, *ctx, impact, reach],
+                    vslice![
+                        handler, *effect, row, *id, seconds, *who, *ctx, impact, reach
+                    ],
                 )
                 .to::<VarDictionary>()
         } else {

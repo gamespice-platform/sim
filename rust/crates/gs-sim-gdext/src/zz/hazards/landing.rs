@@ -1,7 +1,7 @@
 //! Impact events from the projectile, grenade and meteor lanes. Script
 //! extensions can replace the delivery hooks independently.
-use crate::any_dict::AnyPush as _;
 use super::*;
+use crate::any_dict::AnyPush as _;
 use crate::game_frame::{num, obj};
 use crate::zz_tick::int;
 
@@ -161,9 +161,10 @@ pub(crate) fn near(horde: &Obj, at: Vector3, radius: f64) -> Vec<Obj> {
         return spawner
             .call("npcs_near", vslice![at, radius])
             .try_to::<AnyArray>()
-            .map_or_else(|_| Vec::new(), |list| {
-                list.iter_shared().filter_map(object).collect()
-            });
+            .map_or_else(
+                |_| Vec::new(),
+                |list| list.iter_shared().filter_map(object).collect(),
+            );
     }
     crate::gs_npc_ai::npc::living(&spawner)
         .into_iter()
@@ -315,7 +316,16 @@ pub(super) fn bang(horde: &mut Obj, at: Vector3, radius: f64) {
                 .map_or_else(|| num(horde, "_time"), |spawner| num(&spawner, "_now"))
         };
         #[cfg(feature = "npc_ai_world")]
-        crate::npc_ai_world::sound(&mut sounds, 2, at, 50., now, 0.5, StringName::default(), -1.);
+        crate::npc_ai_world::sound(
+            &mut sounds,
+            2,
+            at,
+            50.,
+            now,
+            0.5,
+            StringName::default(),
+            -1.,
+        );
         #[cfg(not(feature = "npc_ai_world"))]
         sounds.call("emit", vslice![2_i64, at, 50.0, now, 0.5]);
     }

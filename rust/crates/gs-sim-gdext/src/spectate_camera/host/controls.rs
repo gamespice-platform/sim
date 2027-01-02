@@ -181,7 +181,10 @@ pub(crate) fn apply(
 ) {
     static APPLY: Stock = Stock::new("gs_spectator_host.gd", &["apply_view"]);
     if APPLY.own(host) != 0 {
-        host.call("apply_view", vslice![*key, mode, *target, *killer, death_at]);
+        host.call(
+            "apply_view",
+            vslice![*key, mode, *target, *killer, death_at],
+        );
         return;
     }
     let Some(mut view) = make_view(host, key) else {

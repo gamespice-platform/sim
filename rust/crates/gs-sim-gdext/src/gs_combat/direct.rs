@@ -1,8 +1,8 @@
 //! Direct damage from a map, a landing, or another game rule. The same
 //! health, immunity and death decisions apply as for damage from a shot.
 
-use crate::any_dict::AnyPush as _;
 use super::resolve::{DAMAGE, GSSimCombatShots};
+use crate::any_dict::AnyPush as _;
 use crate::stock::Stock;
 use godot::classes::GDScript;
 use godot::prelude::*;
@@ -75,10 +75,7 @@ pub(crate) fn rate(health: &mut Obj, rate: i64) {
     }
     health.set("_tick_rate", &rate.to_variant());
     let guard_revision = (health.get("guard_revision").to::<i64>() + 1).to_variant();
-    health.set(
-        "guard_revision",
-        &guard_revision,
-    );
+    health.set("guard_revision", &guard_revision);
     health.emit_signal("regen_changed", &[]);
 }
 

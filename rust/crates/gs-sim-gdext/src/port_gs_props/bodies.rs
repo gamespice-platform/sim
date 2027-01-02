@@ -489,9 +489,7 @@ fn stock_carry(toy: &mut Obj, feet: Vector3, delta: f64) -> Option<(Vector3, f64
     let hub = body(toy)?.get_global_position();
     let spin = f64::from(world_spin(toy).y);
     let local = feet - hub;
-    if spin.abs() < 0.01
-        || wide(local) > vector(toy, "_size").x * 0.5 + 0.1
-        || local.y.abs() > 0.3
+    if spin.abs() < 0.01 || wide(local) > vector(toy, "_size").x * 0.5 + 0.1 || local.y.abs() > 0.3
     {
         return None;
     }

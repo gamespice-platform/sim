@@ -1,8 +1,8 @@
 //! Radar map uniforms follow the eye every frame. Dot positions are sampled
 //! at 65 Hz, with the last buffer rotated between samples.
-use crate::hud_widgets::GSSimHudNode;
 use super::glance::radar::GSSimFcRadarNode;
 use super::*;
+use crate::hud_widgets::GSSimHudNode;
 use crate::radar::GSSimRadar;
 use godot::classes::{MultiMeshInstance2D, Node2D, ShaderMaterial, Time};
 static RADAR: Stock = Stock::new("fc_hud_radar.gd", &["present", "_read_dots", "dim_under"]);
@@ -14,7 +14,9 @@ fn sync(mesh: &mut Obj, map: Option<&Obj>) -> bool {
         return mesh.call("sync", vslice![map.cloned()]).booleanize();
     }
     let root = map.and_then(|map| obj(map, "collision_root"));
-    if mesh.get("_built_map") == map.cloned().to_variant() && mesh.get("_built_root") == root.to_variant() {
+    if mesh.get("_built_map") == map.cloned().to_variant()
+        && mesh.get("_built_root") == root.to_variant()
+    {
         return false;
     }
     mesh.set("_built_map", &map.cloned().to_variant());
@@ -392,7 +394,10 @@ fn restyle(radar: &mut Gd<Control>) {
                     && let Some(mut mat) = obj(&part, "material")
                 {
                     for (key, val) in &entries {
-                        mat.call("set_shader_parameter", vslice![StringName::from(*key), *val]);
+                        mat.call(
+                            "set_shader_parameter",
+                            vslice![StringName::from(*key), *val],
+                        );
                     }
                 }
             }

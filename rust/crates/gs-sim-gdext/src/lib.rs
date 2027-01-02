@@ -41,6 +41,7 @@ mod audio_nodes;
 mod audio_passes;
 mod audio_snow_steps;
 mod audio_steps_play;
+mod avatar_actions;
 #[cfg(feature = "present")]
 mod barrel_smoke;
 #[cfg(feature = "motor")]
@@ -208,11 +209,9 @@ mod eye_light;
 mod falls;
 #[cfg(feature = "present")]
 mod fatal_contact;
+mod fc_announcer;
 #[cfg(feature = "figure")]
 mod fc_client;
-mod fc_announcer;
-#[cfg(all(feature="figure",feature="motor",feature="present",feature="world_hold"))]
-mod fc_hud;
 #[cfg(any(
     feature = "net_bits",
     feature = "interp",
@@ -223,6 +222,13 @@ mod fc_hud;
 ))]
 #[allow(dead_code)]
 mod fc_command;
+#[cfg(all(
+    feature = "figure",
+    feature = "motor",
+    feature = "present",
+    feature = "world_hold"
+))]
+mod fc_hud;
 #[cfg(feature = "motor")]
 mod fc_lamp;
 mod fc_near;
@@ -286,6 +292,7 @@ mod flashlight;
 mod flat_trace;
 mod flight_sweep;
 mod flights;
+mod form_input;
 #[cfg(feature = "motor")]
 #[path = "player_controller/bodies.rs"]
 mod fps_bodies;
@@ -300,17 +307,9 @@ mod frame_charge;
 mod fx_graphics;
 mod fx_sweep;
 mod fx_weather;
-mod party_clock;
-mod radio;
-mod avatar_actions;
-mod score_screen;
-mod winner_reveal;
 mod gait;
 mod game_fit;
-mod form_input;
 mod game_frame;
-#[cfg(feature = "motor")]
-mod load_frames;
 mod game_hud;
 mod game_input;
 #[cfg(feature = "rank")]
@@ -332,19 +331,19 @@ mod gs_bot;
 ))]
 mod gs_client;
 mod gs_combat;
-mod gs_entity;
 #[cfg(feature = "net_history")]
 mod gs_core;
+mod gs_entity;
 mod gs_fx;
 mod gs_mobile;
 mod gs_net;
-mod gs_props;
 #[cfg(feature = "senses")]
 mod gs_npc;
 mod gs_npc_ai;
 #[cfg(feature = "objective")]
 mod gs_objective;
 mod gs_player;
+mod gs_props;
 mod gs_weapon;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_spring;
@@ -353,14 +352,6 @@ mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
 mod health_tag;
-mod hud_piece;
-mod hud_views;
-mod hud_widgets;
-mod icon_sheet;
-mod inventory_runtime;
-mod input_gates;
-mod menu;
-mod movement_modifiers;
 #[cfg(feature = "present")]
 mod held_light;
 mod held_slot;
@@ -369,6 +360,9 @@ mod hide_seek_port;
 mod hit_flinch;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod horde_bodies;
+mod hud_piece;
+mod hud_views;
+mod hud_widgets;
 #[cfg(feature = "motor")]
 mod hull_rows;
 mod hull_step;
@@ -386,8 +380,10 @@ mod hunger_fall;
 #[cfg(feature = "hunger")]
 mod hunger_level;
 mod hurt_sway;
+mod icon_sheet;
 #[cfg(feature = "net_bits")]
 mod input_batch;
+mod input_gates;
 #[cfg(feature = "net_bits")]
 mod input_read;
 #[cfg(feature = "net_bits")]
@@ -396,6 +392,7 @@ mod input_wire;
 mod interest;
 #[cfg(feature = "interp")]
 mod interp;
+mod inventory_runtime;
 #[cfg(feature = "present")]
 mod kill_lens;
 #[cfg(feature = "killview")]
@@ -455,9 +452,6 @@ mod killcam_rows;
 mod killcam_stage;
 #[cfg(feature = "killview")]
 mod killview;
-#[cfg(any(feature = "airdrift", feature = "motor", feature = "present"))]
-#[cfg_attr(not(all(feature = "present", feature = "motor")), allow(dead_code))]
-mod killview_wire;
 #[cfg(all(
     feature = "killview",
     feature = "world_hold",
@@ -476,6 +470,9 @@ mod killview_batch;
     feature = "weapon"
 ))]
 mod killview_roster;
+#[cfg(any(feature = "airdrift", feature = "motor", feature = "present"))]
+#[cfg_attr(not(all(feature = "present", feature = "motor")), allow(dead_code))]
+mod killview_wire;
 #[cfg(all(feature = "weapon", feature = "present"))]
 mod knives;
 #[cfg(feature = "net_core")]
@@ -486,6 +483,8 @@ mod lit_world;
 mod living;
 #[cfg(feature = "witches")]
 mod lm_port;
+#[cfg(feature = "motor")]
+mod load_frames;
 #[cfg(all(
     feature = "killview",
     feature = "world_hold",
@@ -505,6 +504,7 @@ mod match_air;
 mod match_state;
 #[cfg(feature = "weather")]
 mod match_weather;
+mod menu;
 #[cfg(any(feature = "present", feature = "vehicle"))]
 mod mesh_bounds;
 #[cfg(feature = "present")]
@@ -519,6 +519,7 @@ mod motor_places;
 mod motor_row_body;
 #[cfg(feature = "motor")]
 mod motor_state;
+mod movement_modifiers;
 #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
 mod murder;
 mod names;
@@ -589,6 +590,10 @@ mod net_pull_states;
 mod net_pull_views;
 #[cfg(feature = "net_core")]
 mod net_rest;
+mod party_clock;
+mod radio;
+mod score_screen;
+mod winner_reveal;
 
 mod aw_effects;
 mod net_say;
@@ -711,6 +716,7 @@ mod aw_reach;
 mod aw_rig;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;
+mod bounded_buffer;
 #[cfg(feature = "course")]
 mod course;
 mod course_nodes;
@@ -735,40 +741,29 @@ mod course_tick;
 mod course_walk;
 #[cfg(feature = "covering")]
 mod covering;
-#[cfg(feature = "present")]
-mod frame_tree;
-#[cfg(feature = "volumes")]
-mod map_bombs;
-mod map_clock;
-#[cfg(feature = "motor")]
-mod map_warp;
 #[cfg(all(feature = "motor", feature = "movers"))]
 mod fc_map_moves;
+#[cfg(all(feature = "movers", feature = "motor"))]
+mod fc_map_use;
+#[cfg(feature = "present")]
+mod frame_tree;
+#[cfg(feature = "movers")]
+mod map_actions;
+#[cfg(feature = "volumes")]
+mod map_bombs;
+#[cfg(feature = "movers")]
+mod map_charges;
+mod map_clock;
+#[cfg(feature = "movers")]
+mod map_entities;
+#[cfg(all(feature = "volumes", feature = "movers"))]
+mod map_geometry;
 #[cfg(feature = "movers")]
 mod map_glass;
 #[cfg(feature = "movers")]
-mod map_shots;
-#[cfg(all(feature = "volumes", feature = "movers"))]
-mod map_geometry;
-#[cfg(all(feature = "volumes", feature = "movers"))]
-mod map_sound;
-#[cfg(feature = "movers")]
-mod map_use;
-#[cfg(feature = "movers")]
-mod map_charges;
-#[cfg(all(feature = "movers", feature = "motor"))]
-mod fc_map_use;
-#[cfg(feature = "movers")]
-mod map_entities;
+mod map_io;
 #[cfg(feature = "movers")]
 mod map_logic;
-#[cfg(feature = "movers")]
-mod map_actions;
-#[cfg(feature = "movers")]
-mod map_runtime;
-mod map_prop_batch;
-#[cfg(feature = "movers")]
-mod map_io;
 #[cfg(feature = "movers")]
 mod map_movers;
 #[cfg(feature = "movers")]
@@ -778,17 +773,28 @@ mod map_orders;
 mod map_places;
 #[cfg(feature = "movers")]
 mod map_press;
+mod map_prop_batch;
 mod map_pulses;
 #[cfg(feature = "movers")]
 mod map_queue;
 #[cfg(feature = "movers")]
-mod map_timers;
+mod map_runtime;
 #[cfg(feature = "movers")]
-mod map_triggers;
+mod map_shots;
+#[cfg(all(feature = "volumes", feature = "movers"))]
+mod map_sound;
+#[cfg(feature = "movers")]
+mod map_timers;
 #[cfg(all(feature = "volumes", feature = "movers"))]
 mod map_touch;
+#[cfg(feature = "movers")]
+mod map_triggers;
+#[cfg(feature = "movers")]
+mod map_use;
 #[cfg(all(feature = "volumes", feature = "movers"))]
 mod map_volumes;
+#[cfg(feature = "motor")]
+mod map_warp;
 #[cfg(feature = "rank")]
 mod match_tick;
 mod mode_switch;
@@ -799,6 +805,7 @@ mod movers;
 mod moves;
 #[cfg(all(feature = "present", feature = "remote_render"))]
 mod name_tags;
+mod node_ref;
 #[cfg(feature = "objective")]
 mod objective_live;
 #[cfg(feature = "world_hold")]
@@ -909,6 +916,7 @@ mod players;
 mod pool;
 mod port_arena_weapons;
 mod port_game_zombie_zone;
+mod port_groupc;
 #[cfg(feature = "audio")]
 mod port_gs_audio;
 mod port_gs_camera;
@@ -928,7 +936,6 @@ mod port_gs_spawn;
 mod port_gs_team;
 mod port_gs_user_avatar;
 mod port_gs_weapon;
-mod port_groupc;
 #[cfg(feature = "pose")]
 mod pose;
 #[cfg(feature = "world_hold")]
@@ -952,8 +959,6 @@ mod puddle;
 mod pvs;
 #[cfg(feature = "ragdoll")]
 mod ragdoll;
-mod bounded_buffer;
-mod node_ref;
 mod random;
 #[cfg(feature = "rank")]
 mod rank;
@@ -1018,8 +1023,6 @@ mod scope_glass;
 #[cfg(feature = "rank")]
 mod score_table;
 mod script_answers;
-mod service_frames;
-mod settings;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod script_player;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
@@ -1039,6 +1042,8 @@ mod server_tick;
     feature = "weapon"
 ))]
 mod server_walk;
+mod service_frames;
+mod settings;
 #[cfg(feature = "world")]
 mod sever;
 #[cfg(feature = "present")]
@@ -1095,10 +1100,10 @@ mod surf_book;
 mod surf_cache;
 #[cfg(all(feature = "motor", feature = "surf_cache"))]
 mod surf_pilot;
-#[cfg(all(feature="motor",feature="surf_cache"))]
-mod surf_sim;
 #[cfg(any(feature = "surf_cache", feature = "present"))]
 mod surf_ride;
+#[cfg(all(feature = "motor", feature = "surf_cache"))]
+mod surf_sim;
 #[cfg(feature = "survivors")]
 mod survivors;
 #[cfg(feature = "audio")]
@@ -1155,17 +1160,17 @@ mod vehicle_haul;
 #[cfg(feature = "vehicle")]
 mod vehicle_match;
 #[cfg(feature = "vehicle")]
-mod vehicle_mounts;
-#[cfg(feature="vehicle")]
-mod vehicle_ride;
-#[cfg(feature = "vehicle")]
 mod vehicle_mind;
+#[cfg(feature = "vehicle")]
+mod vehicle_mounts;
 #[cfg(feature = "vehicle")]
 mod vehicle_net;
 #[cfg(feature = "vehicle")]
 mod vehicle_people;
 #[cfg(feature = "vehicle")]
 mod vehicle_port;
+#[cfg(feature = "vehicle")]
+mod vehicle_ride;
 #[cfg(feature = "vehicle")] // for vehicle_game's by-name reads
 mod view_follow;
 #[cfg(all(feature = "world_hold", feature = "net_history"))]
@@ -1231,6 +1236,7 @@ mod round_module;
 mod round_use;
 #[cfg(feature = "world_hold")]
 mod weapon_fx;
+mod who_lives;
 #[cfg(feature = "world")]
 mod world_access;
 #[cfg(feature = "world_hold")]
@@ -1338,10 +1344,10 @@ mod zz_modifiers;
 #[cfg(feature = "survivors")]
 mod zz_motor_turns;
 mod zz_music;
-#[cfg(all(feature = "survivors", feature = "senses"))]
-mod zz_nav_label;
 #[cfg(feature = "survivors")]
 mod zz_narrow;
+#[cfg(all(feature = "survivors", feature = "senses"))]
+mod zz_nav_label;
 #[cfg(feature = "survivors")]
 mod zz_npc_threads;
 #[cfg(all(feature = "survivors", feature = "present"))]
@@ -1386,12 +1392,11 @@ mod zz_sight;
 mod zz_small_ticks;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod zz_stuck;
+mod zz_surfaces;
 #[cfg(feature = "survivors")]
 mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
-mod who_lives;
-mod zz_surfaces;
 mod zz_tick;
 mod zz_ticks;
 #[cfg(feature = "survivors")]

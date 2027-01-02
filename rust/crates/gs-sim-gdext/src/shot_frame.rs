@@ -154,9 +154,7 @@ pub(crate) fn stand_rows(
                 .clone()
                 .try_cast::<Node3D>()
                 .ok()
-                .and_then(|mut root| {
-                    crate::gs_weapon::prop::track(&mut root, part("index").to())
-                })
+                .and_then(|mut root| crate::gs_weapon::prop::track(&mut root, part("index").to()))
                 .to_variant()
         } else {
             props.call("_part", &[part("index"), part("part")])
@@ -205,8 +203,7 @@ pub(crate) fn probe_room(
     at: Vector3,
     space: Option<Gd<godot::classes::PhysicsDirectSpaceState3D>>,
 ) {
-    static ROOM: crate::stock::Stock =
-        crate::stock::Stock::new("gs_audio_enclosure.gd", &["step"]);
+    static ROOM: crate::stock::Stock = crate::stock::Stock::new("gs_audio_enclosure.gd", &["step"]);
     if ROOM.extends(enclosure) && ROOM.own(enclosure) == 0 {
         crate::audio_ear::enclosure(enclosure, delta, at, &space);
     } else {

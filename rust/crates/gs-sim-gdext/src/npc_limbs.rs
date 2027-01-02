@@ -118,7 +118,13 @@ fn rest_points(path: &GString) -> VarDictionary {
             }
             break;
         }
-        nodes.extend(node.get_children().iter_shared().collect::<Vec<_>>().into_iter().rev());
+        nodes.extend(
+            node.get_children()
+                .iter_shared()
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev(),
+        );
     }
     root.free();
     if !out.is_empty() {

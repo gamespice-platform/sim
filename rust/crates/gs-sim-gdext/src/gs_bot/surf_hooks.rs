@@ -115,8 +115,12 @@ pub(crate) fn action(mut pilot: Gd<Object>, state: Variant) -> i64 {
             .try_to::<Gd<crate::surf_cache::GSSimSurfCache>>()
             && let Ok(state) = state.try_to::<Gd<Object>>()
         {
-            let position = crate::fps_state::get(&state, "position").try_to().unwrap_or_default();
-            let velocity = crate::fps_state::get(&state, "velocity").try_to().unwrap_or_default();
+            let position = crate::fps_state::get(&state, "position")
+                .try_to()
+                .unwrap_or_default();
+            let velocity = crate::fps_state::get(&state, "velocity")
+                .try_to()
+                .unwrap_or_default();
             let at = index.bind().nearest(position, velocity);
             let entries = pilot
                 .get("entries")
@@ -242,8 +246,16 @@ impl Rider for Hooked<'_> {
             .try_to_relaxed::<i64>()
             .unwrap_or(-1);
         let ends: PackedInt32Array = read(self.pilot, &k.ride_end);
-        let end = |i: i64| usize::try_from(i).ok().and_then(|i| ends.get(i)).map(i64::from);
-        *following = match (end(*following), self.pilot.get(&k.index).try_to::<Gd<Object>>()) {
+        let end = |i: i64| {
+            usize::try_from(i)
+                .ok()
+                .and_then(|i| ends.get(i))
+                .map(i64::from)
+        };
+        *following = match (
+            end(*following),
+            self.pilot.get(&k.index).try_to::<Gd<Object>>(),
+        ) {
             (Some(end), Ok(mut index)) if anywhere >= 0 => {
                 let (at, moving) = place(self.state);
                 let args = vslice![
@@ -290,7 +302,12 @@ fn duplicate(k: &Names, state: &Variant) -> Variant {
 fn place(state: &Variant) -> (Vector3, Vector3) {
     state.try_to::<Gd<Object>>().map_or_else(
         |_| Default::default(),
-        |s| (crate::fps_state::read(&s, "position"), crate::fps_state::read(&s, "velocity")),
+        |s| {
+            (
+                crate::fps_state::read(&s, "position"),
+                crate::fps_state::read(&s, "velocity"),
+            )
+        },
     )
 }
 
@@ -355,7 +372,10 @@ fn turn(k: &Names, pilot: &mut Gd<Object>, state: &Variant) -> i64 {
         (&k.vetoes, after.vetoes - before.vetoes),
         (&k.hopeless, after.hopeless - before.hopeless),
         (&k.resyncs, after.resyncs - before.resyncs),
-        (&k.lookahead_ticks, after.lookahead_ticks - before.lookahead_ticks),
+        (
+            &k.lookahead_ticks,
+            after.lookahead_ticks - before.lookahead_ticks,
+        ),
         (&k.veto_ticks, after.veto_ticks - before.veto_ticks),
     ] {
         if count != 0 {

@@ -45,7 +45,9 @@ fn contains(motor: &mut Obj, state: &Obj, id: &StringName) -> bool {
         return false;
     }
     if MOTOR.own(motor) & 1 != 0 {
-        return motor.call("has_modifier", vslice![*state, *id]).booleanize();
+        return motor
+            .call("has_modifier", vslice![*state, *id])
+            .booleanize();
     }
     let index = index(motor, id);
     entries

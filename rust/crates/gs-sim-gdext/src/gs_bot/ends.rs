@@ -211,7 +211,16 @@ impl GSSimBotMind {
         };
         let turn = finish::Turn { up, yaw, dt };
         let mind = mind.try_to::<Gd<Self>>().ok();
-        finish::trick(&mut tricks, mind, &t, &profile, &mut rng, &scene, turn, &mut out);
+        finish::trick(
+            &mut tricks,
+            mind,
+            &t,
+            &profile,
+            &mut rng,
+            &scene,
+            turn,
+            &mut out,
+        );
     }
 
     /// `GSBotUnstick.step`: the level of `stick` after a tick; `mind` null for its own.

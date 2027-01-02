@@ -12,7 +12,12 @@ const AIM: u32 = 1;
 const EYE: u32 = 2;
 static PLAYER: Stock = Stock::new(
     "ph_player.gd",
-    &["aim_scale", "eye_position", "before_tick", "step_controller"],
+    &[
+        "aim_scale",
+        "eye_position",
+        "before_tick",
+        "step_controller",
+    ],
 );
 static DISGUISE: Stock = Stock::new("gs_prop_disguise.gd", &["standing_size"]);
 thread_local! {
@@ -152,8 +157,7 @@ fn stock_eye(player: &Obj) -> Vector3 {
         };
         height = (f64::from(size.y) * 0.8).clamp(0.2, 2.0) as f32;
     }
-    state(player).map_or(Vector3::ZERO, |s| s.get("position").to())
-        + Vector3::new(0., height, 0.)
+    state(player).map_or(Vector3::ZERO, |s| s.get("position").to()) + Vector3::new(0., height, 0.)
 }
 
 fn slot_of(id: &StringName) -> Option<i64> {

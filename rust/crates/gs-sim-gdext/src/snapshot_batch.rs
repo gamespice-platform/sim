@@ -189,8 +189,8 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
         }
         let baseline = object.get("_baseline").try_to::<VarDictionary>().ok()?;
         let read_now = object.get("_read_now").try_to::<VarDictionary>().ok()?;
-        let hooked =
-            row.at(4).try_to_relaxed::<bool>().unwrap_or(false) || crate::body_mirror::listens(&object);
+        let hooked = row.at(4).try_to_relaxed::<bool>().unwrap_or(false)
+            || crate::body_mirror::listens(&object);
         held.push(Part {
             object,
             decls,

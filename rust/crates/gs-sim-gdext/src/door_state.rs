@@ -237,7 +237,10 @@ impl GSSimDoorState {
     fn pose_by(_this: Gd<Self>, doors: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimDoorState.pose_by");
         let mut doors = doors;
-        let count = doors.call("count", &[]).try_to_relaxed::<i64>().unwrap_or(0);
+        let count = doors
+            .call("count", &[])
+            .try_to_relaxed::<i64>()
+            .unwrap_or(0);
         for index in 0..count {
             let index = index.to_variant();
             let f = doors.call("fraction", &[index.clone(), tick.to_variant()]);

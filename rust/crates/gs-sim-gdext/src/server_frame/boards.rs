@@ -498,11 +498,6 @@ impl GSSimServerFrameNode {
             .iter_shared()
             .map(|row| row.to::<VarDictionary>())
             .collect();
-        trim(
-            &mut this.upcast(),
-            rows,
-            usize::try_from(own).ok(),
-            minimal,
-        )
+        trim(&mut this.upcast(), rows, usize::try_from(own).ok(), minimal)
     }
 }

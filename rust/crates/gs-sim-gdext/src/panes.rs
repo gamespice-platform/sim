@@ -137,7 +137,10 @@ impl GSSimPaneSweep {
     #[func]
     pub(crate) fn walker_ids(&self) -> Array<StringName> {
         crate::calls::hit("GSSimPaneSweep.walker_ids");
-        self.walkers.iter().map(|walker| walker.id.clone()).collect()
+        self.walkers
+            .iter()
+            .map(|walker| walker.id.clone())
+            .collect()
     }
 
     /// Reads the pane set again at the next sweep.

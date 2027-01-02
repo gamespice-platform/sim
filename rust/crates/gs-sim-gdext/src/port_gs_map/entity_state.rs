@@ -11,7 +11,10 @@ use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
-static ENTITY: Stock = Stock::new("gs_map_entity.gd", &["apply_state", "_apply", "reset_alive"]);
+static ENTITY: Stock = Stock::new(
+    "gs_map_entity.gd",
+    &["apply_state", "_apply", "reset_alive"],
+);
 static MOVER: Stock = Stock::new("gs_map_mover_node.gd", &[]);
 static BREAKABLE: Stock = Stock::new("gs_map_breakable.gd", &[]);
 static PHYSBOX: Stock = Stock::new("gs_map_physbox.gd", &[]);

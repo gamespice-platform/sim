@@ -62,15 +62,13 @@ fn buttons(host: &mut Obj) -> [bool; 3] {
         return [false; 3];
     }
     let touch = obj(host, "touch");
-    let active = touch
-        .as_ref()
-        .is_some_and(|touch| {
-            if stock_touch(touch, ACTIVE) {
-                obj(touch, "controls").is_some_and(|controls| flag(&controls, "touch"))
-            } else {
-                touch.clone().call("active", &[]).booleanize()
-            }
-        });
+    let active = touch.as_ref().is_some_and(|touch| {
+        if stock_touch(touch, ACTIVE) {
+            obj(touch, "controls").is_some_and(|controls| flag(&controls, "touch"))
+        } else {
+            touch.clone().call("active", &[]).booleanize()
+        }
+    });
     let held_touch = |key: &str| touch.as_ref().is_some_and(|touch| flag(touch, key));
     let allowed = !crate::game_frame::GSSimGameFrame::platform_blocked(host);
     let keys = |host: &mut Obj, action: &str| {
@@ -291,10 +289,9 @@ fn spectator_camera(host: &Obj) -> bool {
     host.get("_client_frame")
         .try_to::<Gd<crate::gs_client::GSSimClientFrame>>()
         .is_ok_and(|frame| {
-            frame.bind().spectator_camera(
-                host.clone().cast::<Node>(),
-                StringName::from("mm_roam"),
-            )
+            frame
+                .bind()
+                .spectator_camera(host.clone().cast::<Node>(), StringName::from("mm_roam"))
         })
 }
 #[cfg(not(any(
@@ -319,8 +316,8 @@ impl INode for GSSimMmClient {
     fn process(&mut self, delta: f64) {
         let mut host = self.to_gd().upcast::<Object>();
         if let Some(mut touch) = obj(&host, "touch") {
-            let blocked = covered(&mut host)
-                || crate::game_frame::GSSimGameFrame::platform_blocked(&host);
+            let blocked =
+                covered(&mut host) || crate::game_frame::GSSimGameFrame::platform_blocked(&host);
             if stock_touch(&touch, SYNC) {
                 crate::gs_mobile::controls::pause(&touch, blocked);
             } else {

@@ -172,7 +172,11 @@ impl GSSimFcRecoil {
     #[func]
     fn fired(view: Obj, id: StringName, muzzle: Transform3D, mine: bool) {
         if !layered(&view, &id, muzzle.origin) {
-            play(&view, StringName::from(&format!("fire_{id}")), muzzle.origin);
+            play(
+                &view,
+                StringName::from(&format!("fire_{id}")),
+                muzzle.origin,
+            );
         }
         let Some(mut fx) = obj(&view, "fx") else {
             return;

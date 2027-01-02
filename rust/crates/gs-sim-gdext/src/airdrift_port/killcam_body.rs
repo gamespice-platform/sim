@@ -80,8 +80,10 @@ impl GSSimAirdriftKillcamBody {
 
     #[func]
     fn every(&self) -> Variant {
-        self.players()
-            .map_or_else(|| VarArray::new().to_variant(), |all| all.values_array().to_variant())
+        self.players().map_or_else(
+            || VarArray::new().to_variant(),
+            |all| all.values_array().to_variant(),
+        )
     }
 
     /// The player an id names, or null.
@@ -129,8 +131,8 @@ impl GSSimAirdriftKillcamBody {
             {
                 state = drawn;
             }
-            feet = state.get("position").to::<Vector3>()
-                + player.get("drawn_offset").to::<Vector3>();
+            feet =
+                state.get("position").to::<Vector3>() + player.get("drawn_offset").to::<Vector3>();
             look = match player.get("view_now").try_to::<Vector2>() {
                 Ok(now) => (f64::from(now.x), f64::from(now.y)),
                 Err(_) => (num(&state, "yaw"), num(&state, "pitch")),
@@ -179,10 +181,7 @@ impl GSSimAirdriftKillcamBody {
             return;
         }
         rig.set_global_position(feet);
-        rig.set_global_basis(Basis::from_axis_angle(
-            Vector3::UP,
-            yaw.to_radians() as f32,
-        ));
+        rig.set_global_basis(Basis::from_axis_angle(Vector3::UP, yaw.to_radians() as f32));
         person.set("hide_head", &false.to_variant());
         let motion = vdict! { "on_floor" => true, "aim" => pitch.to_radians() };
         crate::fc_client::figure::replay(&mut person, &motion, speed);

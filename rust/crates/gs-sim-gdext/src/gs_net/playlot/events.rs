@@ -386,7 +386,11 @@ impl GSSimPlaylotNet {
             .call("get", &["seconds".to_variant()])
             .try_to_relaxed()
             .unwrap_or_default();
-        broadcast(&bridge, 19, &wire::detonate(serial, at, radius, fx, seconds));
+        broadcast(
+            &bridge,
+            19,
+            &wire::detonate(serial, at, radius, fx, seconds),
+        );
     }
 
     #[func(gd_self)]

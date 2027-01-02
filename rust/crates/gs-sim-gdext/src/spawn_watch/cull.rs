@@ -46,7 +46,9 @@ fn judge(cull: &Obj, verdict: &Obj) -> (i64, &'static str) {
     let category = verdict.get("category").to::<i64>();
     // A game's own rules may answer for a category themselves.
     let own = RULES.own(&rules);
-    let index = usize::try_from(category).ok().filter(|&i| i < ACTIONS.len());
+    let index = usize::try_from(category)
+        .ok()
+        .filter(|&i| i < ACTIONS.len());
     let mut action = if own != 0 {
         let answer = rules.call("action_for", &[category.to_variant()]);
         answer.try_to_relaxed::<i64>().unwrap_or(0)

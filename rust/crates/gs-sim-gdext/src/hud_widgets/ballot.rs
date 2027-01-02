@@ -70,11 +70,7 @@ fn choose(panel: &mut Panel, index: usize) {
     let chosen = panel.get("_command");
     panel.emit_signal(
         "chosen",
-        vslice![
-            index as i64,
-            options.at(index).at("id").stringify(),
-            chosen
-        ],
+        vslice![index as i64, options.at(index).at("id").stringify(), chosen],
     );
     panel.queue_redraw();
 }

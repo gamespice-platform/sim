@@ -373,7 +373,8 @@ fn command(
             return refuse(router, peer, "invalid", "Say what you are doing.", "");
         }
         let text = GString::from(
-            &args.as_slice()
+            &args
+                .as_slice()
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()

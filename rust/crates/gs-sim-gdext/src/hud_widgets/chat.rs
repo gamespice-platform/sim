@@ -35,7 +35,8 @@ pub(super) fn frame(panel: &mut Panel) {
     {
         return;
     }
-    let Some(feed) = obj(&panel.clone().upcast(), "_feed").and_then(|f| f.try_cast::<Control>().ok())
+    let Some(feed) =
+        obj(&panel.clone().upcast(), "_feed").and_then(|f| f.try_cast::<Control>().ok())
     else {
         return;
     };
@@ -162,7 +163,8 @@ fn link(panel: &mut Panel) {
     {
         return;
     }
-    let height = num(&panel.clone().upcast(), "line_height") + num(&panel.clone().upcast(), "line_gap");
+    let height =
+        num(&panel.clone().upcast(), "line_height") + num(&panel.clone().upcast(), "line_gap");
     if height <= 0.0 {
         return;
     }
@@ -263,7 +265,8 @@ fn show(panel: &mut Panel, rows: VarArray) {
         );
     }
     let count = lines.len().max(1) as i64;
-    let height = (num(&panel.clone().upcast(), "line_height") + num(&panel.clone().upcast(), "line_gap"))
+    let height = (num(&panel.clone().upcast(), "line_height")
+        + num(&panel.clone().upcast(), "line_gap"))
         * count as f64
         + num(&panel.clone().upcast(), "entry_height");
     view.set_offset(godot::builtin::Side::TOP, -height as f32);
@@ -427,8 +430,8 @@ impl GSSimHudNode {
     #[func(gd_self)]
     fn _draw_backdrop(this: Gd<Self>) {
         let mut window = this.upcast::<Control>();
-        let Some(mut view) =
-            obj(&window.clone().upcast(), "_history_view").and_then(|v| v.try_cast::<Control>().ok())
+        let Some(mut view) = obj(&window.clone().upcast(), "_history_view")
+            .and_then(|v| v.try_cast::<Control>().ok())
         else {
             return;
         };
@@ -444,12 +447,15 @@ impl GSSimHudNode {
         ));
         shape.set_border_color(crate::hud_piece::ink::theme(&window, "plate_edge"));
         let n = |key: &str, default: i32| {
-            if window.has_theme_constant_ex(key)
-        .theme_type("GSHudPiece")
-        .done() {
-                window.get_theme_constant_ex(key)
-        .theme_type("GSHudPiece")
-        .done()
+            if window
+                .has_theme_constant_ex(key)
+                .theme_type("GSHudPiece")
+                .done()
+            {
+                window
+                    .get_theme_constant_ex(key)
+                    .theme_type("GSHudPiece")
+                    .done()
             } else {
                 default
             }

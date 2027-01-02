@@ -4,8 +4,8 @@ use super::tick::GSSimDeliveryTick;
 use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
-use godot::classes::{Control, Label};
 use godot::builtin::Side;
+use godot::classes::{Control, Label};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 static HUD: Stock = Stock::new(
@@ -244,14 +244,16 @@ fn chat(garage: &Gd<Control>) -> Rect2 {
     if !garage.is_inside_tree() || !log.is_visible_in_tree() || !log.has_method("line_count") {
         return Rect2::default();
     }
-    let rows = chat_rows(&mut log.clone().upcast()).min(num(&log.clone().upcast(), "max_lines")) as f32;
+    let rows =
+        chat_rows(&mut log.clone().upcast()).min(num(&log.clone().upcast(), "max_lines")) as f32;
     if rows <= 0. {
         return Rect2::default();
     }
     let local = garage.get_global_transform_with_canvas().affine_inverse();
     let bounds = local
         * (log.get_global_transform_with_canvas() * Rect2::new(Vector2::ZERO, log.get_size()));
-    let row = (num(&log.clone().upcast(), "line_height") + num(&log.clone().upcast(), "line_gap")) as f32;
+    let row =
+        (num(&log.clone().upcast(), "line_height") + num(&log.clone().upcast(), "line_gap")) as f32;
     let bottom = bounds.end().y - num(&log.clone().upcast(), "entry_height") as f32;
     Rect2::new(
         Vector2::new(bounds.position.x, bottom - row * rows),

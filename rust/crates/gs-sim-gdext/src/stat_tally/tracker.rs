@@ -256,10 +256,7 @@ fn within_rate(tracker: &Obj, row: &VarDictionary, def: &Obj, value: f64) -> boo
     } else {
         crate::stat_feed::now()
     };
-    let mut buckets = row
-        .get("rate")
-        .map(|v| element(&v))
-        .unwrap_or_default();
+    let mut buckets = row.get("rate").map(|v| element(&v)).unwrap_or_default();
     let id = def.get("id");
     let tokens = buckets.get(&id).map_or(most, |held| {
         let held = element(&held);
@@ -472,10 +469,7 @@ fn add_kind(
         .to::<Array<PackedStringArray>>()
         .push(&cells);
     let kind_count = ((num(tally, "_kind_count") as i64 + 1).to_variant());
-    tally.set(
-        "_kind_count",
-        &kind_count,
-    );
+    tally.set("_kind_count", &kind_count);
     kind
 }
 
@@ -634,7 +628,13 @@ impl GSSimStatTally {
         dims: AnyDictionary,
     ) -> Variant {
         crate::calls::hit("GSSimStatTally.record_tracker");
-        match file(&mut tracker, &id, &stat, value, &crate::any_dict::read(dims)) {
+        match file(
+            &mut tracker,
+            &id,
+            &stat,
+            value,
+            &crate::any_dict::read(dims),
+        ) {
             Ok(total) => total.to_variant(),
             Err(why) => why.to_variant(),
         }

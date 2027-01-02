@@ -70,7 +70,10 @@ pub(super) fn tokens(console: &Obj, line: &GString) -> PackedStringArray {
 }
 fn parts(console: &Obj, line: &GString) -> PackedStringArray {
     if EXEC.own(console) & 4 != 0 {
-        return console.clone().call("split_statements", vslice![*line]).to();
+        return console
+            .clone()
+            .call("split_statements", vslice![*line])
+            .to();
     }
     split(line, true)
 }

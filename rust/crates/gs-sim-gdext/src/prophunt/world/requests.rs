@@ -1,7 +1,7 @@
 //! Prop Hunt's reliable controls and the same disguise transition on both ends.
-use godot::builtin::math::ApproxEq;
 use super::{GSSimPhGame, Obj, flag, now, num, obj, whole};
 use crate::stock::Stock;
+use godot::builtin::math::ApproxEq;
 use godot::{
     classes::{
         CapsuleShape3D, CharacterBody3D, Node3D, PhysicsRayQueryParameters3D,
@@ -298,7 +298,10 @@ fn room(game: &mut Obj, player: &mut Obj, d: &Obj) -> bool {
             if space.intersect_ray(&ray).is_empty() {
                 continue;
             }
-            player.call("place_at", vslice![spot, crate::fps_state::value::<f64>(&state, "yaw")]);
+            player.call(
+                "place_at",
+                vslice![spot, crate::fps_state::value::<f64>(&state, "yaw")],
+            );
         }
         return true;
     }
@@ -453,7 +456,13 @@ impl GSSimPhGame {
     #[func(gd_self)]
     fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
         let _entered = crate::stock::entered(&this, "_on_taunt_due");
-        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::default(), true, now);
+        crate::round_use::controls::taunt(
+            &mut this.upcast(),
+            &id,
+            &StringName::default(),
+            true,
+            now,
+        );
     }
     #[func(gd_self)]
     fn _on_taunted_for_bots(this: Gd<Self>, id: StringName, _taunt_id: StringName, _forced: bool) {

@@ -40,7 +40,8 @@ impl GSSimRoundFrame {
                 continue;
             }
             if let Some(state) = self.state_of(&body) {
-                let at: Vector3 = crate::fps_state::field(&state, "position").unwrap_or(Vector3::ZERO);
+                let at: Vector3 =
+                    crate::fps_state::field(&state, "position").unwrap_or(Vector3::ZERO);
                 origins.push(at + Vector3::new(0.0, self.eye_height(&body, &state) as f32, 0.0));
                 directions.push(self.look(&state));
                 keys.push(&key);

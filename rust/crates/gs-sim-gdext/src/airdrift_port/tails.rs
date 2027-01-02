@@ -152,10 +152,7 @@ impl GSSimAirdriftTails {
                 if grounded {
                     // The pitch is the speed: a runner cannot see their own velocity while looking at a ramp.
                     let pitch = (0.75 + speed / 2000.0).clamp(0.6, 1.6);
-                    audio.call(
-                        "play_at",
-                        vslice![StringName::from("land"), at, 1.0, pitch],
-                    );
+                    audio.call("play_at", vslice![StringName::from("land"), at, 1.0, pitch]);
                 } else {
                     audio.call("play", vslice![StringName::from("jump")]);
                 }
@@ -290,8 +287,7 @@ pub(super) fn roof(
         roof.set("mask", &mask.to_variant());
         crate::audio_ear::roof_step(&mut roof, delta, eye, space);
     }
-    static DIRECTOR: Stock =
-        Stock::new("gs_ambience_director.gd", &["follow_roof", "has_moods"]);
+    static DIRECTOR: Stock = Stock::new("gs_ambience_director.gd", &["follow_roof", "has_moods"]);
     let Some(mut ambient) = obj(presentation, "ambient") else {
         return;
     };

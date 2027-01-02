@@ -1,7 +1,7 @@
 //! Shared 2D and 3D spawn path, using the spawner's resource cache and
 //! deterministic streams. Brains are attached after the NPC is indexed.
-use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::{ticks::GSSimNpcSpawnerTick, turns::GSSimNpcPacing};
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use crate::{
     game_frame::{num, obj},
     random::{child, mix, unit_at},
@@ -56,10 +56,7 @@ fn refused(s: &mut Obj, owner: &StringName, id: &StringName, error: &str) {
         return;
     }
     let refusal_count = (number(s, "refusal_count") + 1).to_variant();
-    s.set(
-        "refusal_count",
-        &refusal_count,
-    );
+    s.set("refusal_count", &refusal_count);
     s.emit_signal("refused", vslice![*owner, *id, error]);
 }
 

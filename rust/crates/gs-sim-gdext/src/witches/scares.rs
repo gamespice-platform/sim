@@ -102,12 +102,7 @@ pub(crate) struct View {
 const WORLD: u32 = 1;
 
 /// How far from `from` along `way` is open, up to `reach`: a wall or a shut door ends it.
-fn room(
-    space: &mut Gd<PhysicsDirectSpaceState3D>,
-    from: Vector3,
-    way: Vector3,
-    reach: f64,
-) -> f64 {
+fn room(space: &mut Gd<PhysicsDirectSpaceState3D>, from: Vector3, way: Vector3, reach: f64) -> f64 {
     let Some(mut query) = PhysicsRayQueryParameters3D::create(from, from + scaled(way, reach))
     else {
         return reach;
@@ -517,12 +512,7 @@ pub struct GSSimWitchScares {
 impl GSSimWitchScares {
     /// `LmScares.tick`: this frame's events, which are also appended to the director's `told`.
     #[func]
-    pub(crate) fn tick(
-        &self,
-        director: Gd<Object>,
-        delta: f64,
-        view: AnyDictionary,
-    ) -> VarArray {
+    pub(crate) fn tick(&self, director: Gd<Object>, delta: f64, view: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimWitchScares.tick");
         let view = crate::any_dict::read(view);
         let eye = place(&view, "eye").unwrap_or_default();
@@ -569,7 +559,11 @@ impl GSSimWitchScares {
             if asked != level {
                 director.call(
                     &k.reseed,
-                    &[cfg.get(&k.seed_value), asked.to_variant(), view.who.to_variant()],
+                    &[
+                        cfg.get(&k.seed_value),
+                        asked.to_variant(),
+                        view.who.to_variant(),
+                    ],
                 );
             }
             if view.caught {

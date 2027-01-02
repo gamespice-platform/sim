@@ -122,10 +122,7 @@ fn movement(player: &mut Obj, def: &Obj) {
 fn speed_written(player: &Obj) {
     if let Some(mut loops) = obj(player, "FcSideLoops") {
         let speed_writes = (whole(&loops, "speed_writes") + 1).to_variant();
-        loops.set(
-            "speed_writes",
-            &speed_writes,
-        );
+        loops.set("speed_writes", &speed_writes);
     }
 }
 
@@ -161,9 +158,7 @@ pub(super) fn stock_movement_rules(player: &mut Obj, rules: &VarDictionary) {
     };
     speed_written(player);
     let (Ok(known), Ok(posed)) = (
-        player
-            .get("MOVEMENT_RULES")
-            .try_to::<PackedStringArray>(),
+        player.get("MOVEMENT_RULES").try_to::<PackedStringArray>(),
         player.get("BODY_RULES").try_to::<VarDictionary>(),
     ) else {
         godot_error!("Fatal Contact's movement rule names are missing from the player");
@@ -209,7 +204,10 @@ fn class_base(player: &mut Obj, tuning: &Obj) -> Option<Obj> {
     if let Some(base) = obj(player, "_class_base") {
         return Some(base);
     }
-    let mut base = obj(player, "ClassBase")?.call("new", &[]).try_to::<Obj>().ok()?;
+    let mut base = obj(player, "ClassBase")?
+        .call("new", &[])
+        .try_to::<Obj>()
+        .ok()?;
     for field in ["max_speed", "jump_height"] {
         base.set(field, &tuning.get(field));
     }
@@ -324,10 +322,7 @@ fn alive(roster: &mut Obj, key: &GString) {
     if !flag(&record, "alive") {
         record.set("alive", &true.to_variant());
         let spawn_count = (whole(&record, "spawn_count") + 1).to_variant();
-        record.set(
-            "spawn_count",
-            &spawn_count,
-        );
+        record.set("spawn_count", &spawn_count);
         roster.emit_signal("alive_changed", vslice![*key, true]);
         roster.emit_signal("changed", vslice![*key, StringName::from("alive")]);
     }

@@ -244,7 +244,9 @@ fn same(a: &Obj, x: &StringName, b: &Obj, y: &StringName) -> bool {
 }
 
 fn yes(of: &mut Obj, method: &StringName, args: &[Variant]) -> bool {
-    of.call(method, args).try_to_relaxed::<bool>().unwrap_or(false)
+    of.call(method, args)
+        .try_to_relaxed::<bool>()
+        .unwrap_or(false)
 }
 
 fn place(of: &[StringName], word: &StringName) -> i64 {

@@ -307,7 +307,7 @@ fn look(client: &Obj) {
         "get_float",
     )
     .to::<f64>()
-        .max(0.0)
+    .max(0.0)
         * 0.022;
     let invert = crate::settings::read(
         &settings,
@@ -457,7 +457,10 @@ fn prompt(layer: &Obj, player: &Obj, arsenal: &Variant, down: bool, delta: f64) 
     let Some(eye) = crate::script_answers::eye(&motor, &state) else {
         return 0.0;
     };
-    let aim = super::hands::aim(crate::fps_state::value::<f64>(&state, "yaw"), num(&state, "pitch"));
+    let aim = super::hands::aim(
+        crate::fps_state::value::<f64>(&state, "yaw"),
+        num(&state, "pitch"),
+    );
     crate::port_gs_weapon::prompt::GSSimWeaponPrompt::frame(
         view,
         key,
@@ -559,13 +562,7 @@ fn effects(
                 .get_world_3d()
                 .and_then(|mut world| world.get_direct_space_state());
             let mask = crate::stock::layer_mask(&layout, &["world"]);
-            super::tails::roof(
-                &p,
-                delta,
-                eye,
-                &space,
-                mask,
-            );
+            super::tails::roof(&p, delta, eye, &space, mask);
         }
         if let Some(hud) = obj(client, "hud") {
             super::tails::GSSimAirdriftTails::fit_chat(p.clone(), super::hud::timer_rect(&hud));

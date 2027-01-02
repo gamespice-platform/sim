@@ -46,12 +46,7 @@ impl GSSimEffects {
 
     /// Takes off everything `flag` (`clear_on_death`, `clear_on_round`) says goes, and works the scales out again.
     #[func]
-    fn clear_marked(
-        mut manager: Gd<Object>,
-        state: Gd<Object>,
-        flag: GString,
-        reason: StringName,
-    ) {
+    fn clear_marked(mut manager: Gd<Object>, state: Gd<Object>, flag: GString, reason: StringName) {
         apply::clear_marked(&mut manager, &state, &flag.to_string(), &reason);
     }
 

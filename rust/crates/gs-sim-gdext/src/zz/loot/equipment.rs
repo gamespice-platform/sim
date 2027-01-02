@@ -1,6 +1,6 @@
 //! Authoritative loadouts for fresh spawns, rescues and defibrillation.
-use crate::any_dict::AnySet as _;
 use super::{Obj, dict, int, obj, pickup};
+use crate::any_dict::AnySet as _;
 use crate::{
     stock::Stock,
     zz_tick::{GSSimZzTick, as_obj},

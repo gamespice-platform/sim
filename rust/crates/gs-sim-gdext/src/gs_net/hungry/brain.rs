@@ -168,12 +168,7 @@ impl GSSimHungryHunterBrain {
             let here = npc::position(&npc);
             let away = unit(here.x - threat.x, here.z - threat.y);
             let speed = read::<f64>(&brain, &k.speed) * FLEE_SHARE;
-            motion::steer_toward(
-                &brain,
-                here + away * AHEAD,
-                speed,
-                read(&context, &k.delta),
-            );
+            motion::steer_toward(&brain, here + away * AHEAD, speed, read(&context, &k.delta));
         });
     }
 
@@ -199,8 +194,7 @@ impl GSSimHungryHunterBrain {
                 return false;
             };
             npc::has_target(&npc)
-                && weighed(&brain, &npc, k)
-                    .is_some_and(|(own, other, ratio)| other >= own * ratio)
+                && weighed(&brain, &npc, k).is_some_and(|(own, other, ratio)| other >= own * ratio)
         })
     }
 }

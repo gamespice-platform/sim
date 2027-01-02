@@ -1,6 +1,6 @@
 //! Match countdown, score plates and the team's current flag.
-use crate::hud_widgets::GSSimHudNode;
 use super::*;
+use crate::hud_widgets::GSSimHudNode;
 use godot::classes::Engine;
 static SLOW: Stock = Stock::new(
     "fc_hud.gd",
@@ -181,7 +181,10 @@ fn team(
         .to_string()
         .to_uppercase();
     if hooks & 1 != 0 {
-        label = hud.call("_side_tag", vslice![*side]).stringify().to_string();
+        label = hud
+            .call("_side_tag", vslice![*side])
+            .stringify()
+            .to_string();
     } else if let Some(ctf) = ctf
         && let Some(flag) = flags.iter().find(|f| super::objectives::home(f) == id)
     {

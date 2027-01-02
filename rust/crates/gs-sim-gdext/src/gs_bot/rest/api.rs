@@ -42,11 +42,7 @@ impl GSSimBotMind {
 
     /// `GSBotBrain._nearest_enemy`.
     #[func(gd_self)]
-    fn think_nearest_enemy(
-        _this: Gd<Self>,
-        me: Gd<Object>,
-        world: Option<Gd<Object>>,
-    ) -> Vector3 {
+    fn think_nearest_enemy(_this: Gd<Self>, me: Gd<Object>, world: Option<Gd<Object>>) -> Vector3 {
         crate::calls::hit("GSSimBotMind.think_nearest_enemy");
         let t = think(&me, None, world, 0.0);
         NAMES.with(|k| stock_nearest(k, &t, read(&me, &k.position)))

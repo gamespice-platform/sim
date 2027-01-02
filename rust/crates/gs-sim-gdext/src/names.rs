@@ -32,7 +32,10 @@ use godot::prelude::*;
 
 /// A property of the type the script declares it as; the default when it is not.
 pub(crate) fn read<T: FromGodot + Default>(of: &Gd<impl Inherits<Object>>, name: &StringName) -> T {
-    of.upcast_ref().get(name).try_to_relaxed().unwrap_or_default()
+    of.upcast_ref()
+        .get(name)
+        .try_to_relaxed()
+        .unwrap_or_default()
 }
 
 /// An array property, typed or not; empty when it is none.

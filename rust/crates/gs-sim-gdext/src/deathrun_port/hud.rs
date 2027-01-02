@@ -1,7 +1,7 @@
 //! Round HUD. Trap names and button positions come from the course document. The server
 //! clock and the user's weapon prediction are separate sources of truth.
-use super::draw::GSSimDeathrunDraw;
 use super::Obj;
+use super::draw::GSSimDeathrunDraw;
 use crate::game_frame::{float, num, obj};
 use crate::game_hud::label;
 use crate::net_glue::{flag, whole};

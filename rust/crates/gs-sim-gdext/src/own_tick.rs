@@ -442,9 +442,17 @@ impl GSSimOwnTick {
         let mut controller: Gd<Object> = field(p, &k.controller)?;
         let state: Gd<Object> = field(&controller, &k.state)?;
         let yaw: f64 = crate::fps_state::field(&state, "yaw")?;
-        put(p, &k._tick_start, crate::fps_state::field::<Vector3>(&state, "position")?);
+        put(
+            p,
+            &k._tick_start,
+            crate::fps_state::field::<Vector3>(&state, "position")?,
+        );
         put(p, &k._yaw_before_tick, yaw);
-        put(p, &k._position_two_back, crate::fps_state::previous_position(&controller)?);
+        put(
+            p,
+            &k._position_two_back,
+            crate::fps_state::previous_position(&controller)?,
+        );
         let mut ladder: Gd<Object> = field(p, &k.ladder)?;
         put(&mut ladder, &k.now, tick);
         let stick: Vector2 = field(movement, &self.stick)?;
@@ -472,7 +480,10 @@ impl GSSimOwnTick {
         crate::controller_turn::give(controller, &movement.to_variant());
         let state: Gd<Object> = field(controller, &k.state)?;
         let crouch: f64 = crate::fps_state::field(&state, "crouch_fraction")?;
-        if crouch <= 0.0 || crate::fps_state::field::<i64>(&state, "mode")? != GROUND || !hulls.is_valid() {
+        if crouch <= 0.0
+            || crate::fps_state::field::<i64>(&state, "mode")? != GROUND
+            || !hulls.is_valid()
+        {
             return None;
         }
         let buttons: i64 = field(movement, &k.buttons)?;
@@ -945,7 +956,10 @@ pub(crate) fn clock() -> i64 {
 }
 
 pub(crate) fn asks(obj: &Gd<Object>, question: &StringName) -> bool {
-    obj.clone().call(question, &[]).try_to_relaxed().unwrap_or(false)
+    obj.clone()
+        .call(question, &[])
+        .try_to_relaxed()
+        .unwrap_or(false)
 }
 
 fn covered(hulls: &AnyArray, feet: Vector3, height: f64, stand: f64, radius: f64) -> bool {

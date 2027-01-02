@@ -444,14 +444,7 @@ impl GSSimZzBallistics {
         let Ok(mut crates) = game.get("crates").try_to::<Gd<Object>>() else {
             return -1;
         };
-        zz_shot_hits::crate_shoot(
-            &mut game,
-            &mut crates,
-            origin,
-            direction,
-            reach,
-            damage,
-        )
+        zz_shot_hits::crate_shoot(&mut game, &mut crates, origin, direction, reach, damage)
     }
 
     /// `[[point, normal], ...]`: where a resolved shot left its marks, its pellets' stops re-cast on `mask`.

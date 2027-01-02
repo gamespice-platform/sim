@@ -37,7 +37,8 @@ fn place_camera(client: &mut Obj) {
     else {
         return;
     };
-    let Some(state) = obj(&player.clone().upcast(), "controller").and_then(|c| obj(&c, "state")) else {
+    let Some(state) = obj(&player.clone().upcast(), "controller").and_then(|c| obj(&c, "state"))
+    else {
         return;
     };
     if let Some(mut parent) = camera.get_parent() {

@@ -28,7 +28,8 @@ pub(crate) fn loop_sound(
     let file = format!("{root}sounds/box/{sound}.ogg");
     let source = godot::tools::try_load::<AudioStreamOggVorbis>(&file).ok()?;
     let mut stream = source
-        .duplicate_resource_ex().done_or_null()?
+        .duplicate_resource_ex()
+        .done_or_null()?
         .try_cast::<AudioStreamOggVorbis>()
         .ok()?;
     stream.set_loop(true);

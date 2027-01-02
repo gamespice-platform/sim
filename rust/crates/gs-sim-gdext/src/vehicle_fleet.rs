@@ -79,7 +79,12 @@ fn drive_own(
 /// The command a vehicle is driven by this tick; nil for nobody's, which still ticks: it coasts, and rolls down hills.
 /// A person in the seat beats the autopilot, and with neither the foot brake holds a vehicle that is all but still, or
 /// a motorcycle left on a slope rolls until it finds the sea.
-fn command_of(k: &SpawnerKeys, vehicle: &Gd<Object>, park: Option<(f64, Gd<Object>)>, delta: f64) -> Variant {
+fn command_of(
+    k: &SpawnerKeys,
+    vehicle: &Gd<Object>,
+    park: Option<(f64, Gd<Object>)>,
+    delta: f64,
+) -> Variant {
     if !crate::vehicle_ride::driver(vehicle).is_empty() {
         return vehicle.get(&k.command);
     }
@@ -87,8 +92,8 @@ fn command_of(k: &SpawnerKeys, vehicle: &Gd<Object>, park: Option<(f64, Gd<Objec
         return crate::vehicle_people::autopilot(&mut pilot, vehicle, delta);
     }
     let still = |limit: f64| {
-        let speed = held::<RigidBody3D>(vehicle, &k.node)
-            .map_or(0.0, |body| motion(&body).forward_speed());
+        let speed =
+            held::<RigidBody3D>(vehicle, &k.node).map_or(0.0, |body| motion(&body).forward_speed());
         speed.abs() < limit
     };
     match park {

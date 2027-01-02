@@ -242,10 +242,7 @@ pub(super) fn hurt(brain: &Gd<Object>, amount: f64, by: &StringName) {
     let Some(act) = Act::of(brain) else {
         return;
     };
-    if !matches!(
-        act,
-        Act::Brute | Act::Riot | Act::Sleeper | Act::OilMonster
-    ) {
+    if !matches!(act, Act::Brute | Act::Riot | Act::Sleeper | Act::OilMonster) {
         return;
     }
     with(brain, (), |z| {

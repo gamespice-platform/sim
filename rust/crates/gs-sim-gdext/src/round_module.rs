@@ -92,7 +92,10 @@ impl GSSimRoundModule {
             return;
         };
         for session in crate::session_list::playing(&server) {
-            let userid = session.get("userid").try_to_relaxed::<i64>().unwrap_or_default();
+            let userid = session
+                .get("userid")
+                .try_to_relaxed::<i64>()
+                .unwrap_or_default();
             let who = players
                 .get(&StringName::from(format!("u{userid}").as_str()))
                 .and_then(|v| v.try_to::<Option<Obj>>().ok().flatten());

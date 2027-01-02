@@ -67,7 +67,9 @@ pub(super) fn outcome(k: &Keys, look: &mut Look, teams: &Variant) -> Option<i64>
     if stock(&HUNGRY, &look.rules) {
         return Some(hungry(k, look, teams));
     }
-    let (_, game) = DECIDED.iter().find(|(rules, _)| stock(rules, &look.rules))?;
+    let (_, game) = DECIDED
+        .iter()
+        .find(|(rules, _)| stock(rules, &look.rules))?;
     Some(decided(k, look, teams, game))
 }
 
@@ -232,7 +234,11 @@ fn gun_game(k: &Keys, look: &mut Look) -> i64 {
 
 /// The clock ran out level on a map one side began holding whole: that side kept it, and the round's one point says so.
 fn kept_by_holder(k: &Keys, look: &mut Look) {
-    let holder = look.rules.get("holder").try_to_relaxed::<i64>().unwrap_or(0);
+    let holder = look
+        .rules
+        .get("holder")
+        .try_to_relaxed::<i64>()
+        .unwrap_or(0);
     if holder <= 0 || !out_of_time(k, look) {
         return;
     }

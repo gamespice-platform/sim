@@ -541,7 +541,15 @@ fn policy(k: &Names, brain: &Obj, aim: &mut Obj, t: &Think, p: &Variant, dt: f64
         return;
     };
     let world = t.world();
-    if !super::policy::drive(&mut policy, &t.me.to_variant(), &world, p, &brain.get(&k.id), dt, out) {
+    if !super::policy::drive(
+        &mut policy,
+        &t.me.to_variant(),
+        &world,
+        p,
+        &brain.get(&k.id),
+        dt,
+        out,
+    ) {
         return;
     }
     // The view stays the brain's: its aim carries on from where the policy turned it.

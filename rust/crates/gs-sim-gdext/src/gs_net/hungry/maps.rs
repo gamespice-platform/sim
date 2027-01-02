@@ -27,10 +27,7 @@ fn report(maps: &Obj) {
     if !score.is_valid() {
         return;
     }
-    let top = score
-        .call(&[])
-        .try_to_relaxed::<i64>()
-        .unwrap_or_default();
+    let top = score.call(&[]).try_to_relaxed::<i64>().unwrap_or_default();
     if obj(&director, "clock").is_some_and(|clock| whole(&clock, "top_score") != top) {
         director.call("note_score", vslice![top]);
     }

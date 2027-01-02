@@ -73,7 +73,10 @@ fn actor(host: &mut Obj, tracker: &mut Obj, id: &Variant) -> Actor {
     });
     if name.is_empty() || name == text {
         name = if TRACKER.own(tracker) & 2 != 0 {
-            told(&element(&tracker.call("session_info", vslice![key])), "name")
+            told(
+                &element(&tracker.call("session_info", vslice![key])),
+                "name",
+            )
         } else {
             told(&row(tracker, &key), "name")
         };
@@ -131,9 +134,7 @@ fn note(reporter: &mut Obj, kill: &VarDictionary) -> bool {
     for key in ["killer_bot", "victim_bot", "headshot"] {
         out.set(key, flag(kill, key).unwrap_or_default());
     }
-    let at = kill
-        .get("t")
-        .map_or(0., |v| crate::game_frame::float(&v));
+    let at = kill.get("t").map_or(0., |v| crate::game_frame::float(&v));
     out.set("t", at as i64);
     let mut kills = reporter.get("_kills").to::<VarArray>();
     kills.push(&out.to_variant());

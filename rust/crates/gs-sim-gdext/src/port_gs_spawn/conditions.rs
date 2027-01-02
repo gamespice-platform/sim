@@ -168,11 +168,8 @@ fn number(v: &Variant) -> f64 {
 }
 
 fn text(v: &Variant) -> Option<String> {
-    matches!(
-        v.get_type(),
-        VariantType::STRING | VariantType::STRING_NAME
-    )
-    .then(|| v.stringify().to_string())
+    matches!(v.get_type(), VariantType::STRING | VariantType::STRING_NAME)
+        .then(|| v.stringify().to_string())
 }
 
 fn allows(kind: Kind, of: &Obj, site: &Obj, scene: &Scene) -> bool {
@@ -188,9 +185,7 @@ fn allows(kind: Kind, of: &Obj, site: &Obj, scene: &Scene) -> bool {
         }
         Kind::OutOfSight => !flag(of, "hard") || !(scene.sighted() && scene.seen(place(site))),
         // An area is big enough to hold several, which is the reason areas exist.
-        Kind::NotOccupied => {
-            !flag(of, "hard") || whole(site, "occupants") <= 0 || is_area(site)
-        }
+        Kind::NotOccupied => !flag(of, "hard") || whole(site, "occupants") <= 0 || is_area(site),
         Kind::MetaEquals => {
             let key = of.get("key").stringify().to_string();
             key.is_empty() || meta(site, &key).is_some_and(|v| same(&v, &of.get("want")))
@@ -259,9 +254,7 @@ fn allows(kind: Kind, of: &Obj, site: &Obj, scene: &Scene) -> bool {
 
 fn bonus(kind: Kind, of: &Obj, site: &Obj, scene: &Scene) -> f64 {
     match kind {
-        Kind::OutOfSight
-            if !flag(of, "hard") && scene.sighted() && scene.seen(place(site)) =>
-        {
+        Kind::OutOfSight if !flag(of, "hard") && scene.sighted() && scene.seen(place(site)) => {
             -num(of, "penalty")
         }
         Kind::NotOccupied if !flag(of, "hard") => -400.0 * whole(site, "occupants") as f64,
@@ -281,7 +274,11 @@ pub(super) fn nearest(at: Vector3, to: &[[f32; 3]]) -> f64 {
 /// A list's text elements; `None` for one that is no text and so equals no phase.
 fn names(v: &Variant) -> Vec<Option<String>> {
     if let Ok(packed) = v.try_to::<PackedStringArray>() {
-        return packed.as_slice().iter().map(|s| Some(s.to_string())).collect();
+        return packed
+            .as_slice()
+            .iter()
+            .map(|s| Some(s.to_string()))
+            .collect();
     }
     v.try_to::<godot::builtin::AnyArray>()
         .map(|list| list.iter_shared().map(|v| text(&v)).collect())

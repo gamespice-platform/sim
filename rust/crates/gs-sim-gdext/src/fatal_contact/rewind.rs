@@ -534,7 +534,10 @@ impl GSSimFcRewind {
                 continue;
             }
             if !alive(k, &who) {
-                let at: i64 = died.get(&key).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(-1);
+                let at: i64 = died
+                    .get(&key)
+                    .and_then(|v| v.try_to_relaxed().ok())
+                    .unwrap_or(-1);
                 if !shot || (at as f64) < view_tick {
                     if noted {
                         // The tick they died at: a death after the view is traced, so this names one before it.

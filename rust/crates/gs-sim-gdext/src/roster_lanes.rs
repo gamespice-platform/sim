@@ -604,10 +604,7 @@ pub(crate) mod stock_rows {
         let mut motors = obj(&walk, "_motors")?;
         let mut events = obj(&walk, "_events")?;
         let mut lanes = rows.get("_loop").try_to::<Gd<GSSimRosterLanes>>().ok()?;
-        let server = events
-            .get("_native")
-            .try_to::<Gd<GSSimServerTick>>()
-            .ok()?;
+        let server = events.get("_native").try_to::<Gd<GSSimServerTick>>().ok()?;
         match lagged(rows) {
             // Read before the lanes are borrowed: `native_view` may call a script.
             Some(view) => {

@@ -132,7 +132,10 @@ fn ledges(world: &mut Obj, nav: &mut Obj) {
     let count = rides.len();
     for index in 0..count {
         let ride = rides.at(index);
-        let id = ride.get_or_nil("id").try_to_relaxed::<i64>().unwrap_or_default();
+        let id = ride
+            .get_or_nil("id")
+            .try_to_relaxed::<i64>()
+            .unwrap_or_default();
         let from = ride
             .get_or_nil("from")
             .try_to::<Vector3>()

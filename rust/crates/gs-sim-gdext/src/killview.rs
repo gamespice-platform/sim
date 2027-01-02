@@ -119,8 +119,7 @@ crate::names::names!(Keys {
 
 static RING: crate::stock::Stock =
     crate::stock::Stock::new("gs_killview_ring.gd", &["collect", "clip_for"]);
-static SERVER: crate::stock::Stock =
-    crate::stock::Stock::new("gs_killview_server.gd", &["_hold"]);
+static SERVER: crate::stock::Stock = crate::stock::Stock::new("gs_killview_server.gd", &["_hold"]);
 /// `GSKillViewRing.VERSION`.
 const VERSION: i64 = 3;
 const CHANNEL: &str = "replay.killview";
@@ -430,7 +429,10 @@ impl GSSimKillViewEyes {
         let mut clip = VarDictionary::new();
         clip.set("v", VERSION);
         clip.set("killer", killer);
-        clip.set("cursor", crate::names::read::<bool>(rules, &k.include_cursor));
+        clip.set(
+            "cursor",
+            crate::names::read::<bool>(rules, &k.include_cursor),
+        );
         clip.set("f", &flat);
         clip.set("info", info);
         Ok(clip)
@@ -467,7 +469,10 @@ struct Held {
 
 impl Held {
     fn due(&self, id: &Variant, time: f64) -> bool {
-        let last = self.newest.get(id).and_then(|v| v.try_to_relaxed::<f64>().ok());
+        let last = self
+            .newest
+            .get(id)
+            .and_then(|v| v.try_to_relaxed::<f64>().ok());
         !last.is_some_and(|t| time - t < 1.0 / self.hz - 0.0001)
     }
 

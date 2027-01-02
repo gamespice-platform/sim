@@ -47,10 +47,7 @@ impl Scene {
         Some(Self {
             threat: horde.get("threat_native").try_to().ok()?,
             grid: horde.get("crowd").try_to().ok()?,
-            zombies: object(horde.get("spawner"))?
-                .get("_npcs")
-                .try_to()
-                .ok()?,
+            zombies: object(horde.get("spawner"))?.get("_npcs").try_to().ok()?,
             senses: object(horde.get("senses")),
             sight,
             calm_radius,

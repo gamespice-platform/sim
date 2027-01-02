@@ -108,7 +108,9 @@ pub fn eye_position(player: &Gd<Object>, state: &Gd<Object>) -> Vector3 {
             .try_to()
             .unwrap_or_default();
     }
-    let feet: Vector3 = crate::fps_state::get(state, "position").try_to().unwrap_or_default();
+    let feet: Vector3 = crate::fps_state::get(state, "position")
+        .try_to()
+        .unwrap_or_default();
     let up = if player.get("life").try_to_relaxed::<i64>().unwrap_or(0) == DOWN {
         EYE_DOWN
     } else {

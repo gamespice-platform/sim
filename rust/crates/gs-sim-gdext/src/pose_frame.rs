@@ -244,7 +244,8 @@ fn send_tables(pose: &mut Obj, twin: &mut Gd<GSSimWeaponPose>) {
             for name in TUNING_VECTORS {
                 push(&mut row, &tunables.get(name), 3);
             }
-            twin.bind_mut().set_tunables(PackedFloat64Array::from(row.as_slice()));
+            twin.bind_mut()
+                .set_tunables(PackedFloat64Array::from(row.as_slice()));
             for (table, name) in TABLES.iter().enumerate() {
                 send_keys(twin, &mut sent, table, &tunables.get(*name));
             }

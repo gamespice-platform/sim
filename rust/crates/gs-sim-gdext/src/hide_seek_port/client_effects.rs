@@ -102,10 +102,7 @@ pub(super) fn present(host: &mut Obj, delta: f64) {
         if let (Some(slides), Some(mut steps)) = (slides, obj(&audio, "steps")) {
             steps.set("surf_rules", &slides.get("surf_rules"));
         }
-        let bodies = game
-            .get("players")
-            .to::<AnyDictionary>()
-            .values_array();
+        let bodies = game.get("players").to::<AnyDictionary>().values_array();
         crate::audio_ear::walkers(&audio, &bodies, crate::any_dict::no_dict);
     }
     if let Some(mut fx) = obj(&game, "effects") {
@@ -156,13 +153,19 @@ pub(super) fn countdown(host: &mut Obj) {
         host.call("_present_hide", &[]);
         return;
     }
-    let hiding = obj(host, "game").filter(|g| g.get("phase").try_to::<i64>().is_ok_and(|v| v == HIDE));
+    let hiding =
+        obj(host, "game").filter(|g| g.get("phase").try_to::<i64>().is_ok_and(|v| v == HIDE));
     let Some(mut game) = hiding else {
         host.set("_beeped", &(-1_i64).to_variant());
         return;
     };
     let second = seconds_left(&mut game).ceil() as i64;
-    if !BEEPS.contains(&second) || host.get("_beeped").try_to::<i64>().is_ok_and(|v| v == second) {
+    if !BEEPS.contains(&second)
+        || host
+            .get("_beeped")
+            .try_to::<i64>()
+            .is_ok_and(|v| v == second)
+    {
         return;
     }
     host.set("_beeped", &second.to_variant());

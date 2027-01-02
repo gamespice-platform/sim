@@ -540,7 +540,8 @@ fn degrees(roots: &VarArray, holder: &Model, aim: Transform3D) -> f64 {
             let Some(mesh) = glass.get_mesh() else {
                 continue;
             };
-            let bounds = super::aw_dress::relative(&glass.clone().upcast(), holder) * mesh.get_aabb();
+            let bounds =
+                super::aw_dress::relative(&glass.clone().upcast(), holder) * mesh.get_aabb();
             let away = (bounds.center() - inv.origin).dot(axis);
             if away > 0.0 {
                 let mut widths = bounds.size.to_array();

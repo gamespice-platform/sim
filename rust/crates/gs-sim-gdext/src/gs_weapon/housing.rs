@@ -1,6 +1,6 @@
 //! Optical glass, housing and mount geometry.
-use godot::builtin::math::ApproxEq;
 use super::{hand_model, rig_hooks::GSSimRigHooks, zee};
+use godot::builtin::math::ApproxEq;
 use godot::classes::{
     ArrayMesh, BoxMesh, Camera3D, CylinderMesh, DisplayServer, Image, ImageTexture, Mesh,
     MeshInstance3D, Script, Shader, ShaderMaterial, StandardMaterial3D, SubViewport,

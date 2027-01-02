@@ -10,7 +10,10 @@ use crate::zones::{GSSimCourseZones, GSSimGuideLine};
 
 type Obj = Gd<Object>;
 
-static COURSE: Stock = Stock::new("airdrift_surf_course.gd", &["event_at", "score", "progress"]);
+static COURSE: Stock = Stock::new(
+    "airdrift_surf_course.gd",
+    &["event_at", "score", "progress"],
+);
 const OWN_EVENT: u32 = 1;
 static MECHANICS: Stock = Stock::new("airdrift_map_mechanics.gd", &["simulate"]);
 
@@ -19,9 +22,28 @@ const EVENT_PIT: i64 = 2;
 const HURT: i64 = 2;
 
 names!(Keys {
-    _build_zones, _course, _grid_goals, _grid_pits, _line, _line_points, _on_event_asked, _on_events_asked,
-    _on_guide_changed, _own_goals, _own_pits, _zones, floor_y, goal_fn, goal_zones, guide, height_weight, make_course,
-    native_asked, pit_zones, ride, simulate, 
+    _build_zones,
+    _course,
+    _grid_goals,
+    _grid_pits,
+    _line,
+    _line_points,
+    _on_event_asked,
+    _on_events_asked,
+    _on_guide_changed,
+    _own_goals,
+    _own_pits,
+    _zones,
+    floor_y,
+    goal_fn,
+    goal_zones,
+    guide,
+    height_weight,
+    make_course,
+    native_asked,
+    pit_zones,
+    ride,
+    simulate,
 });
 
 thread_local!(static KEYS: Keys = Keys::default());
@@ -46,7 +68,10 @@ fn zones(k: &Keys, course: &mut Obj, count: usize) -> Option<Gd<GSSimCourseZones
 
 /// Whether a goal or a zone of the course is a script's own.
 fn asks_script(k: &Keys, course: &Obj) -> bool {
-    course.get(&k.goal_fn).try_to::<Callable>().is_ok_and(|c| c.is_valid())
+    course
+        .get(&k.goal_fn)
+        .try_to::<Callable>()
+        .is_ok_and(|c| c.is_valid())
         || !read_array(course, &k._own_goals).is_empty()
         || !read_array(course, &k._own_pits).is_empty()
 }
@@ -68,7 +93,10 @@ pub(crate) fn event(course: &mut Obj, state: &Obj) -> Option<i64> {
         if !asks_script(k, course) {
             return Some(event);
         }
-        let asked = course.call(&k._on_event_asked, &[event.to_variant(), state.to_variant()]);
+        let asked = course.call(
+            &k._on_event_asked,
+            &[event.to_variant(), state.to_variant()],
+        );
         Some(asked.try_to().unwrap_or(event))
     })
 }
@@ -90,7 +118,10 @@ pub(crate) fn events(
         };
         if own || asks_script(k, course) {
             return course
-                .call(&k._on_events_asked, &[places.to_variant(), speeds.to_variant()])
+                .call(
+                    &k._on_events_asked,
+                    &[places.to_variant(), speeds.to_variant()],
+                )
                 .try_to()
                 .unwrap_or_default();
         }

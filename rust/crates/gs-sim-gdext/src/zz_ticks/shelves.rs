@@ -1,6 +1,6 @@
 //! Trader opening windows, deterministic stock rolls and delayed shelf replacement.
-use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::{GSSimZzTicks, Obj, flag, int, num, obj, real};
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use crate::{
     stock::Stock,
     zz_asks::{dict, list, now},
@@ -131,9 +131,7 @@ pub(crate) fn clean(spawners: &mut Obj, price: &Variant) -> i64 {
 }
 
 pub(crate) fn weapon_table(spawners: &Obj) -> Option<Gd<godot::classes::Script>> {
-    crate::stock::constant(spawners, "ZzWeapons")?
-        .try_to()
-        .ok()
+    crate::stock::constant(spawners, "ZzWeapons")?.try_to().ok()
 }
 
 pub(crate) fn tier(spawners: &Obj, id: &StringName) -> &'static str {

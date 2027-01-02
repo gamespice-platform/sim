@@ -192,7 +192,8 @@ pub(crate) fn end(screen: &mut Script) {
         return;
     }
     let mut parent = screen.clone().cast::<Node>();
-    if let Some(mut hands) = obj(screen, "hands").and_then(|model| model.try_cast::<Node3D>().ok()) {
+    if let Some(mut hands) = obj(screen, "hands").and_then(|model| model.try_cast::<Node3D>().ok())
+    {
         let callback = screen.get("_replay_hands").to::<Callable>();
         if callback.is_valid()
             && hands.has_signal("hands_reached")

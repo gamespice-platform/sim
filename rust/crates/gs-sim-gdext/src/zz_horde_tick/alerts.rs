@@ -1,7 +1,7 @@
 //! Common alerts are delayed by distance. A scream wakes the wider area
 //! without the ordinary alert's random jitter, then queues its own mob.
-use crate::any_dict::AnyPush as _;
 use super::{GSSimZzHordeTick, Obj, dict, flag, ground, int, npc, num, obj};
+use crate::any_dict::AnyPush as _;
 use crate::{stock::Stock, zz::hazards::landing};
 use godot::builtin::AnyArray;
 use godot::classes::RandomNumberGenerator;

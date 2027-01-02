@@ -1,7 +1,7 @@
 //! Fatal Contact's live HUD. The followed body, view model and current weapon
 //! are read once for the frame. A subclass can still replace a presentation hook.
-use crate::hud_widgets::GSSimHudNode;
 use crate::game_frame::{num, obj};
+use crate::hud_widgets::GSSimHudNode;
 use crate::net_glue::{flag, whole};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};

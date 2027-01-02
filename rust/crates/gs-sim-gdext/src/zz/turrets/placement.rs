@@ -1,6 +1,6 @@
 //! Sentry placement, clearance, owner limits and refused box returns.
-use crate::any_dict::AnySet as _;
 use super::GSSimZzTurrets;
+use crate::any_dict::AnySet as _;
 use crate::{
     game_frame::obj,
     stock::Stock,
@@ -197,7 +197,8 @@ pub(crate) fn action(boxes: &mut Obj, game: &mut Obj, action: &VarDictionary, ct
     if let Err(message) = result
         && !ctx.get("bonus").is_some_and(|v| v.booleanize())
     {
-        crate::any_dict::array(crate::zz_asks::list(&player, "carried")).push_front(&id.to_variant());
+        crate::any_dict::array(crate::zz_asks::list(&player, "carried"))
+            .push_front(&id.to_variant());
         ctx.clone().set("refused", true);
         game.emit_signal("refused", vslice![player.get("player_id"), message]);
     }

@@ -30,7 +30,9 @@ fn feet(of: &mut Gd<Object>) -> Vector3 {
         .flatten()
         .and_then(|c| c.get("state").try_to::<Option<Gd<Object>>>().ok().flatten());
     match state {
-        Some(state) => crate::fps_state::get(&state, "position").try_to().unwrap_or_default(),
+        Some(state) => crate::fps_state::get(&state, "position")
+            .try_to()
+            .unwrap_or_default(),
         None => of
             .clone()
             .try_cast::<Node3D>()

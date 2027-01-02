@@ -245,10 +245,7 @@ pub(super) fn plain_first_fit(items: &Items, bag: &Obj, item: &Obj) -> Option<(V
     } else {
         let size = item.get("size").to::<Vector2i>();
         let turns = item.get("rotatable").booleanize() && size.x != size.y;
-        (
-            footprint(item, false),
-            turns.then(|| footprint(item, true)),
-        )
+        (footprint(item, false), turns.then(|| footprint(item, true)))
     };
     let free = |at, size| held.inside(at, size) && held.taken(at, size).is_none();
     for y in 0..held.height as i32 {
@@ -421,9 +418,7 @@ impl Grid {
     fn bag_weight(&self, mut bag: Obj, limit: usize) -> f64 {
         if CONTAINER.own(&bag) & 1 != 0 {
             let catalogue = self.items.catalogue.clone();
-            return bag
-                .call("total_weight", vslice![catalogue, self.doc])
-                .to();
+            return bag.call("total_weight", vslice![catalogue, self.doc]).to();
         }
         self.mass_within(&bag, limit)
     }
@@ -437,7 +432,12 @@ impl Grid {
     }
     /// The first container around `into` that `added` would overload, leaving out
     /// those that already hold `from`.
-    pub(super) fn overloaded(&self, added: f64, into: &StringName, from: &StringName) -> Option<StringName> {
+    pub(super) fn overloaded(
+        &self,
+        added: f64,
+        into: &StringName,
+        from: &StringName,
+    ) -> Option<StringName> {
         let held = self.chain(from);
         for id in self.chain(into) {
             if held.contains(&id) {

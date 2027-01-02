@@ -183,7 +183,9 @@ impl GSSimFcBotNav {
             }
             #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
             {
-                if FC_WORLD.keeps(&world, "_load_links") && world.get("_fc_drop_source").booleanize() {
+                if FC_WORLD.keeps(&world, "_load_links")
+                    && world.get("_fc_drop_source").booleanize()
+                {
                     return self.links(world, nav);
                 }
             }

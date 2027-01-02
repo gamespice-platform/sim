@@ -1,6 +1,6 @@
 //! Effects emitted by a Zee shot, and retirement of its marks, flashes and spent cases.
-use crate::any_dict::AnyPush as _;
 use super::{GSSimRigHooks, Obj, audio};
+use crate::any_dict::AnyPush as _;
 use crate::stock::Stock;
 use godot::classes::{MeshInstance3D, PhysicsRayQueryParameters3D};
 use godot::global::randf_range;

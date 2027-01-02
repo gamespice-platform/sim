@@ -326,12 +326,7 @@ pub(super) fn flat(
 }
 
 /// The body's half of a solve's input and `numbers` (the command's nine, then the chassis' own), up to the rows.
-pub(super) fn input(
-    body: &Gd<RigidBody3D>,
-    numbers: &[f64],
-    gravity: f64,
-    delta: f64,
-) -> Vec<f64> {
+pub(super) fn input(body: &Gd<RigidBody3D>, numbers: &[f64], gravity: f64, delta: f64) -> Vec<f64> {
     let at = body.get_global_transform();
     let com = at * body.get_center_of_mass();
     let mut input = Vec::with_capacity(craft::ROWS + 16 * craft::ROW);
@@ -377,7 +372,10 @@ pub(super) fn drive(chassis: &mut Obj, given: &Variant, delta: f64) {
     let kind = craft.bind().kind;
     feel_gravity(chassis, &body);
     if kind == HELI {
-        chassis.set("_crew_on", &flag(given.try_to::<Obj>().is_ok()).to_variant());
+        chassis.set(
+            "_crew_on",
+            &flag(given.try_to::<Obj>().is_ok()).to_variant(),
+        );
     }
     let own = CRAFT.own(chassis);
     let cmd = numbers(given, kind);

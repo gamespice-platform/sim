@@ -117,7 +117,8 @@ fn draw(
             // frames after it still draw part of the fall.
             let impact = player.get("_landing_impact").to::<f64>();
             if impact > 0.0
-                && (vector(&drawn, "position").y <= crate::fps_state::value::<Vector3>(&state, "position").y + 0.005
+                && (vector(&drawn, "position").y
+                    <= crate::fps_state::value::<Vector3>(&state, "position").y + 0.005
                     || state.get("tick").to::<i64>() > player.get("_landing_tick").to::<i64>() + 1)
             {
                 if let Ok(mut native) = motion
@@ -247,7 +248,9 @@ pub(super) fn splashes(client: &mut Obj) {
         client.set("_wet_source", &source);
         client.set("_wet_size", &(liquids.len() as i64).to_variant());
     }
-    let props = child(&game, "props").map(live_props).unwrap_or_else(crate::any_dict::no_array);
+    let props = child(&game, "props")
+        .map(live_props)
+        .unwrap_or_else(crate::any_dict::no_array);
     let nets = child(client, "bridge")
         .map(|bridge| bridge.get("_prop_nets").to())
         .unwrap_or_else(crate::any_dict::no_dict);

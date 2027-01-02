@@ -1,6 +1,6 @@
 //! Key edges for weapon cycling, lights and medkits.
-use crate::any_dict::AnySet as _;
 use super::{CYCLE, FIRE_MODE, FLASHLIGHT, GIVE_KIT, GIVE_PILLS, HEAL, PILLS};
+use crate::any_dict::AnySet as _;
 use crate::{
     game_frame::{float, num, obj},
     stock::Stock,
@@ -309,10 +309,7 @@ pub(super) fn heal(game: &mut Obj, player: &mut Obj) {
             vslice![player.get("player_id"), "You are not hurt."],
         );
         let previous_actions = (int(player, "previous_actions") & !HEAL).to_variant();
-        player.set(
-            "previous_actions",
-            &previous_actions,
-        );
+        player.set("previous_actions", &previous_actions);
         return;
     }
     let duration = obj(game, "config").map_or(0., |cfg| num(&cfg, "medkit_seconds"));

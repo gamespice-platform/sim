@@ -322,11 +322,18 @@ fn think(k: &Keys, spawner: &Gd<Object>, delta: f64) {
 /// The brains that split their think: every decide (pooled when all of them are thread safe), then every apply in gather
 /// order. The three hooks are script by design; the loops are not.
 fn decide(k: &Keys, spawner: &Gd<Object>, split: &VarArray, gathered: &VarArray) {
-    let brains: Vec<Gd<Object>> = split.iter_shared().filter_map(|b| b.try_to().ok()).collect();
+    let brains: Vec<Gd<Object>> = split
+        .iter_shared()
+        .filter_map(|b| b.try_to().ok())
+        .collect();
     let pooled = brains
         .iter()
         .all(|brain| brain.clone().call(&k.is_thread_safe, &[]).booleanize());
-    let args = [split.to_variant(), gathered.to_variant(), pooled.to_variant()];
+    let args = [
+        split.to_variant(),
+        gathered.to_variant(),
+        pooled.to_variant(),
+    ];
     let Ok(intents) = spawner.clone().call(&k.decide, &args).try_to::<AnyArray>() else {
         return;
     };

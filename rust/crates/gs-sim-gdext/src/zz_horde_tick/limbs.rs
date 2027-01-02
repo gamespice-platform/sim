@@ -1,6 +1,6 @@
 //! Limb damage and the lethal headshot it can cause on the server.
-use crate::any_dict::AnySet as _;
 use super::GSSimZzHordeTick;
+use crate::any_dict::AnySet as _;
 use crate::{
     game_frame::{float, num, obj},
     gs_npc_ai::npc,

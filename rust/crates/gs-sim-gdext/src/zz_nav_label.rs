@@ -40,8 +40,14 @@ impl GSSimZzNavLabel {
             (Vec::new(), 0)
         };
 
-        graph.set("_component", &PackedInt32Array::from(component.as_slice()).to_variant());
-        graph.set("_reach", &PackedInt64Array::from(reach.as_slice()).to_variant());
+        graph.set(
+            "_component",
+            &PackedInt32Array::from(component.as_slice()).to_variant(),
+        );
+        graph.set(
+            "_reach",
+            &PackedInt64Array::from(reach.as_slice()).to_variant(),
+        );
         graph.set("_reach_words", &(words as i64).to_variant());
     }
 }

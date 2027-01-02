@@ -302,7 +302,11 @@ impl Here<'_> {
 }
 
 /// Where a teleport door of `opened` takes somebody at `local`: the middle and the normal of its other end.
-fn warp(doors: &VarDictionary, opened: &VarDictionary, local: Vector3) -> Option<(Vector3, Vector3)> {
+fn warp(
+    doors: &VarDictionary,
+    opened: &VarDictionary,
+    local: Vector3,
+) -> Option<(Vector3, Vector3)> {
     opened.keys_shared().find_map(|id| {
         let door = element(&doors.get(&id)?);
         if !door.contains_key("far") {
@@ -437,7 +441,9 @@ impl GSSimLookAtMePlay {
             }
             let lift: Option<Gd<Node3D>> = held(&player, &k.lift_level);
             let own_car = lift.as_ref().is_some_and(|l| LEVEL.own(l) & CARRIES != 0);
-            if own_car || PLAYER.own(&player) & MOVES != 0 || held::<Object>(&player, &k.sampler).is_some()
+            if own_car
+                || PLAYER.own(&player) & MOVES != 0
+                || held::<Object>(&player, &k.sampler).is_some()
             {
                 asked_at.push(on.len() as i32);
                 asked.push(&value);

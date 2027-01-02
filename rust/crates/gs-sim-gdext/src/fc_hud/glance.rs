@@ -171,10 +171,13 @@ fn accent(piece: &Piece) -> Color {
 }
 
 fn bright(piece: &Piece) -> bool {
-    piece.has_theme_constant_ex("team_fill")
+    piece
+        .has_theme_constant_ex("team_fill")
         .theme_type("GSHudPiece")
         .done()
-        && piece.get_theme_constant_ex("team_fill")
-        .theme_type("GSHudPiece")
-        .done() >= 69
+        && piece
+            .get_theme_constant_ex("team_fill")
+            .theme_type("GSHudPiece")
+            .done()
+            >= 69
 }

@@ -17,10 +17,7 @@ const COPY: &str = "fc_self_scaled";
 const SCALE: &str = "fc_self_scaled_by";
 
 static BUILD: Stock = Stock::new("fc_player_build.gd", &["eye_height"]);
-static CONTROLLER: Stock = Stock::new(
-    "gs_fps_controller_signals.gd",
-    &["apply_external_velocity"],
-);
+static CONTROLLER: Stock = Stock::new("gs_fps_controller_signals.gd", &["apply_external_velocity"]);
 
 /// What the blast of `def` hurts its shooter with: `base` with its self-damage scaled by
 /// `sv_rocket_jump_self_damage_scale`. None leaves the blast its usual type.

@@ -258,7 +258,11 @@ impl GSSimOwnTick {
         let state: Obj = field(&controller, &k.state)?;
         p.set(&k._tick_start, &state.get(&k.position));
         p.set(&k._yaw_before_tick, &state.get(&k.yaw));
-        put(p, &k._position_two_back, crate::fps_state::previous_position(&controller)?);
+        put(
+            p,
+            &k._position_two_back,
+            crate::fps_state::previous_position(&controller)?,
+        );
         put(&mut field::<Obj>(p, &k.ladder)?, &k.now, tick);
         // The wish is the unsanitised move's.
         let stick: Vector2 = field(movement, &self.stick)?;
@@ -678,7 +682,10 @@ impl Turn {
 
     fn strafe(&self, state: &Obj) -> Option<f64> {
         let columns: PackedFloat64Array = field(state, &self.k._f)?;
-        Some(strafe(crate::fps_state::field(state, "velocity")?, columns.as_slice()))
+        Some(strafe(
+            crate::fps_state::field(state, "velocity")?,
+            columns.as_slice(),
+        ))
     }
 
     /// The player's kept weapon context, every field written: from the simulated state, never a rendered one, so the

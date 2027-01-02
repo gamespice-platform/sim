@@ -131,8 +131,7 @@ fn house(audio: &mut Gd<Object>, manager: &mut Gd<Object>, delta: f64, k: &Keys)
     let bed: i64 = read(audio, &k.ambience);
     let wanted = read::<bool>(audio, &k.house_sounds);
     let moods = wanted
-        && held::<Object>(audio, &k.ambient)
-            .is_some_and(|mut a| {
+        && held::<Object>(audio, &k.ambient).is_some_and(|mut a| {
             moods_of(&a).unwrap_or_else(|| a.call(&k.has_moods, &[]).booleanize())
         });
     if !wanted || moods {

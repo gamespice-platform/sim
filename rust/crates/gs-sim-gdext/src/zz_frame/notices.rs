@@ -30,11 +30,7 @@ fn name(client: &Obj, id: i64) -> String {
 
 fn feed(client: &Obj, id: i64, by: i64, verb: &str, why: &StringName, kind: &StringName) -> String {
     let own = id == int(client, "_watch_id");
-    let who = if own {
-        String::new()
-    } else {
-        name(client, id)
-    };
+    let who = if own { String::new() } else { name(client, id) };
     let by = if by != 0 && kind.is_empty() {
         name(client, by)
     } else {

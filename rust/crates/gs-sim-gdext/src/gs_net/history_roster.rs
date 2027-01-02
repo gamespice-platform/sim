@@ -21,7 +21,12 @@ fn extra_behaviours(identity: &mut Gd<Object>) -> AnyArray {
     let listed = identity.get("history_behaviours");
     let behaviours = identity.get("behaviours").to::<AnyArray>();
     let count = behaviours.len() as i64;
-    if identity.get("history_seen").try_to_relaxed::<i64>().unwrap_or(-1) != count {
+    if identity
+        .get("history_seen")
+        .try_to_relaxed::<i64>()
+        .unwrap_or(-1)
+        != count
+    {
         identity.set("history_seen", &count.to_variant());
         listed.call("clear", &[]);
         for value in behaviours.iter_shared() {
@@ -217,11 +222,9 @@ pub(crate) fn rewind_shot(net: &Obj, target_tick: f64) {
     use crate::game_frame::obj;
     static HISTORY: crate::stock::Stock =
         crate::stock::Stock::new("gs_net_history.gd", &["rewind", "restore"]);
-    let (Some(mut history), Some(mut registry), Some(clock)) = (
-        obj(net, "history"),
-        obj(net, "registry"),
-        obj(net, "clock"),
-    ) else {
+    let (Some(mut history), Some(mut registry), Some(clock)) =
+        (obj(net, "history"), obj(net, "registry"), obj(net, "clock"))
+    else {
         return;
     };
     let all = crate::net_tables::all(&mut registry);

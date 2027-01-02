@@ -567,7 +567,10 @@ pub(crate) fn ladder_boxes(mechanics: &mut Obj) -> Variant {
         mechanics.set("_ladders_built", &true.to_variant());
         let mut ladders = mechanics.get("_ladders").to::<Array<Aabb>>();
         if let Some(ents) = obj(mechanics, "_ents") {
-            for volume in list(&ents, "volumes").iter_shared().filter_map(|v| as_obj(&v)) {
+            for volume in list(&ents, "volumes")
+                .iter_shared()
+                .filter_map(|v| as_obj(&v))
+            {
                 if volume.get("kind").to_string() == "ladder" {
                     #[cfg(all(feature = "movers", feature = "volumes"))]
                     let boxes = crate::map_geometry::boxes(&volume);

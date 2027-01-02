@@ -7,10 +7,10 @@
 mod camera;
 pub(crate) mod command;
 mod controller;
-mod sampler;
 pub(crate) mod grid;
 pub(crate) mod net;
 pub(crate) mod piece;
+mod sampler;
 pub(crate) mod scatter;
 
 use godot::builtin::AnyDictionary;

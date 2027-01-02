@@ -75,7 +75,10 @@ fn deliver(host: &mut Obj, body: &Variant) -> Variant {
     let Ok(body) = body.try_to::<VarDictionary>() else {
         return result(host, 0.to_variant());
     };
-    if let Some(cursor) = body.get("cursor").and_then(|v| v.try_to_relaxed::<i64>().ok()) {
+    if let Some(cursor) = body
+        .get("cursor")
+        .and_then(|v| v.try_to_relaxed::<i64>().ok())
+    {
         host.set("_cursor", &cursor.to_variant());
     }
     let Some(messages) = body

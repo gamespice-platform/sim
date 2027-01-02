@@ -343,7 +343,10 @@ fn report(host: &Gd<Object>, native: &Gd<GSSimPredictor>, id: Variant, out: i64)
     if out & (1 << 33) != 0 {
         let mut fields = VarDictionary::new();
         fields.set("net_id", &id);
-        fields.set("error", &format!("{:.2} m", native.bind().last_error()).to_variant());
+        fields.set(
+            "error",
+            &format!("{:.2} m", native.bind().last_error()).to_variant(),
+        );
         log.call(
             "debug",
             &[

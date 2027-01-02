@@ -206,7 +206,13 @@ pub(super) fn set_weapon(
 
 fn set_keys(pose: &Gd<impl Inherits<Object>>, index: i64, name: &str) {
     use godot::classes::Script;
-    let Some(mut kernel) = pose.clone().upcast::<Object>().get("_kernel").try_to::<Gd<GSSimPackPose>>().ok() else {
+    let Some(mut kernel) = pose
+        .clone()
+        .upcast::<Object>()
+        .get("_kernel")
+        .try_to::<Gd<GSSimPackPose>>()
+        .ok()
+    else {
         return;
     };
     let Some(keys) =

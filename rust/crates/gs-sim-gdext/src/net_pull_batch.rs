@@ -460,8 +460,14 @@ pub(crate) fn read_held(net: &Gd<Object>, names: &[StringName]) -> HeldView {
     let v = net.get(&names[1]).try_to::<Vector3>().unwrap_or_default();
     HeldView {
         velocity: [v.x, v.y, v.z],
-        yaw: net.get(&names[2]).try_to_relaxed::<f64>().unwrap_or_default(),
-        pitch: net.get(&names[3]).try_to_relaxed::<f64>().unwrap_or_default(),
+        yaw: net
+            .get(&names[2])
+            .try_to_relaxed::<f64>()
+            .unwrap_or_default(),
+        pitch: net
+            .get(&names[3])
+            .try_to_relaxed::<f64>()
+            .unwrap_or_default(),
     }
 }
 

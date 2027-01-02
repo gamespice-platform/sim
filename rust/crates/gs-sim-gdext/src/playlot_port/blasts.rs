@@ -16,10 +16,10 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{child, flag, number, object, vector};
+use crate::any_dict::Opt;
 use crate::gs_fx::lights::GSSimFxMeshPool;
 use crate::gs_weapon::grenade::GSSimGrenade;
 use crate::gs_weapon::grenade_effects::blast_seen;
-use crate::any_dict::Opt;
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
@@ -129,7 +129,9 @@ pub(crate) fn predict_shot(bridge: &Obj, spawns: AnyArray, player: &Obj) {
         return;
     }
     let owner = format!("u{}", bridge.get("local_player_id").to::<i64>());
-    let body = player.clone().try_cast::<godot::classes::CollisionObject3D>();
+    let body = player
+        .clone()
+        .try_cast::<godot::classes::CollisionObject3D>();
     let body = body.map_or(Rid::Invalid, |body| body.get_rid());
     GSSimPlaylotProjectiles::predict_all(layer, spawns, StringName::from(&owner), body);
 }
@@ -229,12 +231,7 @@ impl GSSimPlaylotProjectiles {
 
     /// A client flies its own throws now rather than after the round trip. `launch_told` adopts them.
     #[func(gd_self)]
-    fn predict_all(
-        this: Gd<Self>,
-        spawns: AnyArray,
-        owner_id: StringName,
-        owner_rid: Rid,
-    ) -> i64 {
+    fn predict_all(this: Gd<Self>, spawns: AnyArray, owner_id: StringName, owner_rid: Rid) -> i64 {
         crate::calls::hit("GSSimPlaylotProjectiles.predict_all");
         for spawn in spawns.iter_shared().filter_map(|spawn| object(&spawn)) {
             let mut row = launch(&this, spawn, owner_id.clone(), owner_rid, 0);
@@ -469,9 +466,7 @@ fn made(host: &Obj, name: &str) -> Option<Obj> {
 }
 
 /// The live world's space, or none while the layer is out of the tree.
-pub(super) fn space(
-    layer: &Gd<GSSimPlaylotProjectiles>,
-) -> Option<Gd<PhysicsDirectSpaceState3D>> {
+pub(super) fn space(layer: &Gd<GSSimPlaylotProjectiles>) -> Option<Gd<PhysicsDirectSpaceState3D>> {
     if !layer.is_inside_tree() {
         return None;
     }
@@ -497,11 +492,7 @@ fn sticks(spawn: &Obj, def: Option<&Obj>) -> bool {
         .unwrap_or_default();
     match meta.get("sticks") {
         Some(own) => own.booleanize(),
-        None => def.is_some_and(|def| {
-            params_of(def)
-                .get("sticks")
-                .is_some_and(|v| v.booleanize())
-        }),
+        None => def.is_some_and(|def| params_of(def).get("sticks").is_some_and(|v| v.booleanize())),
     }
 }
 
@@ -750,11 +741,7 @@ fn clear_to(space: &Gd<PhysicsDirectSpaceState3D>, at: Vector3, to: Vector3) -> 
 }
 
 /// Whether nothing static stands between the two points.
-pub(super) fn open_line(
-    space: &Gd<PhysicsDirectSpaceState3D>,
-    from: Vector3,
-    to: Vector3,
-) -> bool {
+pub(super) fn open_line(space: &Gd<PhysicsDirectSpaceState3D>, from: Vector3, to: Vector3) -> bool {
     let mut query = PhysicsRayQueryParameters3D::new_gd();
     query.set_from(from);
     query.set_to(to);
@@ -836,7 +823,8 @@ fn shove(body: &Gd<Node3D>, damage: f64, at: Vector3) {
     } else {
         Vector3::UP
     };
-    #[allow(clippy::cast_possible_truncation)] // a Vector3's width, one product at a time as the engine does
+    #[allow(clippy::cast_possible_truncation)]
+    // a Vector3's width, one product at a time as the engine does
     let push = unit(away + Vector3::UP * 0.3) * damage as f32 * BLAST_IMPULSE as f32;
     rigid.apply_central_impulse(push);
 }

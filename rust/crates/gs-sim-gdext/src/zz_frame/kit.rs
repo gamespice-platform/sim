@@ -59,7 +59,8 @@ fn item(view: &mut Gd<Node3D>, item: &StringName) {
         return;
     }
     let kit = *item == "medkit";
-    let mut model = if let Some(mut model) = floor::model(&view.clone().upcast(), &item.to_string()) {
+    let mut model = if let Some(mut model) = floor::model(&view.clone().upcast(), &item.to_string())
+    {
         model.set_scale(Vector3::ONE * if kit { 0.6 } else { 0.75 });
         model
     } else {

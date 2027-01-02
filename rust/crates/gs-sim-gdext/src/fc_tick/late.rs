@@ -160,12 +160,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn roster(
-        &self,
-        mut targets: Gd<Object>,
-        registry: Variant,
-        behaviours: Variant,
-    ) -> Variant {
+    fn roster(&self, mut targets: Gd<Object>, registry: Variant, behaviours: Variant) -> Variant {
         crate::calls::hit("GSSimFcLate.roster");
         let roster = targets.get("_roster");
         if !roster.is_nil() {

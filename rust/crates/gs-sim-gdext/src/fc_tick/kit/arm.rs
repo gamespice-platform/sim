@@ -1,11 +1,11 @@
 //! The mode may replace a player's kit with the gun at their score, a
 //! fixed list, or one seeded pick. Stock catalogues use text order for tags.
-use who::GSSimFcWho;
 use super::{Obj, empty, flag, hold, inventory, obj, whole};
 use crate::fc_tick::{global, path, roles, thrown_slot, who};
 use crate::stock::Stock;
 use godot::classes::RandomNumberGenerator;
 use godot::prelude::*;
+use who::GSSimFcWho;
 
 static GAME: Stock = Stock::new(
     "fc_game_combat.gd",

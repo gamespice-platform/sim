@@ -75,10 +75,22 @@ impl GSSimHazardPool {
         crate::calls::hit("GSSimHazardPool.lay");
         let keys = AreaKeys::default();
         let kind = profile.get("kind");
-        evict(&mut pool, &keys, &kind, owner, profile.get("max_per_owner").to());
+        evict(
+            &mut pool,
+            &keys,
+            &kind,
+            owner,
+            profile.get("max_per_owner").to(),
+        );
         evict(&mut pool, &keys, &kind, -1, profile.get("global_cap").to());
         let id = next_id(&mut pool);
-        let or = |value: f64, name: &str| if value > 0.0 { value } else { num(&profile, name) };
+        let or = |value: f64, name: &str| {
+            if value > 0.0 {
+                value
+            } else {
+                num(&profile, name)
+            }
+        };
         let (radius, seconds) = (or(radius, "radius"), or(seconds, "seconds"));
         let amount = if amount >= 0.0 {
             amount
@@ -107,10 +119,7 @@ impl GSSimHazardPool {
         crate::calls::hit("GSSimHazardPool.drop_trail");
         let mut trails = pool.get("_trails").to::<VarDictionary>();
         if let Some(last) = trails.get(owner).map(|row| any_dict::element(&row)) {
-            let from: Vector3 = last
-                .get("pos")
-                .and_then(|v| v.try_to().ok())
-                .unwrap_or(pos);
+            let from: Vector3 = last.get("pos").and_then(|v| v.try_to().ok()).unwrap_or(pos);
             let since: f64 = last
                 .get("time")
                 .and_then(|v| v.try_to_relaxed().ok())
@@ -122,7 +131,10 @@ impl GSSimHazardPool {
             }
         }
         trails.set(owner, &vdict! {"pos" => pos, "time" => now});
-        let (radius, seconds) = (num(&profile, "trail_radius"), num(&profile, "trail_seconds"));
+        let (radius, seconds) = (
+            num(&profile, "trail_radius"),
+            num(&profile, "trail_seconds"),
+        );
         Self::lay(pool, profile, pos, now, owner, -1.0, radius, seconds)
     }
 

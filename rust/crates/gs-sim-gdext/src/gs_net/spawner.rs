@@ -336,7 +336,9 @@ impl GSSimNetSpawner {
         owner_peer_id: i64,
         #[opt(default=Transform3D::IDENTITY)] transform: Transform3D,
         #[opt(default = 0)] tick: i64,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] context: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] context: crate::any_dict::Opt<
+            VarDictionary,
+        >,
     ) -> Variant {
         let mut spawner = this.upcast::<Object>();
         let Some(mut result) = obj(&spawner, "_spawn_result") else {
@@ -375,7 +377,9 @@ impl GSSimNetSpawner {
         owner_peer_id: i64,
         transform: Transform3D,
         tick: i64,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] context: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] context: crate::any_dict::Opt<
+            VarDictionary,
+        >,
     ) -> Variant {
         let mut spawner = this.upcast::<Object>();
         if net_id <= 0 {

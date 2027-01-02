@@ -55,9 +55,7 @@ impl Survey {
             if is(bots, "_surveyed") {
                 return;
             }
-            if !self.ahead
-                && is(bots, "_baked")
-                && whole(game, "_tick") < whole(bots, "_survey_at")
+            if !self.ahead && is(bots, "_baked") && whole(game, "_tick") < whole(bots, "_survey_at")
             {
                 return;
             }

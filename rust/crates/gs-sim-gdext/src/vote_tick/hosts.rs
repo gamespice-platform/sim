@@ -187,7 +187,11 @@ impl GSSimVoteTick {
         let ids = crate::fc_tick::who::ids(&mut game);
         #[cfg(not(feature = "motor"))]
         let ids = game.call("player_ids", &[]);
-        for id in ids.try_to::<AnyArray>().iter().flat_map(|ids| ids.iter_shared()) {
+        for id in ids
+            .try_to::<AnyArray>()
+            .iter()
+            .flat_map(|ids| ids.iter_shared())
+        {
             out.push(&seat(id.try_to::<i64>().unwrap_or_default(), ""));
         }
         out
@@ -236,7 +240,9 @@ impl GSSimVoteTick {
     #[func]
     fn playing_of(server: i64) -> i64 {
         crate::calls::hit("GSSimVoteTick.playing_of");
-        by_id(server).map_or(0, |server| crate::session_list::playing(&server).len() as i64)
+        by_id(server).map_or(0, |server| {
+            crate::session_list::playing(&server).len() as i64
+        })
     }
 
     /// Whether a person is mid-haul in this Dangerous Delivery module. A module's own `_anyone_hauling` is asked.

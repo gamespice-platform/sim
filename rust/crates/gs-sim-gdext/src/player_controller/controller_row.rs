@@ -567,13 +567,17 @@ fn early(c: &mut Object3, k: &Keys) {
         let now = mode(&state);
         if now == GROUND && before == AIR {
             c.emit_signal(&k.landed, &[single(was[VY]).abs().to_variant()]);
-        } else if now == AIR && before == GROUND && crate::fps_state::read::<Vector3>(&state, "velocity").y > 0.0 {
+        } else if now == AIR
+            && before == GROUND
+            && crate::fps_state::read::<Vector3>(&state, "velocity").y > 0.0
+        {
             c.emit_signal(&k.jumped, &[]);
         }
     }
     // A grounded tick that gained height is a stair step, not a jump: the view absorbs it.
     if may(&motor, EVENT_Y, k) && mode(&state) == GROUND {
-        let gained = f64::from(crate::fps_state::read::<Vector3>(&state, "position").y) - single(was[Y]);
+        let gained =
+            f64::from(crate::fps_state::read::<Vector3>(&state, "position").y) - single(was[Y]);
         let step = held::<Object>(c, &k.tunables).map_or(0.0, |t| read::<f64>(&t, &k.step_height));
         if gained > 0.001 && gained <= step + 0.01 {
             super::batch_loop::step_up(c, gained);
@@ -968,7 +972,10 @@ pub(crate) fn before(c: &mut Object3, state: &Object3, motor: &Object3, f: &[f64
 
 fn keep_before(c: &mut Object3, state: &Object3, motor: &Object3, f: &[f64], k: &Keys) {
     if let Some(mut previous) = held::<Object>(c, &k.previous_state) {
-        c.set(&k.position_two_back, &crate::fps_state::get(&previous, "position"));
+        c.set(
+            &k.position_two_back,
+            &crate::fps_state::get(&previous, "position"),
+        );
         write(&mut previous, &k.position, feet(f));
         write(&mut previous, &k.crouch_fraction, f[CROUCH]);
     }

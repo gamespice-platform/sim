@@ -285,7 +285,13 @@ pub(super) fn pin_body(player: i64, npc: i64, kind: &str) -> PackedByteArray {
     bytes(w)
 }
 
-pub(super) fn loot_body(id: i64, kind: &str, item: &str, at: Vector3, price: i64) -> PackedByteArray {
+pub(super) fn loot_body(
+    id: i64,
+    kind: &str,
+    item: &str,
+    at: Vector3,
+    price: i64,
+) -> PackedByteArray {
     let mut w = Writer::new();
     w.write_varint(id);
     id_text(&mut w, kind);
@@ -329,7 +335,13 @@ pub(super) fn objective_body(index: i64, state: i64) -> PackedByteArray {
     bytes(w)
 }
 
-pub(super) fn copy_body(id: i64, model: i64, offset: Vector3, alive: bool, mover: i64) -> PackedByteArray {
+pub(super) fn copy_body(
+    id: i64,
+    model: i64,
+    offset: Vector3,
+    alive: bool,
+    mover: i64,
+) -> PackedByteArray {
     let mut w = Writer::new();
     w.write_varint(id);
     w.write_varint(model);
@@ -368,12 +380,23 @@ pub(super) fn effects_body(summary: impl Iterator<Item = Variant>) -> PackedByte
         rows.push(&row.to_variant());
     }
     let mut w = Writer::new();
-    write_text(&mut w, &Json::stringify(&rows.to_variant()).to_string(), 2048);
+    write_text(
+        &mut w,
+        &Json::stringify(&rows.to_variant()).to_string(),
+        2048,
+    );
     bytes(w)
 }
 
 /// A map sound the server remembers: `from` and `to` already in the wire's own steps, below 0 for none.
-pub(super) fn map_fx_body(fx: i64, entity: i64, on: bool, seconds: f64, from: f64, to: f64) -> PackedByteArray {
+pub(super) fn map_fx_body(
+    fx: i64,
+    entity: i64,
+    on: bool,
+    seconds: f64,
+    from: f64,
+    to: f64,
+) -> PackedByteArray {
     let mut w = Writer::new();
     w.write_bits(fx, 2);
     w.write_varint(entity.max(0));
@@ -398,13 +421,23 @@ pub(super) fn map_fx_body(fx: i64, entity: i64, on: bool, seconds: f64, from: f6
 /// The one clamp both ends of a map's ending use: scale 0.05-1 (NaN is 1), seconds 0-15 (NaN is 0),
 /// the camera point only when it is finite and inside the world.
 fn sane_ending(scale: f64, seconds: f64, camera: &Variant) -> (f64, f64, Option<Vector3>) {
-    let camera = camera
-        .try_to::<Vector3>()
-        .ok()
-        .filter(|p| p.is_finite() && [p.x, p.y, p.z].iter().all(|axis| f64::from(axis.abs()) <= WORLD_EXTENT));
+    let camera = camera.try_to::<Vector3>().ok().filter(|p| {
+        p.is_finite()
+            && [p.x, p.y, p.z]
+                .iter()
+                .all(|axis| f64::from(axis.abs()) <= WORLD_EXTENT)
+    });
     (
-        if scale.is_nan() { 1.0 } else { scale.clamp(0.05, 1.0) },
-        if seconds.is_nan() { 0.0 } else { seconds.clamp(0.0, 15.0) },
+        if scale.is_nan() {
+            1.0
+        } else {
+            scale.clamp(0.05, 1.0)
+        },
+        if seconds.is_nan() {
+            0.0
+        } else {
+            seconds.clamp(0.0, 15.0)
+        },
         camera,
     )
 }
@@ -413,7 +446,10 @@ const FX_FADE: i64 = 0;
 const FX_BEAT: i64 = 2;
 const FX_END: i64 = 3;
 
-fn read_with(mut reader: Gd<GSSimNetReader>, read: impl FnOnce(&mut Reader) -> VarDictionary) -> VarDictionary {
+fn read_with(
+    mut reader: Gd<GSSimNetReader>,
+    read: impl FnOnce(&mut Reader) -> VarDictionary,
+) -> VarDictionary {
     reader.bind_mut().cursor(|r| {
         let mut out = read(r);
         if !out.contains_key("ok") {
@@ -438,7 +474,14 @@ impl GSSimZzWire {
         max_incaps: i64,
         caps: Variant,
     ) -> PackedByteArray {
-        hello_body(player_id, tick_rate, server_tick, difficulty, max_incaps, &said(&caps))
+        hello_body(
+            player_id,
+            tick_rate,
+            server_tick,
+            difficulty,
+            max_incaps,
+            &said(&caps),
+        )
     }
 
     #[func]
@@ -446,7 +489,7 @@ impl GSSimZzWire {
         read_with(reader, |r| {
             let h = hello(r);
             vdict! {"player_id"=>h.id,"tick_rate"=>h.rate,"server_tick"=>h.tick,"difficulty"=>h.difficulty,
-                "max_incaps"=>h.incaps,"caps"=>&GString::from(h.caps.as_str()),"ok"=>h.ok}
+            "max_incaps"=>h.incaps,"caps"=>&GString::from(h.caps.as_str()),"ok"=>h.ok}
         })
     }
 
@@ -494,7 +537,13 @@ impl GSSimZzWire {
     }
 
     #[func]
-    fn write_join(player_id: i64, net_id: i64, display_name: Variant, team: i64, avatar: Variant) -> PackedByteArray {
+    fn write_join(
+        player_id: i64,
+        net_id: i64,
+        display_name: Variant,
+        team: i64,
+        avatar: Variant,
+    ) -> PackedByteArray {
         join_body(player_id, net_id, &said(&display_name), team, &avatar)
     }
 
@@ -512,7 +561,14 @@ impl GSSimZzWire {
     }
 
     #[func]
-    fn write_death(player_id: i64, by: i64, why: Variant, by_kind: Variant, death: Variant, weapon_id: Variant) -> PackedByteArray {
+    fn write_death(
+        player_id: i64,
+        by: i64,
+        why: Variant,
+        by_kind: Variant,
+        death: Variant,
+        weapon_id: Variant,
+    ) -> PackedByteArray {
         let mut w = Writer::new();
         w.write_varint(player_id);
         w.write_varint(by);
@@ -530,7 +586,10 @@ impl GSSimZzWire {
         read_with(reader, |r| {
             let mut out = vdict! {"player_id"=>r.read_varint(),"by"=>r.read_varint(),"why"=>&name(r),"by_kind"=>&name(r),"weapon_id"=>&name(r)};
             if left(r) >= 8 {
-                out.set("death", &read_death_with(script(&DEATH, "GSPlayerDeath"), r));
+                out.set(
+                    "death",
+                    &read_death_with(script(&DEATH, "GSPlayerDeath"), r),
+                );
             }
             out
         })
@@ -546,12 +605,29 @@ impl GSSimZzWire {
 
     #[func]
     fn read_pair(reader: Gd<GSSimNetReader>) -> VarDictionary {
-        read_with(reader, |r| vdict! {"player_id"=>r.read_varint(),"other"=>r.read_varint()})
+        read_with(
+            reader,
+            |r| vdict! {"player_id"=>r.read_varint(),"other"=>r.read_varint()},
+        )
     }
 
     #[func]
-    fn write_round(number: i64, began: bool, won: bool, why: Variant, next_in: f64, next_map: Variant) -> PackedByteArray {
-        round_body(number, began, won, why.stringify(), next_in, next_map.stringify())
+    fn write_round(
+        number: i64,
+        began: bool,
+        won: bool,
+        why: Variant,
+        next_in: f64,
+        next_map: Variant,
+    ) -> PackedByteArray {
+        round_body(
+            number,
+            began,
+            won,
+            why.stringify(),
+            next_in,
+            next_map.stringify(),
+        )
     }
 
     #[func]
@@ -622,11 +698,20 @@ impl GSSimZzWire {
 
     #[func]
     fn read_pin(reader: Gd<GSSimNetReader>) -> VarDictionary {
-        read_with(reader, |r| vdict! {"player_id"=>r.read_varint(),"npc"=>r.read_varint(),"kind"=>&name(r)})
+        read_with(
+            reader,
+            |r| vdict! {"player_id"=>r.read_varint(),"npc"=>r.read_varint(),"kind"=>&name(r)},
+        )
     }
 
     #[func]
-    fn write_loot(id: i64, kind: Variant, item: Variant, at: Vector3, price: i64) -> PackedByteArray {
+    fn write_loot(
+        id: i64,
+        kind: Variant,
+        item: Variant,
+        at: Vector3,
+        price: i64,
+    ) -> PackedByteArray {
         loot_body(id, &said(&kind), &said(&item), at, price)
     }
 
@@ -663,7 +748,7 @@ impl GSSimZzWire {
             let at = place(r);
             let [x, y, z] = r.read_vec3_range(-80.0, 80.0, 14);
             vdict! {"id"=>id,"weapon"=>&weapon,"magazine"=>magazine,"reserve"=>reserve,"at"=>at,
-                "velocity"=>Vector3::new(x, y, z),"seconds"=>r.read_varint(),"rest"=>r.read_bits(1) != 0}
+            "velocity"=>Vector3::new(x, y, z),"seconds"=>r.read_varint(),"rest"=>r.read_bits(1) != 0}
         })
     }
 
@@ -681,7 +766,12 @@ impl GSSimZzWire {
     }
 
     #[func]
-    fn write_box(player_id: i64, type_id: Variant, title: Variant, message: Variant) -> PackedByteArray {
+    fn write_box(
+        player_id: i64,
+        type_id: Variant,
+        title: Variant,
+        message: Variant,
+    ) -> PackedByteArray {
         let mut w = Writer::new();
         w.write_varint(player_id);
         id_text(&mut w, &said(&type_id));
@@ -708,7 +798,14 @@ impl GSSimZzWire {
     }
 
     #[func]
-    fn write_hazard(id: i64, kind: Variant, at: Vector3, radius: f64, seconds: f64, height: f64) -> PackedByteArray {
+    fn write_hazard(
+        id: i64,
+        kind: Variant,
+        at: Vector3,
+        radius: f64,
+        seconds: f64,
+        height: f64,
+    ) -> PackedByteArray {
         hazard_body(id, &said(&kind), at, radius, seconds, height)
     }
 
@@ -716,7 +813,7 @@ impl GSSimZzWire {
     fn read_hazard(reader: Gd<GSSimNetReader>) -> VarDictionary {
         read_with(reader, |r| {
             vdict! {"id"=>r.read_varint(),"kind"=>&name(r),"at"=>point(r),"radius"=>r.read_float_range(0.0, 64.0, 12),
-                "seconds"=>r.read_float_range(0.0, 600.0, 14),"height"=>r.read_float_range(0.0, 16.0, 8)}
+            "seconds"=>r.read_float_range(0.0, 600.0, 14),"height"=>r.read_float_range(0.0, 16.0, 8)}
         })
     }
 
@@ -739,11 +836,20 @@ impl GSSimZzWire {
 
     #[func]
     fn read_objective(reader: Gd<GSSimNetReader>) -> VarDictionary {
-        read_with(reader, |r| vdict! {"index"=>r.read_varint(),"state"=>r.read_bits(2)})
+        read_with(
+            reader,
+            |r| vdict! {"index"=>r.read_varint(),"state"=>r.read_bits(2)},
+        )
     }
 
     #[func]
-    fn write_copy(id: i64, model: i64, offset: Vector3, alive: bool, mover: i64) -> PackedByteArray {
+    fn write_copy(
+        id: i64,
+        model: i64,
+        offset: Vector3,
+        alive: bool,
+        mover: i64,
+    ) -> PackedByteArray {
         copy_body(id, model, offset, alive, mover)
     }
 
@@ -768,7 +874,14 @@ impl GSSimZzWire {
 
     /// A sound fade, a spin or a beat; an end below 0 is one the map gave none for.
     #[func]
-    fn write_map_fx(fx: i64, entity: i64, flag: bool, seconds: f64, from: f64, to: f64) -> PackedByteArray {
+    fn write_map_fx(
+        fx: i64,
+        entity: i64,
+        flag: bool,
+        seconds: f64,
+        from: f64,
+        to: f64,
+    ) -> PackedByteArray {
         map_fx_body(fx, entity, flag, seconds, from, to)
     }
 
@@ -802,28 +915,55 @@ impl GSSimZzWire {
                 let won = r.read_bits(1) != 0;
                 let seconds = r.read_bits(8) as f64 / 10.0;
                 let scale = r.read_bits(8) as f64 / 200.0;
-                let camera = if r.read_bits(1) != 0 { point(r).to_variant() } else { Variant::nil() };
+                let camera = if r.read_bits(1) != 0 {
+                    point(r).to_variant()
+                } else {
+                    Variant::nil()
+                };
                 let (scale, seconds, camera) = sane_ending(scale, seconds, &camera);
                 return vdict! {"fx"=>fx,"won"=>won,"time_scale"=>scale,"seconds"=>seconds,
-                    "camera"=>&camera.map_or(Variant::nil(), |at| at.to_variant()),"ok"=>!r.exhausted};
+                "camera"=>&camera.map_or(Variant::nil(), |at| at.to_variant()),"ok"=>!r.exhausted};
             }
             let entity = r.read_varint();
             let flag = r.read_bits(1) != 0;
             let seconds = r.read_varint() as f64 / 10.0;
             let mut ends = [r.read_bits(9) as f64 - 1.0, r.read_bits(9) as f64 - 1.0];
             if fx == FX_FADE {
-                ends = ends.map(|end| if end < 0.0 { -1.0 } else { (end / 200.0).clamp(0.0, 1.0) });
+                ends = ends.map(|end| {
+                    if end < 0.0 {
+                        -1.0
+                    } else {
+                        (end / 200.0).clamp(0.0, 1.0)
+                    }
+                });
             }
             vdict! {"fx"=>fx,"entity"=>entity,"flag"=>flag,"seconds"=>seconds,"from"=>ends[0],"to"=>ends[1],
-                "ok"=>!r.exhausted && fx <= FX_BEAT}
+            "ok"=>!r.exhausted && fx <= FX_BEAT}
         })
     }
 
     #[cfg(feature = "weapon")]
     #[func]
-    fn write_knife(id: i64, owner: i64, phase: i64, victim: i64, at: Vector3, motion: Vector3) -> PackedByteArray {
+    fn write_knife(
+        id: i64,
+        owner: i64,
+        phase: i64,
+        victim: i64,
+        at: Vector3,
+        motion: Vector3,
+    ) -> PackedByteArray {
         let mut w = Writer::new();
-        crate::knives::wire::write(&mut w, id, owner, phase, victim, at, motion, false, Vector3::ZERO);
+        crate::knives::wire::write(
+            &mut w,
+            id,
+            owner,
+            phase,
+            victim,
+            at,
+            motion,
+            false,
+            Vector3::ZERO,
+        );
         bytes(w)
     }
 

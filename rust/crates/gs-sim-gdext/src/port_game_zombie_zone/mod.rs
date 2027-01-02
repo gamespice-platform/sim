@@ -27,7 +27,6 @@ const BLADES: [&str; 8] = [
     "double_axe",
 ];
 
-
 /// `GSAudioStock.gear_of_weapon`: the first class one of the id's words names, empty for none.
 fn gear_of_weapon(id: &str) -> StringName {
     #[cfg(feature = "audio")]

@@ -73,11 +73,9 @@ fn refuse(manager: &mut Obj, op: &Obj, result: Variant) -> Variant {
 }
 fn note_refusal(op: &Obj, result: &Variant) {
     const DEBUG: i64 = 1;
-    let heard = LOG.with(Clone::clone).is_some_and(|mut logger| {
-        logger
-            .call("enabled", vslice![DEBUG, CHANNEL])
-            .booleanize()
-    });
+    let heard = LOG
+        .with(Clone::clone)
+        .is_some_and(|mut logger| logger.call("enabled", vslice![DEBUG, CHANNEL]).booleanize());
     if heard {
         log(
             "debug",
@@ -103,8 +101,7 @@ fn load(manager: &Obj, document: &VarDictionary) -> Variant {
 
 /// Performs a validated op and keeps the document from before it.
 fn commit(manager: &mut Obj, op: &Obj) -> Variant {
-    let (Some(mut grid), Ok(mut doc)) =
-        (Grid::open(manager), manager.get("doc").try_to::<Obj>())
+    let (Some(mut grid), Ok(mut doc)) = (Grid::open(manager), manager.get("doc").try_to::<Obj>())
     else {
         return fail("state", "the inventory is not set up", "");
     };
@@ -241,9 +238,7 @@ fn rebuild(
         .map(|v| any_dict::element(&v))
         .unwrap_or_default();
     load(manager, &before);
-    manager
-        .get("_history")
-        .call("resize", vslice![from as i64]);
+    manager.get("_history").call("resize", vslice![from as i64]);
     for op in decided {
         let result = reapply(manager, &op);
         if !ok(&result) {

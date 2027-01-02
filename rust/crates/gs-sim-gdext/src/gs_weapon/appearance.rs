@@ -88,7 +88,8 @@ fn apply(art: &Obj, row: Variant) -> Option<Obj> {
         .clone()
         .try_cast::<Resource>()
         .ok()?
-        .duplicate_resource_ex().done_or_null()?
+        .duplicate_resource_ex()
+        .done_or_null()?
         .upcast::<Object>();
     for (key, value) in row.iter_shared() {
         let field = key.stringify().to_string();

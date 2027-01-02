@@ -267,7 +267,10 @@ impl GSSimFcSight {
                 .clone()
                 .get_script_method_list()
                 .iter_shared()
-                .filter(|m| m.get("name").is_some_and(|n| n.stringify().to_string() == name))
+                .filter(|m| {
+                    m.get("name")
+                        .is_some_and(|n| n.stringify().to_string() == name)
+                })
                 .count()
         });
         let own = declared > STOCK_SIGHTS;

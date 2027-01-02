@@ -173,7 +173,8 @@ fn apply(manager: &mut Obj) {
     }
     manager.set("_ducked", &wanted.to_variant());
     // Movie Maker runs the Dummy driver too, but writes its mix into the movie (GSAudioSink.device_present).
-    if AudioServer::singleton().get_driver_name() == "Dummy" && !Os::singleton().has_feature("movie")
+    if AudioServer::singleton().get_driver_name() == "Dummy"
+        && !Os::singleton().has_feature("movie")
     {
         return;
     }

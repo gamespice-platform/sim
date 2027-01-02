@@ -4,10 +4,10 @@
 
 #[path = "timer_port/book.rs"]
 pub(crate) mod manager;
-#[path = "timer_port/turn.rs"]
-mod turn;
 #[path = "timer_port/transition.rs"]
 mod transition;
+#[path = "timer_port/turn.rs"]
+mod turn;
 
 use std::sync::{Arc, Mutex, PoisonError};
 

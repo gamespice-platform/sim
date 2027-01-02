@@ -101,10 +101,8 @@ impl GSSimHideTick {
     /// Everybody in the round who moves makes a sound.
     fn hear_steps(&mut self, players: &AnyDictionary, now: f64) {
         for (id, player) in players.iter_shared() {
-            let (Ok(by), Ok(player)) = (
-                id.try_to_relaxed::<StringName>(),
-                player.try_to::<Obj>(),
-            ) else {
+            let (Ok(by), Ok(player)) = (id.try_to_relaxed::<StringName>(), player.try_to::<Obj>())
+            else {
                 continue;
             };
             if !self.names.plays(&player) {
@@ -283,10 +281,8 @@ impl GSSimHideTick {
             return all;
         }
         for (id, player) in players.iter_shared() {
-            let (Ok(me), Ok(player)) = (
-                id.try_to_relaxed::<StringName>(),
-                player.try_to::<Obj>(),
-            ) else {
+            let (Ok(me), Ok(player)) = (id.try_to_relaxed::<StringName>(), player.try_to::<Obj>())
+            else {
                 continue;
             };
             if !field::<bool>(&player, &self.keys.is_bot).unwrap_or(false)

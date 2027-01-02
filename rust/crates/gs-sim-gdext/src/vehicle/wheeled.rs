@@ -8,7 +8,8 @@ use gs_sim_vehicle::fleet::sanitise;
 type Obj = Gd<Object>;
 thread_local! {pub(super) static NAMES:Names=Names::default();}
 
-pub(super) static CHASSIS: Stock = Stock::new("gs_vehicle_chassis.gd", &["drive", "_advance_steering"]);
+pub(super) static CHASSIS: Stock =
+    Stock::new("gs_vehicle_chassis.gd", &["drive", "_advance_steering"]);
 pub(super) static WHEELS: Stock = Stock::new(
     "gs_vehicle_wheeled.gd",
     &[

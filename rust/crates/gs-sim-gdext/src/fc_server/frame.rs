@@ -177,7 +177,10 @@ impl GSSimFcServerFrame {
         let config = object(&game, "config")?;
         let now = int(&game.get("tick_rate"));
         let players = int(&game.get("_players").call("size", &[])) + i64::from(remote(server) == 0);
-        let quantile = script.get("quantile").try_to_relaxed::<f64>().unwrap_or(0.5);
+        let quantile = script
+            .get("quantile")
+            .try_to_relaxed::<f64>()
+            .unwrap_or(0.5);
         let over = budget.bind().cost() > 1.0 / (rate() as f64).max(1.0);
         let asked = PackedFloat64Array::from([
             players as f64,

@@ -210,7 +210,8 @@ impl GSSimFcWho {
             "damage_taken_scale",
             "_damage_taken",
         );
-        let scale = dealt.try_to_relaxed::<f64>().unwrap_or(1.0) * taken.try_to_relaxed::<f64>().unwrap_or(1.0);
+        let scale = dealt.try_to_relaxed::<f64>().unwrap_or(1.0)
+            * taken.try_to_relaxed::<f64>().unwrap_or(1.0);
         if (scale - 1.0).abs() < 0.00001 {
             return;
         }

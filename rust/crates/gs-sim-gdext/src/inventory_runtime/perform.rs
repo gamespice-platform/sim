@@ -1,8 +1,6 @@
 //! Carrying out a validated operation, and loading a saved document, straight on
 //! the script document's dictionaries.
-use super::grid::{
-    Grid, Items, carries, count, entries, entry, first_fit, misfit, name, number,
-};
+use super::grid::{Grid, Items, carries, count, entries, entry, first_fit, misfit, name, number};
 use super::ops::{ADD, DROP, MERGE, MOVE, Op, SPLIT, USE};
 use super::{Obj, fail, int, success};
 use crate::any_dict;
@@ -22,7 +20,9 @@ fn whole(d: &VarDictionary, key: &str, default: i64) -> i64 {
     d.get(key).map_or(default, |v| int(&v))
 }
 fn table(d: &VarDictionary, key: &str) -> VarDictionary {
-    d.get(key).map(|v| any_dict::element(&v)).unwrap_or_default()
+    d.get(key)
+        .map(|v| any_dict::element(&v))
+        .unwrap_or_default()
 }
 fn link(parent: &StringName, uid: i64) -> Variant {
     vdict! {"parent" => &parent.clone(), "uid" => uid}.to_variant()
@@ -39,21 +39,22 @@ pub(super) fn define(id: &StringName, d: &VarDictionary) -> Option<Obj> {
 fn shape(bag: &mut Obj, d: &VarDictionary) {
     let slots = text(d, "kind").to_string() == "slots";
     bag.set("shape", &i64::from(slots).to_variant());
-    let sizes: &[&str] = if slots { &["slots"] } else { &["width", "height"] };
+    let sizes: &[&str] = if slots {
+        &["slots"]
+    } else {
+        &["width", "height"]
+    };
     for key in sizes {
         bag.set(*key, &whole(d, key, 1).max(1).to_variant());
     }
-    let cap = d.get("weight_cap").map_or(0., |v| {
-        v.try_to::<f64>().unwrap_or_else(|_| int(&v) as f64)
-    });
+    let cap = d
+        .get("weight_cap")
+        .map_or(0., |v| v.try_to::<f64>().unwrap_or_else(|_| int(&v) as f64));
     bag.set("weight_cap", &cap.to_variant());
     let accepts = bag.get("accepts");
     if let Some(tags) = d.get("accepts").and_then(|v| v.try_to::<AnyArray>().ok()) {
         for tag in tags.iter_shared() {
-            accepts.call(
-                "append",
-                &[StringName::from(&tag.stringify()).to_variant()],
-            );
+            accepts.call("append", &[StringName::from(&tag.stringify()).to_variant()]);
         }
     }
 }
@@ -104,11 +105,7 @@ pub(super) fn perform(grid: &mut Grid, op: &Op, state: &VarDictionary) -> Varian
         MERGE => merge(grid, op),
         DROP | USE => take(grid, op),
         _ => {
-            return fail(
-                "unsupported",
-                "that operation is not implemented",
-                "",
-            );
+            return fail("unsupported", "that operation is not implemented", "");
         }
     };
     done.unwrap_or_else(|| fail("state", "what that names is gone", ""))
@@ -141,9 +138,7 @@ fn add(grid: &mut Grid, op: &Op, state: &VarDictionary) -> Option<Variant> {
     let mut made = Vec::new();
     while left > 0 {
         let units = limit.max(1).min(left);
-        let Some((at, rotated)) = named
-            .take()
-            .or_else(|| first_fit(&grid.items, &bag, &item))
+        let Some((at, rotated)) = named.take().or_else(|| first_fit(&grid.items, &bag, &item))
         else {
             if made.is_empty() && left == op.count {
                 return Some(fail("quota", "there is no room for that", ""));

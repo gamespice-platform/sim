@@ -419,7 +419,9 @@ fn quiet(n: &Names, p: &Gd<Object>, row: &VarArray, frame: &Frame) -> Option<()>
         let shown = held.as_ref().map(|h| h.get("visible").booleanize());
         if row.get(ALIVE)?.booleanize() {
             let named = frame.weapons.get(number(&row.get(WEAPON)?)? as i64);
-            let gun: StringName = named.and_then(|v| v.try_to_relaxed().ok()).unwrap_or_default();
+            let gun: StringName = named
+                .and_then(|v| v.try_to_relaxed().ok())
+                .unwrap_or_default();
             if !gun.is_empty() {
                 let shows = on(p, &n.replaying_gun)? && shown? != frame.sprites;
                 (shows && wears(n, p, held.as_ref()?, &gun)?).then_some(())?;

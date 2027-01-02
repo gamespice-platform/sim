@@ -1,7 +1,8 @@
 //! Deathrun's round clock, course and roster share a single fixed step. A cover suspends
 //! the round but still moves the bodies. The bridge supplies the tick number online.
 use super::{
-    Names, Obj, RUNNERS, drive::GSSimDeathrunDrive, side_of, tick::GSSimDeathrunTick, watch::GSSimDeathrunWatch,
+    Names, Obj, RUNNERS, drive::GSSimDeathrunDrive, side_of, tick::GSSimDeathrunTick,
+    watch::GSSimDeathrunWatch,
 };
 use crate::game_frame::{num, obj};
 use crate::net_glue::{flag, whole};
@@ -558,7 +559,14 @@ fn course(
             }
             5 => {
                 let runs = side_of(sides, &id) == RUNNERS;
-                asked(game, stage, watch, player, runs, Vector2i::new(tick as i32, window as i32));
+                asked(
+                    game,
+                    stage,
+                    watch,
+                    player,
+                    runs,
+                    Vector2i::new(tick as i32, window as i32),
+                );
             }
             _ => {}
         }
@@ -641,14 +649,9 @@ fn asked(
     if lethal >= 0 {
         game.call("_kill", vslice![player, lethal, StringName::from("trap")]);
     } else if lethal == -2 {
-        let trap = watch
-            .bind()
-            .credited(entity, tick, i64::from(when.y));
+        let trap = watch.bind().credited(entity, tick, i64::from(when.y));
         game.call("_kill", vslice![player, trap, StringName::from("pit")]);
-    } else if runs
-        && stage.call("in_finish", &[at]).booleanize()
-        && whole(game, "phase") >= 2
-    {
+    } else if runs && stage.call("in_finish", &[at]).booleanize() && whole(game, "phase") >= 2 {
         game.call("_finish", &[player.to_variant()]);
     }
 }
@@ -659,10 +662,10 @@ fn weapons(game: &mut Obj, stage: Option<&Obj>, players: &AnyDictionary) {
         return;
     }
     if let Some(mut layer) = obj(game, "weapon_layer") {
-        #[cfg(feature="weapon")]
+        #[cfg(feature = "weapon")]
         crate::weapon_ticks::arena::tick(&mut layer);
-        #[cfg(not(feature="weapon"))]
-        layer.call("tick",&[]);
+        #[cfg(not(feature = "weapon"))]
+        layer.call("tick", &[]);
     }
     let Some(mut physics) = obj(game, "physics") else {
         return;
@@ -788,6 +791,10 @@ fn step(mut game: Obj, delta: f64) {
 }
 
 #[godot_api(secondary)]
-impl GSSimDeathrunGameNode{
-#[func(gd_self)]fn toggle_flashlight(this:Gd<Self>,id:StringName)->bool{let _entered=crate::stock::entered(&this,"toggle_flashlight");crate::round_use::controls::light(&mut this.upcast(),&id)}
+impl GSSimDeathrunGameNode {
+    #[func(gd_self)]
+    fn toggle_flashlight(this: Gd<Self>, id: StringName) -> bool {
+        let _entered = crate::stock::entered(&this, "toggle_flashlight");
+        crate::round_use::controls::light(&mut this.upcast(), &id)
+    }
 }

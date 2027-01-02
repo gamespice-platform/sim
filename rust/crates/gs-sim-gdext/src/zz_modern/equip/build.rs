@@ -214,10 +214,7 @@ pub(in crate::zz_modern) fn show(mut view: View, id: StringName, draw: bool) {
         pose.set("_draw_reverse", &false.to_variant());
         pose.set("_reload", &(-1.0).to_variant());
         let at = view.get("_muzzle").to::<View>().get_global_position();
-        view.emit_signal(
-            "sound_requested",
-            vslice![StringName::from("draw"), id, at],
-        );
+        view.emit_signal("sound_requested", vslice![StringName::from("draw"), id, at]);
     }
     if VIEW.own(&view) & 4 != 0 {
         view.call("_apply", &[]);

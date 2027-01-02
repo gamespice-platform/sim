@@ -57,7 +57,8 @@ fn plane(v: Option<&Variant>) -> Plane {
 }
 
 fn val<T: FromGodot + Default>(v: Option<&Variant>) -> T {
-    v.and_then(|v| v.try_to_relaxed::<T>().ok()).unwrap_or_default()
+    v.and_then(|v| v.try_to_relaxed::<T>().ok())
+        .unwrap_or_default()
 }
 
 /// One figure's row of [method GSSimFigureBatch.mind_carry]: what its mind decided, with the carry's bits, then the eases.

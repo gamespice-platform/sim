@@ -306,8 +306,8 @@ fn world_action(model: &mut Gd<Node3D>, throwing: bool, k: &Keys) {
     } else {
         ("SWING_KEYS", "SWING_SECONDS")
     };
-    let Some(keys) = crate::stock::script_constant(&script, table)
-        .and_then(|v| v.try_to::<VarArray>().ok())
+    let Some(keys) =
+        crate::stock::script_constant(&script, table).and_then(|v| v.try_to::<VarArray>().ok())
     else {
         model.call(method, &[]);
         return;

@@ -421,10 +421,7 @@ fn build(source: &mut Obj) -> Option<Obj> {
         let stats_now = stats.call("build_stats", vslice![snap]);
         snap.set("stats", &stats_now);
         let player_stats = stats.call("build_player_stats", vslice![snap]);
-        snap.set(
-            "player_stats",
-            &player_stats,
-        );
+        snap.set("player_stats", &player_stats);
     }
     for value in source.get("_providers").to::<AnyArray>().iter_shared() {
         let Ok(mut provider) = value.try_to::<Obj>() else {

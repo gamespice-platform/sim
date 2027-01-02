@@ -109,7 +109,9 @@ fn spawn(yard: &mut Obj, view: &mut Gd<Node3D>, death: &Obj) -> bool {
     #[cfg(feature = "ragdoll")]
     return !crate::ragdoll::bodies::live::spawn(yard, view, death, velocity).is_nil();
     #[cfg(not(feature = "ragdoll"))]
-    !yard.call("spawn", vslice![*view, *death, velocity]).is_nil()
+    !yard
+        .call("spawn", vslice![*view, *death, velocity])
+        .is_nil()
 }
 
 fn place(yard: &mut Obj, view: &mut Gd<Node3D>, death: &Obj) -> bool {
@@ -158,7 +160,11 @@ fn place(yard: &mut Obj, view: &mut Gd<Node3D>, death: &Obj) -> bool {
             continue;
         };
         let Some(old) = mesh.get_skin() else { continue };
-        let Some(mut skin) = old.duplicate_resource_ex().done_or_null().and_then(|s| s.try_cast::<Skin>().ok()) else {
+        let Some(mut skin) = old
+            .duplicate_resource_ex()
+            .done_or_null()
+            .and_then(|s| s.try_cast::<Skin>().ok())
+        else {
             continue;
         };
         for i in 0..skin.get_bind_count() {

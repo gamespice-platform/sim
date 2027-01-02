@@ -107,10 +107,7 @@ fn joined(identity: &mut Obj, id: i64, tick: i64, server: bool, local: i64) {
     identity.set("spawn_tick", &tick.to_variant());
     identity.set("is_authoritative", &server.to_variant());
     let is_owner = (whole(identity, "owner_peer_id") == local).to_variant();
-    identity.set(
-        "is_owner",
-        &is_owner,
-    );
+    identity.set("is_owner", &is_owner);
     identity.set("_registered", &true.to_variant());
     if let Ok(list) = identity.get("behaviours").try_to::<AnyArray>() {
         for mut behaviour in list.iter_shared().filter_map(|v| v.try_to::<Obj>().ok()) {

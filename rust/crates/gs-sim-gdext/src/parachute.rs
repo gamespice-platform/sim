@@ -315,7 +315,8 @@ impl GSSimParachute {
                 let controller: Gd<Object> = field(&wearer, &self.v.controller)?;
                 let state: Gd<Object> = field(&controller, &k.state)?;
                 let worn: Gd<Object> = field(&wearer, &k.chute)?;
-                if crate::fps_state::field::<i64>(&state, "mode")? == field::<i64>(&worn, &k.mode_id)?
+                if crate::fps_state::field::<i64>(&state, "mode")?
+                    == field::<i64>(&worn, &k.mode_id)?
                     || field::<i64>(&worn, &k.held_before)? != 0
                 {
                     wearer.set("rust_turn", &false.to_variant());

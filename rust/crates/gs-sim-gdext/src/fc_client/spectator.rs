@@ -8,9 +8,7 @@ use crate::fc_tick::who;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
 use crate::stock::Stock;
-use godot::classes::{
-    Camera3D, Input, InputMap, Node, Node3D, PhysicsDirectSpaceState3D, Time,
-};
+use godot::classes::{Camera3D, Input, InputMap, Node, Node3D, PhysicsDirectSpaceState3D, Time};
 use godot::prelude::*;
 use std::rc::Rc;
 

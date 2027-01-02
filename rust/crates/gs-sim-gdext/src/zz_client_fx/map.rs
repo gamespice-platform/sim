@@ -236,7 +236,9 @@ impl INode for GSSimZzMapTicker {
                 let at = drawn.to_local(camera.get_global_position());
                 if BUDGET.own(&budget) != 0 {
                     budget.call("update", vslice![at, delta]);
-                } else if let Ok(mut native) = budget.get("_native").try_to::<Gd<GSSimZzLampBudget>>() {
+                } else if let Ok(mut native) =
+                    budget.get("_native").try_to::<Gd<GSSimZzLampBudget>>()
+                {
                     native.bind_mut().update(at, delta);
                 }
             }

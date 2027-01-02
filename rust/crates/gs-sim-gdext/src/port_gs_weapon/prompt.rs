@@ -82,11 +82,14 @@ fn crossed(text: String, on: bool) -> String {
 }
 
 fn callable(view: &Obj, name: &str) -> Callable {
-    view.get(name).try_to().unwrap_or_else(|_| Callable::invalid())
+    view.get(name)
+        .try_to()
+        .unwrap_or_else(|_| Callable::invalid())
 }
 
 fn whole(info: &VarDictionary, key: &str) -> i64 {
-    info.get(key).map_or(0, |v| crate::game_frame::float(&v) as i64)
+    info.get(key)
+        .map_or(0, |v| crate::game_frame::float(&v) as i64)
 }
 
 /// The value of a yes or no, `or` where the info does not say.
@@ -95,7 +98,12 @@ fn yes(info: &VarDictionary, key: &str, or: bool) -> bool {
 }
 
 fn words(view: &Obj, info: &VarDictionary) -> String {
-    let id = StringName::from(&info.get("weapon").map(|v| v.stringify()).unwrap_or_default());
+    let id = StringName::from(
+        &info
+            .get("weapon")
+            .map(|v| v.stringify())
+            .unwrap_or_default(),
+    );
     let name_of = callable(view, "name_of");
     let shown = if name_of.is_valid() {
         name_of.call(&[id.to_variant()]).stringify()
@@ -110,8 +118,14 @@ fn words(view: &Obj, info: &VarDictionary) -> String {
     let action = if !yes(info, "can_take", true) {
         t("weapon.pickup.cannot", "Cannot carry")
     } else if mode == "ammo" || (mode == "swap" && yes(info, "hold", false)) {
-        let take = crossed(t("weapon.pickup.ammo", "Take ammo"), !yes(info, "ammo_ok", true));
-        format!("{take}  ({})", t("weapon.pickup.hold_replace", "hold: replace"))
+        let take = crossed(
+            t("weapon.pickup.ammo", "Take ammo"),
+            !yes(info, "ammo_ok", true),
+        );
+        format!(
+            "{take}  ({})",
+            t("weapon.pickup.hold_replace", "hold: replace")
+        )
     } else {
         let fallback = if mode == "swap" { "Replace" } else { "Take" };
         t(&format!("weapon.pickup.{mode}"), fallback)
@@ -204,14 +218,8 @@ impl GSSimWeaponPrompt {
         delta: f64,
     ) -> f64 {
         crate::calls::hit("GSSimWeaponPrompt.frame");
-        let info = crate::weapon_ticks::pickup::prompt(
-            &mut drops,
-            arsenal,
-            at,
-            aim,
-            &Variant::nil(),
-            0,
-        );
+        let info =
+            crate::weapon_ticks::pickup::prompt(&mut drops, arsenal, at, aim, &Variant::nil(), 0);
         let full = obj(&key, "hold").map_or(0.0, |mut hold| {
             let time = num(&rules, "hold_time");
             crate::gs_weapon::keys::fill(&mut hold, &info, pressed, delta, time)

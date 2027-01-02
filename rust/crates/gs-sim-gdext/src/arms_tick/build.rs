@@ -59,8 +59,7 @@ fn first(rig: &mut Rig, look: Option<Obj>, height: f64) {
     let Ok(mut class) = try_load::<Script>(LOOK) else {
         return;
     };
-    let Some(own) = look.or_else(|| class.call("stock", vslice![0i64]).try_to::<Obj>().ok())
-    else {
+    let Some(own) = look.or_else(|| class.call("stock", vslice![0i64]).try_to::<Obj>().ok()) else {
         return;
     };
     let look = rig

@@ -149,7 +149,9 @@ fn icon(table: &mut Obj, value: &Variant, column: &VarDictionary) -> Gd<Control>
 }
 fn cell(table: &mut Obj, text: GString, colour: Color, column: &VarDictionary) -> Gd<Control> {
     if TABLE.own(table) & 2 != 0 {
-        return table.call("_make_cell", vslice![text, colour, *column]).to();
+        return table
+            .call("_make_cell", vslice![text, colour, *column])
+            .to();
     }
     let mut label = Label::new_alloc();
     label.set_text(&text);

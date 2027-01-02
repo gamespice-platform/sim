@@ -17,7 +17,12 @@ struct Target {
 
 impl Target {
     fn charge(&self) -> Charge {
-        let on = |name: &str| self.entity.get(name).try_to_relaxed::<bool>().unwrap_or(false);
+        let on = |name: &str| {
+            self.entity
+                .get(name)
+                .try_to_relaxed::<bool>()
+                .unwrap_or(false)
+        };
         let usable = on("alive") && on("enabled") && !on("spent");
         let armed = usable && on("armed");
         let planted_by = if armed {

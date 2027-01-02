@@ -1,8 +1,8 @@
 //! Remove all expired effects before notifying any handler. A second
 //! invulnerability effect can still be active when the first one ends.
-use crate::any_dict::{AnyPush as _, AnySet as _};
 use super::GSSimZzBoxRules;
 use super::{Obj, Stock};
+use crate::any_dict::{AnyPush as _, AnySet as _};
 use crate::{
     zz_asks,
     zz_modifiers::ZzModifiers,

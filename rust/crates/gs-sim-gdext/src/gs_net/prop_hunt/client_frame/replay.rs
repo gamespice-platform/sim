@@ -22,9 +22,7 @@ fn native(host: &Obj) -> Option<Gd<GSSimRoundFrame>> {
     obj(host, "PhRoundFrame")?.get("native").try_to().ok()
 }
 fn players(game: &Obj) -> AnyArray {
-    game.get("players")
-        .to::<AnyDictionary>()
-        .values_array()
+    game.get("players").to::<AnyDictionary>().values_array()
 }
 fn shot(client: &Obj) -> VarDictionary {
     let (Some(game), Some(native)) = (obj(client, "game"), native(client)) else {

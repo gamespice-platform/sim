@@ -106,13 +106,7 @@ impl GSSimPlaylotFrame {
 
     /// Sound and effects of a [param presentation] drawn without a client, a tool's or a suite's.
     #[func]
-    fn present(
-        &self,
-        mut presentation: Gd<Object>,
-        delta: f64,
-        eye: Vector3,
-        forward: Vector3,
-    ) {
+    fn present(&self, mut presentation: Gd<Object>, delta: f64, eye: Vector3, forward: Vector3) {
         crate::calls::hit("GSSimPlaylotFrame.present");
         heard_and_seen(&mut presentation, delta, eye, forward);
     }

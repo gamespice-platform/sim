@@ -22,11 +22,7 @@ impl GSSimFcKillcamLog {
             static MOTOR: Stock = Stock::new("gs_fps_motor.gd", &["eye_position"]);
             if !MOTOR.extends(&motor) || MOTOR.own(&motor) != 0 {
                 return f64::from(
-                    motor
-                        .call("eye_position", vslice![state])
-                        .to::<Vector3>()
-                        .y
-                        - position.y,
+                    motor.call("eye_position", vslice![state]).to::<Vector3>().y - position.y,
                 );
             }
             let Some(tune) = obj(&motor, "tunables") else {

@@ -200,7 +200,9 @@ fn apply_state(breakage: &mut Obj, state: VarDictionary, velocities: VarDictiona
         static BREAK: Stock = Stock::new("gs_vehicle_breakage.gd", &["apply_state"]);
         if BREAK.own(breakage) == 0 {
             crate::vehicle::breakage::GSSimVehicleBreakageNode::apply_state(
-                node, state, crate::any_dict::Opt(velocities),
+                node,
+                state,
+                crate::any_dict::Opt(velocities),
             );
             return;
         }

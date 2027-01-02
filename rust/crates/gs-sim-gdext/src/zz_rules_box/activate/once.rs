@@ -1,8 +1,8 @@
 //! One-shot box outcomes. Draws share the opening's RNG and apply in profile order.
-use crate::any_dict::AnySet as _;
 use super::{
     Obj, Rng, Stock, as_obj, at, count, dict, int, loot, now, number, obj, real, span, zz_survivor,
 };
+use crate::any_dict::AnySet as _;
 use crate::{zz_asks, zz_tick::flag, zz_ticks::crates};
 use godot::prelude::*;
 use std::f64::consts::TAU;

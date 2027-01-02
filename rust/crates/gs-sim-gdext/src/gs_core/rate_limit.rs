@@ -32,8 +32,8 @@ impl GSSimRateLimit {
         let Ok(buckets) = limiter.get("_buckets").try_to::<AnyDictionary>() else {
             return false;
         };
-        let sweeps =
-            (now - num(&limiter, "_last_sweep_ms") as i64) >= num(&limiter, "sweep_interval_ms") as i64;
+        let sweeps = (now - num(&limiter, "_last_sweep_ms") as i64)
+            >= num(&limiter, "sweep_interval_ms") as i64;
         if sweeps {
             limiter.set("_last_sweep_ms", &now.to_variant());
         }

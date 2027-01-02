@@ -266,7 +266,13 @@ impl GSSimWeaponViewHooks {
             return out;
         }
         out.push(&memo.at(0));
-        out.push(&memo.at(1).try_to_relaxed::<f64>().unwrap_or(0.0).to_variant());
+        out.push(
+            &memo
+                .at(1)
+                .try_to_relaxed::<f64>()
+                .unwrap_or(0.0)
+                .to_variant(),
+        );
         let share = style
             .get("lens_circle")
             .and_then(|v| v.try_to_relaxed::<f64>().ok())

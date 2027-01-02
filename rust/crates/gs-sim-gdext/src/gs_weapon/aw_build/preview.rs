@@ -1,8 +1,8 @@
 //! A menu preview shares one MSAA viewport across a warm run. The frame after
 //! a draw reads the image before the next model goes on the stage.
-use godot::builtin::math::ApproxEq;
 use super::{GSSimRigHooks, Model, Obj, TABLE, pending, script};
 use crate::gs_weapon::model_cache;
+use godot::builtin::math::ApproxEq;
 use godot::classes::{
     Camera3D, DirectionalLight3D, DisplayServer, Environment, ImageTexture, SubViewport, Texture2D,
     Time, WorldEnvironment,

@@ -238,7 +238,11 @@ pub(super) fn rescale(horde: &mut Obj, npc: &Obj, scale: f64) {
     if HORDE.own(horde) & 1024 != 0 {
         horde.call("_rescale_health", vslice![*npc, scale]);
     } else if let Some(health) = health(npc) {
-        set_health(horde, npc, num(&health.clone().upcast(), "max_health") * scale);
+        set_health(
+            horde,
+            npc,
+            num(&health.clone().upcast(), "max_health") * scale,
+        );
     }
 }
 
@@ -426,10 +430,7 @@ pub(crate) fn wave_special(survival: &mut Obj, horde: &mut Obj) {
         .is_some()
     {
         let specials_owed = (int(survival, "_specials_owed") - 1).to_variant();
-        survival.set(
-            "_specials_owed",
-            &specials_owed,
-        );
+        survival.set("_specials_owed", &specials_owed);
     }
 }
 
@@ -444,7 +445,11 @@ impl GSSimZzHordeTick {
     }
     #[func]
     fn specials_alive(mut horde: Obj, boss: bool) -> i64 {
-        let hook = if boss { "_boss_alive" } else { "specials_alive" };
+        let hook = if boss {
+            "_boss_alive"
+        } else {
+            "specials_alive"
+        };
         let _entered = crate::stock::entered(&horde, hook);
         alive(&mut horde, boss)
     }

@@ -151,7 +151,10 @@ impl GSSimZzWalkers {
             };
             let mut row = VarDictionary::new();
             row.set("id", &id);
-            row.set("position", crate::fps_state::read::<Vector3>(&state, "position"));
+            row.set(
+                "position",
+                crate::fps_state::read::<Vector3>(&state, "position"),
+            );
             out.push(&row.to_variant());
         }
         out

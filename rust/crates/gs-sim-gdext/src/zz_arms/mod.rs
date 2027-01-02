@@ -206,13 +206,7 @@ impl GSSimZzArms {
     /// `turn` is the game's `GSSimZzTurn`, `posture` the bridge's
     /// `posture_for`, `sound` the class of one noise and `aim` the weapon command's aim bit.
     #[func]
-    fn configure(
-        &mut self,
-        turn: Gd<GSSimZzTurn>,
-        posture: Callable,
-        sound: Gd<Object>,
-        aim: i64,
-    ) {
+    fn configure(&mut self, turn: Gd<GSSimZzTurn>, posture: Callable, sound: Gd<Object>, aim: i64) {
         crate::calls::hit("GSSimZzArms.configure");
         let rigs = GSSimRigIdle::new_gd();
         self.parts = Some(Parts {

@@ -1,5 +1,6 @@
 //! The combat world attached to a roster is kept between ticks. Only changed rules and
 //! surfaces cross into the world, and only a replacement hook asks a game script.
+use super::GSSimFcShots;
 use crate::any_dict::AnySet as _;
 use crate::gs_combat::{direct, seats::GSSimBodySeats, shot_rows::GSSimShotRows};
 use crate::gs_weapon::definitions;
@@ -8,7 +9,6 @@ use crate::world::GSSimWorld;
 use godot::builtin::AnyDictionary;
 use godot::classes::World3D;
 use godot::prelude::*;
-use super::GSSimFcShots;
 
 type Obj = Gd<Object>;
 static WORLD: Stock = Stock::new(
@@ -256,7 +256,10 @@ fn surface(native: &Obj) -> Callable {
             let pane = collider.is_class("Node")
                 && collider.has_method("hurt")
                 && collider.has_method("is_broken");
-            Some(PackedFloat64Array::from(&material(&native, &manager, &name, pane)[..]).to_variant())
+            Some(
+                PackedFloat64Array::from(&material(&native, &manager, &name, pane)[..])
+                    .to_variant(),
+            )
         };
         answer().unwrap_or_default()
     })

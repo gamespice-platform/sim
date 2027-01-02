@@ -257,10 +257,7 @@ fn motion(model: &mut Model, art: &Obj) {
     let rest = rest(model, art);
     model.set("_rest_native", &rest.to_variant());
     let muzzle_native = world_shot::local_muzzle(model, art).to_variant();
-    model.set(
-        "_muzzle_native",
-        &muzzle_native,
-    );
+    model.set("_muzzle_native", &muzzle_native);
     let mut offset = art.get("sprint_world_offset").to::<Vector3>();
     let mut turn = art.get("sprint_world_rotation").to::<Vector3>();
     if HOLD.own(model) & 4 != 0 {

@@ -46,13 +46,17 @@ pub(crate) fn row(player: &Gd<Object>) -> Option<([f64; OUT], bool)> {
     NAMES.with(|k| {
         let controller: Gd<Object> = held(player, &k.controller)?;
         let state: Gd<Object> = held(&controller, &k.state)?;
-        let velocity: Vector3 = crate::fps_state::get(&state, "velocity").try_to().unwrap_or_default();
+        let velocity: Vector3 = crate::fps_state::get(&state, "velocity")
+            .try_to()
+            .unwrap_or_default();
         let health: Option<Gd<Object>> = held(player, &k.health);
         let arsenal: Option<Gd<Object>> = held(player, &k.arsenal);
         let seen = PostIn {
             vel_x: velocity.x,
             vel_z: velocity.z,
-            mode: crate::fps_state::get(&state, "mode").try_to().unwrap_or_default(),
+            mode: crate::fps_state::get(&state, "mode")
+                .try_to()
+                .unwrap_or_default(),
             crouch_fraction: float(&crate::fps_state::get(&state, "crouch_fraction")),
             slide_time: float(&crate::fps_state::get(&state, "slide_time")),
             wall_run_time: float(&crate::fps_state::get(&state, "wall_run_time")),

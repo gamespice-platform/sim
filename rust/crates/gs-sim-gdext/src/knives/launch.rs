@@ -206,7 +206,9 @@ fn release(pass: &mut Pass<'_>, id: i64, mut player: Obj, mut fire: Obj, power: 
     let heading = aim(&mut fire);
     let carried = field::<Obj>(&player, &k.controller)
         .and_then(|c| field::<Obj>(&c, &k.state))
-        .map_or(Vector3::ZERO, |state| crate::fps_state::value::<Vector3>(&state, "velocity"));
+        .map_or(Vector3::ZERO, |state| {
+            crate::fps_state::value::<Vector3>(&state, "velocity")
+        });
     if INPUT.own(&pass.layer) & 8 != 0 {
         pass.layer.call(
             "throw",

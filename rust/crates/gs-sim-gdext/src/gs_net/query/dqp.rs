@@ -80,7 +80,10 @@ fn error(txn: i64, code: &str, reason: &str) -> Packets {
 fn challenge(txn: i64, cookie: i64) -> Packets {
     build(0x82, txn, cookie, &PackedByteArray::new(), 0, 0)
 }
-pub(crate) fn parse(data: &PackedByteArray, request: bool) -> Result<VarDictionary, (&'static str, String)> {
+pub(crate) fn parse(
+    data: &PackedByteArray,
+    request: bool,
+) -> Result<VarDictionary, (&'static str, String)> {
     if !claims(data) {
         return Err(("parse", "Not a dot query packet.".into()));
     }

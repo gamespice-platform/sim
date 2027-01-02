@@ -73,8 +73,8 @@ impl GSSimCameraFreeLook {
             speed *= num(&cfg, "free_slow_scale");
         }
         let turned = basis(&look);
-        let mut wish = turned.col_a() * movement.x + Vector3::UP * movement.y
-            - turned.col_c() * movement.z;
+        let mut wish =
+            turned.col_a() * movement.x + Vector3::UP * movement.y - turned.col_c() * movement.z;
         if wish.length_squared() > 1. {
             wish = wish.normalized();
         }

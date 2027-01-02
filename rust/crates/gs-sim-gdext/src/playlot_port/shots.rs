@@ -140,7 +140,8 @@ impl GSSimPlaylotShots {
                 let Some(state) = player.and_then(|player| super::state_of(&player)) else {
                     continue;
                 };
-                let at = crate::fps_state::value::<Vector3>(&state, "position") + Vector3::UP * lift as f32;
+                let at = crate::fps_state::value::<Vector3>(&state, "position")
+                    + Vector3::UP * lift as f32;
                 let entity = entity_of(k, &layer, &game, &id);
                 #[cfg(feature = "weapon")]
                 let took = crate::weapon_ticks::pickup::take_for(
@@ -157,7 +158,9 @@ impl GSSimPlaylotShots {
                 if took {
                     let gun: VarDictionary = read(&hands, &k.state);
                     write(&mut hands, &k.state, VarDictionary::new());
-                    layer.clone().emit_signal(&k.picked, &[id, gun.to_variant()]);
+                    layer
+                        .clone()
+                        .emit_signal(&k.picked, &[id, gun.to_variant()]);
                 }
             }
         });
@@ -182,9 +185,7 @@ impl GSSimPlaylotShots {
                 let Some(prop) = object(&prop) else {
                     continue;
                 };
-                if read::<bool>(&prop, &k.frozen)
-                    || !prop.get(&k.held_by).stringify().is_empty()
-                {
+                if read::<bool>(&prop, &k.frozen) || !prop.get(&k.held_by).stringify().is_empty() {
                     continue;
                 }
                 let Some(mut body) = alive::<RigidBody3D>(&prop, &k.node) else {
@@ -428,7 +429,10 @@ pub(super) fn prop_for(spawner: &Gd<Object>, node: &Gd<Node>) -> Option<Gd<Objec
 /// `Playlot.npc_id_of`: the candidate id an armed NPC is known by.
 fn npc_id(k: &Keys, entity: &Gd<Object>) -> StringName {
     if entity.has_meta(&k.pg_npc_id) {
-        return entity.get_meta(&k.pg_npc_id).try_to_relaxed().unwrap_or_default();
+        return entity
+            .get_meta(&k.pg_npc_id)
+            .try_to_relaxed()
+            .unwrap_or_default();
     }
     let id = StringName::from(&format!("n{}", entity.instance_id().to_i64()));
     entity.clone().set_meta(&k.pg_npc_id, &id.to_variant());
@@ -537,7 +541,9 @@ impl Hit {
         #[cfg(not(feature = "present"))]
         let toy = {
             let with = vslice![collider, self.point, self.direction, self.damage];
-            toys.call("shot", with).try_to_relaxed::<i64>().unwrap_or(-1)
+            toys.call("shot", with)
+                .try_to_relaxed::<i64>()
+                .unwrap_or(-1)
         };
         toy >= 0
     }

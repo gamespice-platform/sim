@@ -538,7 +538,9 @@ fn counts(k: &Keys, arsenal: &Obj, pools: &AnyArray) -> Option<Vec<(i64, i64)>> 
     let have: AnyDictionary = ammo.get(&k.pools_of).try_to().ok()?;
     let caps: AnyDictionary = ammo.get(&k.caps).try_to().ok()?;
     let of = |from: &AnyDictionary, pool: &Variant| -> i64 {
-        from.get(pool).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(0)
+        from.get(pool)
+            .and_then(|v| v.try_to_relaxed().ok())
+            .unwrap_or(0)
     };
     let pools = pools.iter_shared();
     Some(

@@ -1,5 +1,7 @@
 //! Public spectator decisions and tick hooks for the same views used by the camera.
-use super::{GSSimSpectate, MANAGER, NAMES, callable, policy, present, quit, show, stop, transition};
+use super::{
+    GSSimSpectate, MANAGER, NAMES, callable, policy, present, quit, show, stop, transition,
+};
 use crate::spectate_camera::GSSimSpectateCamera;
 use crate::stock::Stock;
 use godot::classes::Node;

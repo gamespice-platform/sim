@@ -199,7 +199,9 @@ fn muzzle(player: &Script, k: &Names) -> Option<Vector3> {
     let controller = field::<Script>(player, &k.controller)?;
     let state = field::<Script>(&controller, &k.state)?;
     let up: f64 = ask(player, &k.eye_height, &[]).unwrap_or(0.0);
-    Some(crate::fps_state::field::<Vector3>(&state, "position")? + Vector3::new(0.0, up as f32, 0.0))
+    Some(
+        crate::fps_state::field::<Vector3>(&state, "position")? + Vector3::new(0.0, up as f32, 0.0),
+    )
 }
 
 /// The unit vector of a yaw and pitch in degrees (`GSWeaponCommand.aim_direction`).

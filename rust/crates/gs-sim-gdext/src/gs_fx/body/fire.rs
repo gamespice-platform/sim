@@ -1,6 +1,7 @@
 use godot::classes::{
     CpuParticles3D, Curve, Gradient, GradientTexture2D, MultiMesh, MultiMeshInstance3D, Node3D,
-    OmniLight3D, QuadMesh, RandomNumberGenerator, Script, Shader, ShaderMaterial, StandardMaterial3D,
+    OmniLight3D, QuadMesh, RandomNumberGenerator, Script, Shader, ShaderMaterial,
+    StandardMaterial3D,
     base_material_3d::{
         BillboardMode, BlendMode, Flags, ShadingMode, TextureFilter, TextureParam, Transparency,
     },
@@ -211,7 +212,12 @@ pub(crate) fn line(from: Vector3, to: Vector3, height: f64, width: f64) -> Optio
         );
         mesh.set_instance_custom_data(
             i,
-            Color::from_rgba(phase.randf() as f32, wide as f32, tall as f32, phase.randf() as f32),
+            Color::from_rgba(
+                phase.randf() as f32,
+                wide as f32,
+                tall as f32,
+                phase.randf() as f32,
+            ),
         );
     }
     let bounds = Aabb::new(Vector3::ZERO, Vector3::ZERO)

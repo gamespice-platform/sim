@@ -159,7 +159,9 @@ fn flag(of: &Gd<Object>, name: &str) -> bool {
 }
 
 fn name(of: &Gd<Object>, property: &str) -> StringName {
-    of.get(property).try_to_relaxed::<StringName>().unwrap_or_default()
+    of.get(property)
+        .try_to_relaxed::<StringName>()
+        .unwrap_or_default()
 }
 
 fn object(of: &Gd<Object>, property: &str) -> Option<Gd<Object>> {
@@ -373,7 +375,10 @@ impl GSSimZzPresent {
         let found = if PLAYER.extends(player) {
             i64::from(PLAYER.own(player))
         } else {
-            player.call("_script_hooks", &[]).try_to_relaxed().unwrap_or(0)
+            player
+                .call("_script_hooks", &[])
+                .try_to_relaxed()
+                .unwrap_or(0)
         };
         self.hooks.borrow_mut().insert(key, found);
         found

@@ -73,7 +73,9 @@ fn surface_id(m: &mut Obj, id: i64) -> StringName {
     if id == 0 || !resolver.is_valid() {
         return StringName::default();
     }
-    if resolver.method_name().is_some_and(|n| n == StringName::from("_resolve_surface_id"))
+    if resolver
+        .method_name()
+        .is_some_and(|n| n == StringName::from("_resolve_surface_id"))
         && let Some(controller) = resolver.object()
         && RESOLVER.extends(&controller)
         && RESOLVER.own(&controller) == 0

@@ -194,7 +194,10 @@ fn can_send(server: &Obj, peer: i64) -> bool {
 }
 fn notify(server: &mut Obj, peer: i64, reason: &GString, why: Option<&Obj>) {
     if TEARDOWN.own(server) & 8 != 0 {
-        server.call("_notify_peer_disconnect", vslice![peer, *reason, why.cloned()]);
+        server.call(
+            "_notify_peer_disconnect",
+            vslice![peer, *reason, why.cloned()],
+        );
         return;
     }
     if !can_send(server, peer) {

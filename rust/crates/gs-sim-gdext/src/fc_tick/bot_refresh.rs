@@ -236,9 +236,8 @@ impl GSSimFcBotTick {
                 .then(|| as_object(&game.get_meta(&k.settings_meta)))
                 .flatten()
                 .filter(|kept| SETTINGS.extends(kept));
-            let base = kept.or_else(|| {
-                as_object(&self.script("settings").call(&k.of, &[game.to_variant()]))
-            });
+            let base = kept
+                .or_else(|| as_object(&self.script("settings").call(&k.of, &[game.to_variant()])));
             if base != held::<Object>(world, &k.plan_base) {
                 write(world, &k.plan_base, base.clone());
                 let mut bots = self.script("bots");
@@ -259,7 +258,10 @@ impl GSSimFcBotTick {
         let Some(mut game) = held::<Object>(world, &k.game) else {
             return;
         };
-        let shift = game.get(&k.clock_shift).try_to_relaxed::<f64>().unwrap_or(0.0);
+        let shift = game
+            .get(&k.clock_shift)
+            .try_to_relaxed::<f64>()
+            .unwrap_or(0.0);
         write(world, &k.clock_shift, shift);
         #[cfg(all(feature = "brain", feature = "pvs"))]
         if let Some(sight) = held::<super::bot_sight::GSSimFcSight>(world, &k.sight) {

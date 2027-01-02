@@ -131,7 +131,8 @@ fn peer_harmed(module: &mut Obj, peer: i64) -> bool {
         .and_then(|seats| seats.get(&peer.to_variant()))
         .map_or(-1, |seat| seat.try_to_relaxed().unwrap_or(-1));
     seat < 0
-        || table(&roster, "_loading").is_none_or(|loading| !loading.contains_key(&seat.to_variant()))
+        || table(&roster, "_loading")
+            .is_none_or(|loading| !loading.contains_key(&seat.to_variant()))
 }
 
 /// The module and its bridge; `None` while there is nobody to ask, which harms everybody.
@@ -186,7 +187,8 @@ pub(crate) fn protected(
             .call("blocks_damage", vslice![*attacker, *victim, tick, world])
             .booleanize();
     }
-    let Some(mut ledger) = obj(stack, "spawns").and_then(|spawns| obj(&spawns, "protection")) else {
+    let Some(mut ledger) = obj(stack, "spawns").and_then(|spawns| obj(&spawns, "protection"))
+    else {
         return false;
     };
     if !LEDGER.extends(&ledger) || LEDGER.own(&ledger) != 0 {

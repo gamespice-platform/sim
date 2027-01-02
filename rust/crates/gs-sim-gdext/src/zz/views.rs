@@ -188,12 +188,9 @@ fn draw_stock(view: &Gd<Node3D>, delta: f64, anim: i64, flags: i64) {
     if let Some(mut pose) = native_pose(view) {
         pose.bind_mut().draw(delta, anim);
     } else if let Ok(core) = view.get("_core").try_to::<Gd<GSSimZombieView>>() {
-        let every = view
-            .get("lod")
-            .try_to::<Gd<Object>>()
-            .map_or(1, |lod| {
-                lod.get("offscreen_every").try_to_relaxed().unwrap_or(1)
-            });
+        let every = view.get("lod").try_to::<Gd<Object>>().map_or(1, |lod| {
+            lod.get("offscreen_every").try_to_relaxed().unwrap_or(1)
+        });
         present_one(&core, delta, anim, flags, int(view, "lod_code"), every);
     }
 }

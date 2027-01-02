@@ -607,7 +607,10 @@ fn sound(io: &mut Obj, node: &mut Obj, name: &str, param: &GString) -> bool {
                 let mut data = named(node);
                 data.set("in", on);
                 data.set("seconds", seconds);
-                data.set("from", &node.get(if on { "volume_start" } else { "volume" }));
+                data.set(
+                    "from",
+                    &node.get(if on { "volume_start" } else { "volume" }),
+                );
                 data.set(
                     "to",
                     &if on {

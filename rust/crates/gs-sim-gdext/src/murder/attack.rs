@@ -383,22 +383,22 @@ fn filed(progress: &Obj, id: &Variant, stat: &StringName) -> bool {
     let Some(mut rank) = obj(progress, "rank") else {
         return true;
     };
-    let term = rank
-        .get("terms")
-        .try_to::<AnyArray>()
-        .is_ok_and(|terms| {
-            terms.iter_shared().any(|t| {
-                t.try_to::<AnyDictionary>()
-                    .ok()
-                    .and_then(|t| t.get("stat"))
-                    .is_some_and(|s| s.to_string() == stat.to_string())
-            })
-        });
+    let term = rank.get("terms").try_to::<AnyArray>().is_ok_and(|terms| {
+        terms.iter_shared().any(|t| {
+            t.try_to::<AnyDictionary>()
+                .ok()
+                .and_then(|t| t.get("stat"))
+                .is_some_and(|s| s.to_string() == stat.to_string())
+        })
+    });
     if term && let Some(session) = crate::stat_tally::tracker::session(&mut stats, &key) {
         let schema = obj(&stats, "schema");
         if crate::stat_tally::rank::publish(&mut rank, id, &session, schema).is_none() {
             let values = stats.call("session_values", vslice![key]);
-            rank.call("publish_lifetime", vslice![*id, values, stats.get("schema")]);
+            rank.call(
+                "publish_lifetime",
+                vslice![*id, values, stats.get("schema")],
+            );
         }
     }
     true
@@ -455,12 +455,18 @@ fn shoot(game: &mut Obj, mut by: Obj) {
     };
     present(game);
     let id = by.get("player_id");
-    let struck = hit
-        .as_ref()
-        .map_or_else(|| StringName::default().to_variant(), |h| h.get("player_id"));
+    let struck = hit.as_ref().map_or_else(
+        || StringName::default().to_variant(),
+        |h| h.get("player_id"),
+    );
     game.emit_signal(
         "shot",
-        &[id.clone(), from.to_variant(), to.to_variant(), struck.clone()],
+        &[
+            id.clone(),
+            from.to_variant(),
+            to.to_variant(),
+            struck.clone(),
+        ],
     );
     outcome(game, &id, hit.is_some());
     let Some(hit) = hit else {
@@ -588,8 +594,14 @@ fn unlag_tick(game: &Obj, by: &Obj) -> f64 {
 }
 
 fn trail(game: &Obj, player: &Obj, at: f64) -> Option<Vector3> {
-    let ring = game.get("_trail_ring").try_to::<Gd<GSSimUnlagRing>>().ok()?;
-    let then = ring.bind().rings.position_at(whole(player, "entity_id"), at)?;
+    let ring = game
+        .get("_trail_ring")
+        .try_to::<Gd<GSSimUnlagRing>>()
+        .ok()?;
+    let then = ring
+        .bind()
+        .rings
+        .position_at(whole(player, "entity_id"), at)?;
     Some(Vector3::new(then[0], then[1], then[2]))
 }
 

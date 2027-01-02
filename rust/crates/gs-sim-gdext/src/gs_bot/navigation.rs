@@ -485,11 +485,7 @@ impl GSSimBotNavigation {
     }
     #[func]
     fn route(nav: Nav, from: Vector3, to: Vector3, side: Variant) -> VarDictionary {
-        let hook = if side.is_nil() {
-            "route"
-        } else {
-            "route_as"
-        };
+        let hook = if side.is_nil() { "route" } else { "route_as" };
         let _entered = crate::stock::entered(&nav, hook);
         route(&nav, from, to, side.try_to().ok())
     }

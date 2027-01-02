@@ -727,7 +727,10 @@ impl GSSimDeathrunDrive {
         let subject = round * 65536 + (self.k.entity(player) % 256) * 256 + point;
         random
             .clone()
-            .call("stream_for", vslice![StringName::from("bot_fumble"), subject])
+            .call(
+                "stream_for",
+                vslice![StringName::from("bot_fumble"), subject],
+            )
             .try_to::<Obj>()
             .is_ok_and(|mut draw| crate::random::next_unit(&mut draw) * 100.0 < *chance)
     }

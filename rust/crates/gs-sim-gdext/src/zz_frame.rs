@@ -929,7 +929,10 @@ impl GSSimZzFrame {
         if let Some(w) = weapons {
             let v = crate::fps_state::value::<Vector3>(&state, "velocity");
             let speed = f64::from(Vector2::new(v.x, v.z).length());
-            let look = Vector2::new(crate::fps_state::value::<f64>(&state, "yaw") as f32, num(&state, "pitch") as f32);
+            let look = Vector2::new(
+                crate::fps_state::value::<f64>(&state, "yaw") as f32,
+                num(&state, "pitch") as f32,
+            );
             crate::gs_weapon::aw_view::drive_rig(
                 w,
                 look,
@@ -1120,7 +1123,9 @@ impl GSSimZzFrame {
         self.hands(c, spectating);
         let velocity = obj(&player, "controller")
             .and_then(|k| obj(&k, "state"))
-            .map_or(Vector3::ZERO, |s| crate::fps_state::value::<Vector3>(&s, "velocity"));
+            .map_or(Vector3::ZERO, |s| {
+                crate::fps_state::value::<Vector3>(&s, "velocity")
+            });
         let speed = f64::from(Vector2::new(velocity.x, velocity.z).length());
         #[cfg(feature = "arms")]
         crate::arms_tick::pose(&mut arms, speed, delta);
@@ -1168,7 +1173,12 @@ impl GSSimZzFrame {
             else {
                 return;
             };
-            size_model(&mut script, &arms.clone().upcast(), model, c.get("_held_pose"));
+            size_model(
+                &mut script,
+                &arms.clone().upcast(),
+                model,
+                c.get("_held_pose"),
+            );
         }
     }
 

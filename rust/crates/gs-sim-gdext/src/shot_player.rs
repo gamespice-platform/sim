@@ -82,7 +82,9 @@ impl GSSimShotPlayer {
         crate::calls::hit("GSSimShotPlayer.add_shot");
         let counts: [usize; LAYERS] = std::array::from_fn(|i| {
             let n = layers.get(&StringName::from(NAMES[i]));
-            n.and_then(|v| v.try_to_relaxed::<i64>().ok()).unwrap_or(0).max(0) as usize
+            n.and_then(|v| v.try_to_relaxed::<i64>().ok())
+                .unwrap_or(0)
+                .max(0) as usize
         });
         let ids = std::array::from_fn(|i| {
             (0..counts[i])
@@ -282,7 +284,8 @@ impl GSSimShotPlayer {
         let weight = |i: usize| {
             let class = NAMES[plan::TAIL + i].trim_start_matches("tail_");
             let w = by_name.get(&StringName::from(class));
-            w.and_then(|v| v.try_to_relaxed::<f64>().ok()).unwrap_or(0.0)
+            w.and_then(|v| v.try_to_relaxed::<f64>().ok())
+                .unwrap_or(0.0)
         };
         Heard {
             tails: std::array::from_fn(weight),

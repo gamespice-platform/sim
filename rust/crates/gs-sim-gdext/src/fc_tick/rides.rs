@@ -252,7 +252,10 @@ fn queued(recorder: &mut Gd<Object>) -> i64 {
     #[cfg(feature = "demo_take")]
     return crate::demo_take::recorder::queued(recorder);
     #[cfg(not(feature = "demo_take"))]
-    recorder.call("queued", &[]).try_to_relaxed::<i64>().unwrap_or(0)
+    recorder
+        .call("queued", &[])
+        .try_to_relaxed::<i64>()
+        .unwrap_or(0)
 }
 
 #[cfg(not(feature = "demo_take"))]

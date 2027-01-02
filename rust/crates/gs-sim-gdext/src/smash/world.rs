@@ -246,7 +246,11 @@ fn ground(game: &mut Obj, minds: &mut Gd<GSSimCopterMinds>, config: &Obj) {
     let mut corners = PackedVector3Array::new();
     corners.push(arena.call("showdown_centre", &[]).to::<Vector3>());
     for i in 0..count {
-        corners.push(arena.call("corner_point", vslice![i, count]).to::<Vector3>());
+        corners.push(
+            arena
+                .call("corner_point", vslice![i, count])
+                .to::<Vector3>(),
+        );
     }
     let radius = |config: &Obj| num(config, "corner_distance") - num(config, "corner_size") * 0.5;
     let ring = PackedFloat64Array::from([

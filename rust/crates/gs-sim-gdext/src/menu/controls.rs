@@ -103,12 +103,9 @@ fn team(screen: &mut Obj, event: &Event, hooks: u32) {
             screen.call("move", vslice![direction]);
         } else if count > 0 {
             let focus_now = (whole(screen, "focus") + direction)
-                    .rem_euclid(count)
-                    .to_variant();
-            screen.set(
-                "focus",
-                &focus_now,
-            );
+                .rem_euclid(count)
+                .to_variant();
+            screen.set("focus", &focus_now);
             screen.call("_rebuild", &[]);
         }
         return;
@@ -273,7 +270,10 @@ fn locked(screen: &mut Obj) -> bool {
         .get_or_nil("random")
         .try_to::<VarDictionary>()
         .unwrap_or_default();
-    let rule = random.get_or_nil("spawn").try_to_relaxed::<i64>().unwrap_or(0);
+    let rule = random
+        .get_or_nil("spawn")
+        .try_to_relaxed::<i64>()
+        .unwrap_or(0);
     rule > 0
         && random.get_or_nil("enabled").booleanize()
         && may_choose(screen)

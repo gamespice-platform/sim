@@ -159,7 +159,10 @@ impl GSSimNavLine {
         let stale = line.get("_native_line").is_nil()
             || line.get("_native_filter") != filter
             || (!g.get("memo_legs").booleanize()
-                && line.get("_loaded_frame").try_to_relaxed::<i64>().unwrap_or(-1)
+                && line
+                    .get("_loaded_frame")
+                    .try_to_relaxed::<i64>()
+                    .unwrap_or(-1)
                     != godot::classes::Engine::singleton().get_process_frames() as i64);
         if stale {
             bind_graph(&mut g, &filter);

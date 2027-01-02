@@ -117,8 +117,11 @@ impl GSSimChatMessage {
     }
 }
 fn policy(client: &mut Obj, wire: &VarDictionary) {
-    let told = [("emoji", "emoji_allowed"), ("links", "links_allowed")]
-        .map(|(name, key)| wire.get(name).unwrap_or_else(|| client.get(key)).booleanize());
+    let told = [("emoji", "emoji_allowed"), ("links", "links_allowed")].map(|(name, key)| {
+        wire.get(name)
+            .unwrap_or_else(|| client.get(key))
+            .booleanize()
+    });
     let held = ["emoji_allowed", "links_allowed"].map(|key| client.get(key).booleanize());
     if told == held {
         return;

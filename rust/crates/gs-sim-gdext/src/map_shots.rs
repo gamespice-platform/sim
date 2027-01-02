@@ -214,9 +214,7 @@ fn custom(node: &Obj) -> bool {
 
 pub(crate) fn hurt(io: &mut Obj, index: i64, amount: f64, at: Vector3, by: Variant) -> bool {
     if IO.own(io) & 1 != 0 || !IO.extends(io) {
-        return io
-            .call("hurt", vslice![index, amount, at, by])
-            .booleanize();
+        return io.call("hurt", vslice![index, amount, at, by]).booleanize();
     }
     hurt_stock(io, index, amount, at, by)
 }

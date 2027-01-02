@@ -1,6 +1,6 @@
 //! Hide the head and selected box-avatar meshes while preserving shadow and body offsets.
-use crate::any_dict::AnyPush as _;
 use super::{Body, GSSimRagdollBodies, Mesh, Obj};
+use crate::any_dict::AnyPush as _;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
 use godot::classes::Node;

@@ -308,7 +308,10 @@ fn throw_copy(host: &mut Obj, mut model: Gd<Node3D>, velocity: Vector3, spin: Ve
     if let Some(mut debris) = obj(host, "debris")
         && model.is_inside_tree()
         && let Some(mut parent) = model.get_parent()
-        && let Some(mut copy) = model.duplicate_node_ex().done_or_null().and_then(|n| n.try_cast::<Node3D>().ok())
+        && let Some(mut copy) = model
+            .duplicate_node_ex()
+            .done_or_null()
+            .and_then(|n| n.try_cast::<Node3D>().ok())
     {
         parent.add_child(&copy);
         copy.set_transform(model.get_transform());
@@ -391,7 +394,9 @@ impl GSSimVehicleBreakageNode {
     pub(crate) fn apply_state(
         this: Gd<Self>,
         state: VarDictionary,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] velocities: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] velocities: crate::any_dict::Opt<
+            VarDictionary,
+        >,
     ) -> Events {
         let mut host = this.upcast::<Object>();
         let Some(mut model) = obj(&host, "damage") else {

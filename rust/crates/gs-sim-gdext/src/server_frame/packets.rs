@@ -1,8 +1,8 @@
 //! The six RPC declarations stay on the scripts for their wire names and channels.
 mod host_calls;
 use super::{Obj, nodes::GSSimServerFrameNode, whole};
-use crate::game_frame::obj;
 use crate::any_dict::Opt;
+use crate::game_frame::obj;
 use crate::stock::Stock;
 use godot::classes::{Node, RefCounted};
 use godot::prelude::*;
@@ -98,7 +98,9 @@ fn route(envelope: &mut Obj, peer: i64, kind: Variant, payload: Variant) -> bool
         );
         return false;
     }
-    if host_calls::dispatch(&handler,peer,&name,&payload){return true}
+    if host_calls::dispatch(&handler, peer, &name, &payload) {
+        return true;
+    }
     handler.call(&[peer.to_variant(), payload]);
     true
 }

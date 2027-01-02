@@ -366,9 +366,7 @@ fn receive(mut link: Obj, route: Route, peer: i64, payload: PackedByteArray, loo
     if super::game_io::incoming(&bridge, route, peer, payload.clone()) {
         return;
     }
-    if route.client_to_server()
-        || (matches!(route, Route::Voice) && !names_listener_only(&link))
-    {
+    if route.client_to_server() || (matches!(route, Route::Voice) && !names_listener_only(&link)) {
         bridge.call(method, &[peer.to_variant(), payload.to_variant()]);
     } else {
         bridge.call(method, &[payload.to_variant()]);

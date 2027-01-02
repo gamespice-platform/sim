@@ -1,6 +1,5 @@
 //! Appearance, measured rest poses and binding a visible zombie to its native
 //! animation state. Scene, clip and material caches belong to the view class.
-use godot::builtin::math::ApproxEq;
 use super::GSSimZombieView;
 use crate::{
     game_frame::{float, num, obj},
@@ -8,6 +7,7 @@ use crate::{
     stock::Stock,
 };
 use godot::builtin::AnyArray;
+use godot::builtin::math::ApproxEq;
 use godot::classes::{
     AnimationLibrary, AnimationPlayer, BoneAttachment3D, CapsuleMesh, MeshInstance3D, Node, Node3D,
     PackedScene, ResourceLoader, Script, Skeleton3D, StandardMaterial3D,
@@ -331,7 +331,10 @@ fn stock(owner: &mut Gd<Node3D>, kind: &StringName, variant: i64) {
     owner.set("kind", &kind.to_variant());
     owner.set("variant", &variant.to_variant());
     let look = look(&view, kind, variant);
-    let Some(body) = look.get("body").and_then(|v| v.try_to_relaxed::<StringName>().ok()) else {
+    let Some(body) = look
+        .get("body")
+        .and_then(|v| v.try_to_relaxed::<StringName>().ok())
+    else {
         return;
     };
     owner.set("_look", &look.to_variant());

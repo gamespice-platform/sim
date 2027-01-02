@@ -262,10 +262,7 @@ fn body(world: &Obj) -> Option<(Obj, Gd<GSSimHunger>)> {
     Some((wrapper, native))
 }
 fn monsters(world: &Obj) -> AnyArray {
-    world
-        .get("_monsters")
-        .to::<AnyDictionary>()
-        .values_array()
+    world.get("_monsters").to::<AnyDictionary>().values_array()
 }
 fn mass(monster: &Obj) -> f64 {
     monster

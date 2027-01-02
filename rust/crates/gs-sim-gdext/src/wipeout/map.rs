@@ -197,7 +197,9 @@ fn uses(hands: &mut Gd<GSSimWipeoutHands>, game: &Obj) {
         return;
     };
     let members = game.get("players").to::<VarDictionary>().values_array();
-    let presses = hands.bind_mut().uses(members.clone().upcast_any_array(), Some(space), 2.6);
+    let presses = hands
+        .bind_mut()
+        .uses(members.clone().upcast_any_array(), Some(space), 2.6);
     let Some(mut clock) = child(&io, "world").and_then(|world| child(&world, "io")) else {
         return;
     };

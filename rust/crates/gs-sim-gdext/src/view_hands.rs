@@ -512,7 +512,10 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     static ART: crate::stock::Stock =
         crate::stock::Stock::new("aw_weapon_visual.gd", &["has_model"]);
     let has_model = if ART.own(&art) != 0 {
-        art.clone().call("has_model", &[]).try_to_relaxed().unwrap_or(false)
+        art.clone()
+            .call("has_model", &[])
+            .try_to_relaxed()
+            .unwrap_or(false)
     } else {
         !read::<GString>(&art, &k.model_path).is_empty()
     };

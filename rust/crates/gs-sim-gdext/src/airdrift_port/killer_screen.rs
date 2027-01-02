@@ -26,7 +26,10 @@ impl GSSimAirdriftKillerScreen {
             node.call("_end", &[]);
             return;
         }
-        if let Some(mut own) = view.get("crosshair").and_then(|v| v.try_to::<Gd<Object>>().ok()) {
+        if let Some(mut own) = view
+            .get("crosshair")
+            .and_then(|v| v.try_to::<Gd<Object>>().ok())
+        {
             own.set("visible", &false.to_variant());
         }
         if node.get("crosshair").is_nil() {
@@ -36,7 +39,8 @@ impl GSSimAirdriftKillerScreen {
         node.set("visible", &(!behind).to_variant());
         if let (Ok(mut crosshair), Some(camera)) = (
             node.get("crosshair").try_to::<Gd<Object>>(),
-            view.get("camera").and_then(|v| v.try_to::<Gd<Object>>().ok()),
+            view.get("camera")
+                .and_then(|v| v.try_to::<Gd<Object>>().ok()),
         ) {
             crosshair.set("fov_degrees", &camera.get("fov"));
         }

@@ -254,12 +254,22 @@ impl GSSimNetHullView {
         let (fields, kept) = if VIEWS[NAMED_HULL].extends(&hull) {
             (
                 ["hull_lag_q", "hull_back", "hull_span"],
-                ["last_hull_q", "last_hull_back", "last_hull_span", "last_hull_tick"],
+                [
+                    "last_hull_q",
+                    "last_hull_back",
+                    "last_hull_span",
+                    "last_hull_tick",
+                ],
             )
         } else {
             (
                 ["view_lag_q", "view_back", "view_span"],
-                ["last_view_q", "last_view_back", "last_view_span", "last_view_tick"],
+                [
+                    "last_view_q",
+                    "last_view_back",
+                    "last_view_span",
+                    "last_view_tick",
+                ],
             )
         };
         for (field, none) in fields.iter().zip([-1i64, -1, 0]) {

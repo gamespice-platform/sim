@@ -55,11 +55,7 @@ pub(super) fn refusal(grid: &Grid, op: &Op) -> Option<Variant> {
         SPLIT => split(grid, op),
         MERGE => merge(grid, op),
         DROP | USE => take(grid, op),
-        _ => Some(fail(
-            "unsupported",
-            "that operation is not implemented",
-            "",
-        )),
+        _ => Some(fail("unsupported", "that operation is not implemented", "")),
     }
 }
 

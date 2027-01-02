@@ -183,7 +183,9 @@ pub(crate) fn play(
         return if voice {
             audio.call("special_voice", vslice![*kind, point]).to()
         } else {
-            audio.call("cue_at", vslice![*kind, *key, point, volume]).to()
+            audio
+                .call("cue_at", vslice![*kind, *key, point, volume])
+                .to()
         };
     }
     let id = cue(audio, kind, key);
@@ -221,11 +223,7 @@ impl GSSimZzMusic {
         volume: f64,
         voice: bool,
     ) -> i64 {
-        let hook = if voice {
-            "special_voice"
-        } else {
-            "cue_at"
-        };
+        let hook = if voice { "special_voice" } else { "cue_at" };
         let _entered = crate::stock::entered(&audio, hook);
         play(&mut audio, &kind, &key, point, volume, voice)
     }

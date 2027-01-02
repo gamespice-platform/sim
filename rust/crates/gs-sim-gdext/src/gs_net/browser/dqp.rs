@@ -123,7 +123,9 @@ impl GSSimBrowserDqp {
         kind: i64,
         txn: i64,
         challenge: i64,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] body: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] body: crate::any_dict::Opt<
+            VarDictionary,
+        >,
         #[opt(default = true)] accept_gzip: bool,
     ) -> PackedByteArray {
         request(kind, txn, challenge, &body.0, accept_gzip)

@@ -458,7 +458,8 @@ pub(crate) fn fired(model: &mut Gd<Node3D>, recoil: Vector2, kind: i64, shown: b
     let Some(mut fx) = effects(model) else {
         return;
     };
-    let at = follow(&model.clone().upcast()).unwrap_or_else(|| model.call("muzzle_transform", &[]).to());
+    let at =
+        follow(&model.clone().upcast()).unwrap_or_else(|| model.call("muzzle_transform", &[]).to());
     let direction = if WORLD.own(model) & 2 != 0 {
         model.call("muzzle_direction", &[]).to()
     } else if let (Ok(gun), Ok(art)) = (

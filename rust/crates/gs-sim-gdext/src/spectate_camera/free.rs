@@ -25,7 +25,11 @@ fn seed(host: &Obj, t: Transform3D) {
     let Some(mut look) = look(host) else { return };
     let a = t.basis.orthonormalized().get_euler();
     let limit = 89.0f64.to_radians();
-    set(&mut look, f64::from(a.x).clamp(-limit, limit), f64::from(a.y));
+    set(
+        &mut look,
+        f64::from(a.x).clamp(-limit, limit),
+        f64::from(a.y),
+    );
     look.set("position", &t.origin.to_variant());
 }
 fn turn(host: &Obj, by: Vector2) {

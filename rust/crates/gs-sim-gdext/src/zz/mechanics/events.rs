@@ -2,8 +2,8 @@
 //! output can move or remove them. Their wire slots are never recycled.
 pub(crate) mod rounds;
 mod sound;
-use crate::any_dict::AnyPush as _;
 use super::{GSSimZzMechanics, entries, flag, object, point, read, whole};
+use crate::any_dict::AnyPush as _;
 use crate::{
     game_frame::obj,
     map_entities::{key, origin},
@@ -249,7 +249,11 @@ fn show(owner: &mut Obj, copy: &mut VarDictionary) {
     let Some(mut parent) = from.get_parent() else {
         return;
     };
-    let Some(mut made) = from.duplicate_node_ex().done_or_null().and_then(|n| n.try_cast::<Node3D>().ok()) else {
+    let Some(mut made) = from
+        .duplicate_node_ex()
+        .done_or_null()
+        .and_then(|n| n.try_cast::<Node3D>().ok())
+    else {
         return;
     };
     made.set_name(&format!("Copy{}", whole(copy, "id")));

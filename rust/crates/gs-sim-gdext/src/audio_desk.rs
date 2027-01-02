@@ -295,7 +295,9 @@ fn int(o: &Gd<Object>, name: impl AsArg<StringName>) -> i64 {
 }
 
 fn count(d: &VarDictionary, key: &Variant) -> i64 {
-    d.get(key).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(0)
+    d.get(key)
+        .and_then(|v| v.try_to_relaxed().ok())
+        .unwrap_or(0)
 }
 
 /// A settled stream and the level its copy is made up by.
@@ -440,7 +442,10 @@ fn release(b: &Bound, handle: &Variant) {
         return;
     };
     b.voice_base.clone().remove(handle);
-    if id.try_to_relaxed::<StringName>().is_ok_and(|id| !id.is_empty()) {
+    if id
+        .try_to_relaxed::<StringName>()
+        .is_ok_and(|id| !id.is_empty())
+    {
         let left = (count(&b.concurrent, &id) - 1).max(0);
         b.concurrent.clone().set(&id, left);
     }
@@ -615,7 +620,10 @@ impl GSSimAudioDesk {
     /// Whether this far sound goes: the manager's `shed_far_per_frame` (0 off) of them a frame are kept.
     fn sheds(&self, manager: &mut Gd<Node>, listener: Vector3, at: Vector3) -> bool {
         let n = &self.names;
-        let keep: i64 = manager.get(&n.shed_far_per_frame).try_to_relaxed().unwrap_or(0);
+        let keep: i64 = manager
+            .get(&n.shed_far_per_frame)
+            .try_to_relaxed()
+            .unwrap_or(0);
         if keep <= 0 {
             return false;
         }

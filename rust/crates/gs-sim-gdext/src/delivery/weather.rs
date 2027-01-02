@@ -1,8 +1,8 @@
 //! One weather draw for each zone on the shared mountain. Every draw
 //! uses the document seed and its own salt, independent of call order.
-use crate::any_dict::AnySet as _;
 use super::game::{dict, int};
 use super::tick::GSSimDeliveryTick;
+use crate::any_dict::AnySet as _;
 use crate::game_frame::{float, num, obj};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;

@@ -219,9 +219,12 @@ pub(super) fn mount(screen: &mut Script, mut cam: Gd<Camera3D>) {
     if let Ok(native) = screen.get("_screen").try_to::<Gd<GSSimFcKillScreen>>()
         && let Some(follow) = native.bind().follow.clone()
     {
-        follow
-            .bind()
-            .size_hands(&rig.clone().upcast(), hands.clone(), 0., &StringName::default());
+        follow.bind().size_hands(
+            &rig.clone().upcast(),
+            hands.clone(),
+            0.,
+            &StringName::default(),
+        );
     }
     let callback = screen.get("_replay_hands").to::<Callable>();
     if callback.is_valid() && !hands.is_connected("hands_reached", &callback) {

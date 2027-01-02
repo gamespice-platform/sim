@@ -1,6 +1,6 @@
 //! Prepare the pose solver once per body and once for each rebuilt set of parts.
-use crate::any_dict::AnyPush as _;
 use super::part::record_kind;
+use crate::any_dict::AnyPush as _;
 use crate::ragdoll::GSSimRagdollPose;
 use godot::builtin::AnyArray;
 use godot::classes::{Animation, Node3D, RigidBody3D, Skeleton3D, animation::TrackType};

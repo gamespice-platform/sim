@@ -62,7 +62,13 @@ fn mark(graph: &mut Obj, at: Vector3, until: f64) -> i64 {
 }
 
 /// `GSNpcNavGraph.mark_bad` itself.
-pub(crate) fn mark_stock(graph: &mut Obj, at: Vector3, until: f64, factor: f64, radius: f64) -> i64 {
+pub(crate) fn mark_stock(
+    graph: &mut Obj,
+    at: Vector3,
+    until: f64,
+    factor: f64,
+    radius: f64,
+) -> i64 {
     let Some(mut data) = crate::game_frame::obj(graph, "data") else {
         return -1;
     };

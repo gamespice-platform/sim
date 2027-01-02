@@ -1,7 +1,7 @@
 //! Place the hip hold under the hands' lens. The fit changes the grip, then keeps the muzzle
 //! still while shrinking the gun to its screen and grip limits.
-use godot::builtin::math::ApproxEq;
 use super::{ads, aw_sound, rig_hooks::GSSimRigHooks};
+use godot::builtin::math::ApproxEq;
 use godot::classes::{Resource, Script};
 use godot::prelude::*;
 type Obj = Gd<Object>;
@@ -87,7 +87,8 @@ impl Fit {
             lo = lo.coord_min(screen);
             hi = hi.coord_max(screen);
         }
-        hi.coord_min(Vector2::ONE).coord_max(Vector2::ZERO) - lo.coord_min(Vector2::ONE).coord_max(Vector2::ZERO)
+        hi.coord_min(Vector2::ONE).coord_max(Vector2::ZERO)
+            - lo.coord_min(Vector2::ONE).coord_max(Vector2::ZERO)
     }
     fn nearer(&mut self) {
         let ahead = -self.offset.z - self.depth;
@@ -233,7 +234,9 @@ impl Fit {
                 1.0
             },
         );
-        let muzzle = self.screen(self.muzzle()).coord_min(Vector2::new(0.53, 0.53));
+        let muzzle = self
+            .screen(self.muzzle())
+            .coord_min(Vector2::new(0.53, 0.53));
         let near = self.nearest().min(clear.max(NEAR));
         let (mut lo, mut hi) = (1.0, mag * ahead / self.scale);
         for _ in 0..12 {
@@ -327,7 +330,8 @@ pub(super) fn sized(art: &Obj, rules: Option<Obj>, depth: f32, fov: f32, zee: bo
         .clone()
         .try_cast::<Resource>()
         .ok()?
-        .duplicate_resource_ex().done_or_null()?
+        .duplicate_resource_ex()
+        .done_or_null()?
         .upcast::<Object>();
     if thrown {
         let extent = box_.size.x.max(box_.size.y).max(box_.size.z);

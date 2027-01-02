@@ -1,6 +1,6 @@
 //! Survivor damage gates, team damage windows and zombie-specific box modifiers.
-use crate::any_dict::AnySet as _;
 use super::{GSSimZzBoxRules, summary};
+use crate::any_dict::AnySet as _;
 use crate::{
     game_frame::{float, num, obj},
     stock::Stock,

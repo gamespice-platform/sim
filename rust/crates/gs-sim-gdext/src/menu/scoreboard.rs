@@ -1,9 +1,9 @@
 mod cursor;
 mod update;
-use godot::classes::object::ConnectFlags;
 use super::*;
 use crate::game_frame::{float, num};
 use godot::builtin::AnyArray;
+use godot::classes::object::ConnectFlags;
 use godot::classes::{IControl, Script};
 use std::cmp::Ordering;
 static BOARD: Stock = Stock::new(
@@ -321,8 +321,11 @@ pub(super) fn press(board: &mut Obj) {
         return;
     };
     owner.add_child(&hold);
-    board
-        .connect_flags("closed", &Callable::from_object_method(&hold, "queue_free"), ConnectFlags::ONE_SHOT);
+    board.connect_flags(
+        "closed",
+        &Callable::from_object_method(&hold, "queue_free"),
+        ConnectFlags::ONE_SHOT,
+    );
 }
 
 #[derive(GodotClass)]

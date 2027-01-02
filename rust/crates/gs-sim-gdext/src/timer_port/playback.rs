@@ -10,7 +10,14 @@ type Obj = Gd<Object>;
 
 static PLAYER: Stock = Stock::new(
     "gs_timer_replay_player.gd",
-    &["advance", "sample", "sample_at", "progress", "duration", "seek"],
+    &[
+        "advance",
+        "sample",
+        "sample_at",
+        "progress",
+        "duration",
+        "seek",
+    ],
 );
 static REPLAY: Stock = Stock::new("gs_timer_replay.gd", &["duration", "frame_count"]);
 

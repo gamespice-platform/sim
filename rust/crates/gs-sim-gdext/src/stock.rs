@@ -130,8 +130,8 @@ impl Stock {
             return Ok(Some(0));
         }
         #[cfg(feature = "motor")]
-        if let Some(outer) = crate::fc_tick::global(self.source)
-            .and_then(|outer| outer.try_cast::<Script>().ok())
+        if let Some(outer) =
+            crate::fc_tick::global(self.source).and_then(|outer| outer.try_cast::<Script>().ok())
             && let Some(inner) = script_constant(&outer, self.class)
                 .and_then(|inner| inner.try_to::<Gd<Script>>().ok())
         {
@@ -272,14 +272,18 @@ static LAYOUT: Stock = Stock::new("gs_physics_layout.gd", &["mask_of"]);
 /// one of them or answers `mask_of` itself is asked.
 #[allow(dead_code)]
 pub(crate) fn layer_mask(layout: &Gd<Object>, names: &[&str]) -> i64 {
-    let built = LAYOUT.extends(layout)
-        && LAYOUT.own(layout) == 0
-        && layout.get("_built").booleanize();
+    let built =
+        LAYOUT.extends(layout) && LAYOUT.own(layout) == 0 && layout.get("_built").booleanize();
     if built
         && let Ok(by_id) = layout.get("_by_id").try_to::<AnyDictionary>()
         && let Some(mask) = names.iter().try_fold(0, |mask, name| {
             let layer = by_id.get(&StringName::from(*name))?;
-            let bit: i64 = layer.try_to::<Gd<Object>>().ok()?.get("bit").try_to().ok()?;
+            let bit: i64 = layer
+                .try_to::<Gd<Object>>()
+                .ok()?
+                .get("bit")
+                .try_to()
+                .ok()?;
             Some(if (0..63).contains(&bit) {
                 mask | 1i64 << bit
             } else {

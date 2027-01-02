@@ -10,8 +10,8 @@ mod hooks;
 pub(crate) mod input;
 pub(crate) mod net_tick;
 mod nodes;
-mod step;
 mod spawn;
+mod step;
 mod sway;
 pub(crate) mod tick_cost;
 mod warm;
@@ -426,8 +426,8 @@ impl GSSimFcClientLoop {
 
 /// Draws the remote entities between snapshots and keeps the render tick they were drawn at, which the next command's
 /// view lag is measured from.
-pub(crate) fn draw_bridge(bridge:&Script,alpha:f64) {
-    draw_net(bridge,alpha,None,&NAMES.with(Rc::clone));
+pub(crate) fn draw_bridge(bridge: &Script, alpha: f64) {
+    draw_net(bridge, alpha, None, &NAMES.with(Rc::clone));
 }
 
 pub(super) fn draw_net(bridge: &Script, alpha: f64, probe: Option<&Probe>, k: &Names) {

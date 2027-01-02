@@ -3,7 +3,9 @@
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param;
-use godot::classes::{Engine, Material, Mesh, MeshInstance3D, Node, OmniLight3D, Os, SceneTree, Time};
+use godot::classes::{
+    Engine, Material, Mesh, MeshInstance3D, Node, OmniLight3D, Os, SceneTree, Time,
+};
 use godot::prelude::*;
 
 fn now() -> i64 {

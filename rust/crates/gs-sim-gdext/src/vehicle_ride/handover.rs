@@ -103,7 +103,9 @@ pub(super) fn stow(
     record.set("node", &node.to_variant());
     record.set(
         "parent",
-        &parent.as_ref().map_or_else(Variant::nil, |p| p.to_variant()),
+        &parent
+            .as_ref()
+            .map_or_else(Variant::nil, |p| p.to_variant()),
     );
     record.set("transform", node.get_global_transform());
     let (mut layer, mut mask, mut solid) = (0i64, 0i64, false);
@@ -225,8 +227,13 @@ impl GSSimVehicleRide {
             let node = obj(&vehicle, "node")?.try_cast::<Node3D>().ok()?;
             Some(place(&mut ride, &vehicle, &seat, &node))
         });
-        let found = found
-            .unwrap_or_else(|| Err(Refused::new("invalid", "Nothing to get out of.", String::new())));
+        let found = found.unwrap_or_else(|| {
+            Err(Refused::new(
+                "invalid",
+                "Nothing to get out of.",
+                String::new(),
+            ))
+        });
         result(found.map(|at| at.to_variant()))
     }
 
@@ -245,7 +252,12 @@ impl GSSimVehicleRide {
     #[func]
     fn refuse(mut ride: Obj, rider: StringName, vehicle: StringName, reason: GString) -> Variant {
         crate::calls::hit("GSSimVehicleRide.refuse");
-        result(Err(turn_away(&mut ride, &rider, &vehicle.to_variant(), &reason)))
+        result(Err(turn_away(
+            &mut ride,
+            &rider,
+            &vehicle.to_variant(),
+            &reason,
+        )))
     }
 
     /// `GSVehicleSpawner.set_command`.

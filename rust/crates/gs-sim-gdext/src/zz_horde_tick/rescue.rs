@@ -67,11 +67,9 @@ fn mark(horde: &mut Obj, npc: &Obj) {
         };
         (here, there)
     };
-    let stuck_marked = (int(horde, "stuck_marked") + i64::from(here >= 0) + i64::from(there >= 0)).to_variant();
-    horde.set(
-        "stuck_marked",
-        &stuck_marked,
-    );
+    let stuck_marked =
+        (int(horde, "stuck_marked") + i64::from(here >= 0) + i64::from(there >= 0)).to_variant();
+    horde.set("stuck_marked", &stuck_marked);
     horde.set("_last_edge", &format!("{here}>{there}").to_variant());
 }
 
@@ -165,10 +163,7 @@ pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
             force(npc, &target, true);
             if sideways(horde, &mut body, &target) {
                 let stuck_nudges = (int(horde, "stuck_nudges") + 1).to_variant();
-                horde.set(
-                    "stuck_nudges",
-                    &stuck_nudges,
-                );
+                horde.set("stuck_nudges", &stuck_nudges);
             }
             let now = num(horde, "_time");
             let last = num(horde, "stuck_log_at");
@@ -178,19 +173,13 @@ pub(super) fn apply(horde: &mut Obj, npc: &Obj, act: VarArray) {
                 horde.set("stuck_log_skipped", &0i64.to_variant());
             } else {
                 let stuck_log_skipped = (int(horde, "stuck_log_skipped") + 1).to_variant();
-                horde.set(
-                    "stuck_log_skipped",
-                    &stuck_log_skipped,
-                );
+                horde.set("stuck_log_skipped", &stuck_log_skipped);
             }
         }
         3 => {
             if npc.get("owner_id").stringify() == "wave" {
                 let refused_wave = (int(horde, "refused_wave") + 1).to_variant();
-                horde.set(
-                    "refused_wave",
-                    &refused_wave,
-                );
+                horde.set("refused_wave", &refused_wave);
             }
             forget(horde, npc);
             if let Some(mut spawner) = obj(horde, "spawner") {

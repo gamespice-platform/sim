@@ -662,7 +662,10 @@ impl<'a> Turn<'a> {
     }
 
     fn world_says(&mut self, method: &StringName, args: &[Variant]) -> bool {
-        self.world.call(method, args).try_to_relaxed().unwrap_or(false)
+        self.world
+            .call(method, args)
+            .try_to_relaxed()
+            .unwrap_or(false)
     }
 
     /// Whether `turns` holds every target as it stands here. Not while something is still to be sent, nor for a rig or an

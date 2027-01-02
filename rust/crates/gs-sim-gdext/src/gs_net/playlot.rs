@@ -147,7 +147,6 @@ mod events;
 mod gear;
 mod inventory;
 mod joins;
-mod wire;
 mod players;
 #[path = "playlot/props.rs"]
 mod props;
@@ -155,6 +154,7 @@ mod props;
 mod requests;
 mod scene;
 pub(crate) mod tools;
+mod wire;
 pub(crate) fn drop_weapon(bridge: &Obj) {
     requests::arm(bridge, 7, StringName::default(), "");
 }

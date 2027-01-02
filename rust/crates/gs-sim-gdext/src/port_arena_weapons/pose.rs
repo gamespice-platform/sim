@@ -142,7 +142,8 @@ impl GSSimAwPose {
     fn view_punch(pose: Obj) -> Vector2 {
         KEYS.with(|k| {
             let kick: Vector3 = read(&pose, &k._kick_rotation);
-            let share = held::<Object>(&pose, &k.tunables).map_or(0.0, |t| num(&t, &k.camera_share));
+            let share =
+                held::<Object>(&pose, &k.tunables).map_or(0.0, |t| num(&t, &k.camera_share));
             Vector2::new(kick.x, kick.y) * share as f32
         })
     }

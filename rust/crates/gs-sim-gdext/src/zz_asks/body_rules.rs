@@ -452,13 +452,21 @@ impl GSSimZzTick {
         };
         reload(&mut lane, boxes.clone());
         let players = dict(&game, "players");
-        for mut player in players.values_array().iter_shared().filter_map(|v| as_obj(&v)) {
+        for mut player in players
+            .values_array()
+            .iter_shared()
+            .filter_map(|v| as_obj(&v))
+        {
             set_water(&mut player, &boxes, &rules)
         }
         if LANE.own(&lane) & 8 != 0 {
             lane.call("share_water", vslice![players]);
         } else {
-            for mut player in players.values_array().iter_shared().filter_map(|v| as_obj(&v)) {
+            for mut player in players
+                .values_array()
+                .iter_shared()
+                .filter_map(|v| as_obj(&v))
+            {
                 give(&mut lane, &mut player, &boxes)
             }
         }

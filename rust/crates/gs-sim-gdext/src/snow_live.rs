@@ -401,7 +401,10 @@ impl GSSimSnowCover {
             return;
         };
         let nodes = node.get(&k._nodes);
-        let count = nodes.call(&k.size, &[]).try_to_relaxed::<i64>().unwrap_or(0);
+        let count = nodes
+            .call(&k.size, &[])
+            .try_to_relaxed::<i64>()
+            .unwrap_or(0);
         let mut at: i64 = read(node, &k._node_at);
         let mut surface: i64 = read(node, &k._surface_at);
         while at < count {
@@ -745,7 +748,10 @@ impl GSSimWindSound {
             .try_to::<Gd<Node>>()
             .map_or_else(|_| node.is_processing(), |ticker| ticker.is_processing());
         if !running {
-            let heard = node.get("_heard").try_to_relaxed::<f64>().unwrap_or_default();
+            let heard = node
+                .get("_heard")
+                .try_to_relaxed::<f64>()
+                .unwrap_or_default();
             let on = node.is_inside_tree()
                 && (next > CALM || heard > 0.)
                 && godot::classes::DisplayServer::singleton().get_name() != "headless";

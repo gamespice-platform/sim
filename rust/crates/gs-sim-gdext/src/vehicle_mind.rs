@@ -609,7 +609,10 @@ fn pick(vehicle: &Gd<Object>, may_drive: bool, empty: bool) -> Option<StringName
             1
         };
         if first[kind].is_none() {
-            first[kind] = id.try_to_relaxed::<StringName>().ok().filter(|v| !v.is_empty())
+            first[kind] = id
+                .try_to_relaxed::<StringName>()
+                .ok()
+                .filter(|v| !v.is_empty())
         }
     }
     if may_drive && empty && first[2].is_some() {

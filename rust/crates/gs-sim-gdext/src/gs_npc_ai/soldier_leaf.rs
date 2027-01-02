@@ -117,7 +117,11 @@ const DEFAULT_SPEED: f64 = 4.5;
 const SPACING: f64 = 1.6;
 /// The leaf's own spacing, or the soldier's.
 fn spacing_of(leaf: &Leaf) -> f64 {
-    if leaf.spacing > 0.0 { leaf.spacing } else { SPACING }
+    if leaf.spacing > 0.0 {
+        leaf.spacing
+    } else {
+        SPACING
+    }
 }
 /// The squad tactics from which an NPC goes round a side.
 const FLANK_TACTICS: f64 = 0.5;

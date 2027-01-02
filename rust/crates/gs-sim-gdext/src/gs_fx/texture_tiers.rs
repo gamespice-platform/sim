@@ -43,7 +43,10 @@ struct Put {
 }
 
 fn rank(tier: &str) -> i32 {
-    TIERS.iter().position(|&t| t == tier).map_or(-1, |i| i as i32)
+    TIERS
+        .iter()
+        .position(|&t| t == tier)
+        .map_or(-1, |i| i as i32)
 }
 
 /// `tier` then every other tier, nearest first and the lower of two equals first.
@@ -381,7 +384,13 @@ impl GSSimTextureTiers {
         }
     }
 
-    fn want(&mut self, path: String, material: InstanceId, name: StringName, original: Gd<Texture2D>) {
+    fn want(
+        &mut self,
+        path: String,
+        material: InstanceId,
+        name: StringName,
+        original: Gd<Texture2D>,
+    ) {
         if !self.waiting.contains_key(&path) {
             self.queue.push_back(path.clone());
             self.total += 1;

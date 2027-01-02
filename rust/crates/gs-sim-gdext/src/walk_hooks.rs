@@ -104,9 +104,11 @@ fn launch(controller: &Obj, state: &Obj, k: &Keys) -> Option<(Vector3, i64)> {
     }
     match asked(controller, &k.launcher, 0, LAUNCH) {
         Asked::Nobody => None,
-        Asked::Toys(mut toys) => {
-            toys::launch_for(&mut toys, crate::fps_state::read(state, "position"), crate::fps_state::read(state, "velocity"))
-        }
+        Asked::Toys(mut toys) => toys::launch_for(
+            &mut toys,
+            crate::fps_state::read(state, "position"),
+            crate::fps_state::read(state, "velocity"),
+        ),
         Asked::Own(ask) => {
             let out = ask
                 .call(&[
@@ -203,7 +205,9 @@ fn pose_movers(controller: &Obj, tick: i64) -> bool {
         return true;
     }
     let native = before.get_bound_arguments().is_empty()
-        && before.method_name().is_some_and(|name| name == StringName::from("before"));
+        && before
+            .method_name()
+            .is_some_and(|name| name == StringName::from("before"));
     let walk = before
         .object()
         .and_then(|of| of.try_cast::<crate::zz_after::GSSimZzAfterMove>().ok());

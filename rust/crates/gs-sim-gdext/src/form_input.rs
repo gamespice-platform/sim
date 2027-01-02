@@ -499,7 +499,13 @@ impl godot::classes::IMarginContainer for GSSimFormRowNode {
         );
         row.draw_style_box(&fill, Rect2::new(Vector2::ZERO, size));
         let height = size.y * 0.6;
-        let bar = style(&tokens, alpha(accent, amount), 4, Color::TRANSPARENT_WHITE, 0);
+        let bar = style(
+            &tokens,
+            alpha(accent, amount),
+            4,
+            Color::TRANSPARENT_WHITE,
+            0,
+        );
         row.draw_style_box(
             &bar,
             Rect2::new(

@@ -165,7 +165,10 @@ impl Rules {
             knock_loss: n("knock_loss_per_speed"),
             shift_threshold: n("shift_threshold"),
             shift_loss: n("shift_loss_rate"),
-            boulders: config.get("boulders_enabled").try_to_relaxed().unwrap_or(false),
+            boulders: config
+                .get("boulders_enabled")
+                .try_to_relaxed()
+                .unwrap_or(false),
             trigger: n("boulder_trigger_distance"),
             cooldown: n("boulder_cooldown_seconds"),
             boulder_chance: n("boulder_chance"),
@@ -398,8 +401,7 @@ impl GSSimDeliveryTick {
             let (Ok(id), Ok(road)) = (
                 id.try_to_relaxed::<StringName>(),
                 road.try_to::<Gd<Node3D>>(),
-            )
-            else {
+            ) else {
                 continue;
             };
             let sampled = super::traffic::samples(&mut road.clone().upcast());

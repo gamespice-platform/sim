@@ -22,7 +22,9 @@ thread_local! {
 
 /// [param state]'s [param name] as its getter answers: from the row of a [GSFpsState], or the property of any other state.
 pub(crate) fn get(state: &Object, name: &str) -> Variant {
-    if let Ok(row) = ROW.with(|row| state.get(row)).try_to::<PackedFloat64Array>()
+    if let Ok(row) = ROW
+        .with(|row| state.get(row))
+        .try_to::<PackedFloat64Array>()
         && let Some(value) = column(row.as_slice(), name)
     {
         return value;
@@ -41,10 +43,7 @@ pub(crate) fn value<T: FromGodot + Default>(state: &Object, name: &str) -> T {
 }
 
 /// [method value] of a state held as any class.
-pub(crate) fn read<T: FromGodot + Default>(
-    state: &Gd<impl Inherits<Object>>,
-    name: &str,
-) -> T {
+pub(crate) fn read<T: FromGodot + Default>(state: &Gd<impl Inherits<Object>>, name: &str) -> T {
     value(state.upcast_ref(), name)
 }
 

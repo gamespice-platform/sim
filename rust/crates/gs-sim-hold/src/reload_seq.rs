@@ -410,9 +410,7 @@ impl Sequence {
             Mode::Line => p.at = to(eased),
             Mode::Drum => p.at = self.on_drum(s.a, s.index, f),
             Mode::From => {
-                p.at = left(f)
-                    + CARRY
-                    + (s.a - left(s.t0) - CARRY).scale(1.0 - eased);
+                p.at = left(f) + CARRY + (s.a - left(s.t0) - CARRY).scale(1.0 - eased);
             }
             Mode::Into => p.at = lerp_v(left(f) + CARRY, s.a, eased),
             Mode::Fall => {

@@ -37,10 +37,7 @@ const TIMER_IN_ZONE: u32 = 2;
 static INDEX: Stock = Stock::new("gs_timer_zone_index.gd", &["zones_at"]);
 static DOLL: Stock = Stock::new("gs_player_ragdoll.gd", &["part_nodes"]);
 static PLAYER: Stock = Stock::new("playlot_player_base.gd", &[]);
-static CONTROLLER: Stock = Stock::new(
-    "gs_fps_controller_signals.gd",
-    &["apply_external_velocity"],
-);
+static CONTROLLER: Stock = Stock::new("gs_fps_controller_signals.gd", &["apply_external_velocity"]);
 
 fn whole(of: &Obj, name: &str) -> i64 {
     of.get(name).try_to_relaxed().unwrap_or(0)
@@ -168,11 +165,7 @@ fn add(node: &Gd<Node>, seen: &mut HashSet<InstanceId>, out: &mut Array<Gd<Rigid
 }
 
 /// The live ragdolls' rigid parts.
-fn doll_parts(
-    yard: &mut Obj,
-    seen: &mut HashSet<InstanceId>,
-    out: &mut Array<Gd<RigidBody3D>>,
-) {
+fn doll_parts(yard: &mut Obj, seen: &mut HashSet<InstanceId>, out: &mut Array<Gd<RigidBody3D>>) {
     let dolls = if live::stock(yard) {
         live::live(yard)
     } else {

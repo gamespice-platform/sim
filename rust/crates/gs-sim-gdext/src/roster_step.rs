@@ -50,7 +50,13 @@ const DISGUISED: u32 = 8;
 const REFIT: u32 = 16;
 static PROPS: Stock = Stock::new(
     "ph_player.gd",
-    &["before_tick", "aim_scale", "is_alive", "is_disguised", "refit"],
+    &[
+        "before_tick",
+        "aim_scale",
+        "is_alive",
+        "is_disguised",
+        "refit",
+    ],
 );
 static CREW: Stock = Stock::new("sc_player.gd", &["before_tick", "pace_scale"]);
 

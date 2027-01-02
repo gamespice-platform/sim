@@ -40,7 +40,11 @@ impl GSSimFcPaths {
     #[func]
     fn mount(root: GString) {
         let root = root.to_string();
-        let root = if root == "res://" { String::new() } else { root };
+        let root = if root == "res://" {
+            String::new()
+        } else {
+            root
+        };
         let mut now = ROOT.lock().unwrap_or_else(PoisonError::into_inner);
         if *now != root {
             *now = root;

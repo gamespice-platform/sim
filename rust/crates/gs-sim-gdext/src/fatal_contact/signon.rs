@@ -310,7 +310,9 @@ fn panes(bridge: &mut Obj, peer: i64) {
     let Ok(node) = bridge.clone().try_cast::<Node>() else {
         return;
     };
-    let Some(tree) = node.get_tree_or_null() else { return };
+    let Some(tree) = node.get_tree_or_null() else {
+        return;
+    };
     for mut pane in tree.get_nodes_in_group("gs_map_glass").iter_shared() {
         if pane.call("is_broken", &[]).booleanize() {
             event(

@@ -228,7 +228,9 @@ impl GSSimBrowserFilter {
     fn apply_sort(
         this: Gd<Self>,
         entries: AnyArray,
-        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] favourites: crate::any_dict::Opt<VarDictionary>,
+        #[opt(default=crate::any_dict::Opt(VarDictionary::new()))] favourites: crate::any_dict::Opt<
+            VarDictionary,
+        >,
     ) {
         let _entered = crate::stock::entered(&this, "apply_sort");
         sort(&mut this.upcast(), entries, &favourites.0)

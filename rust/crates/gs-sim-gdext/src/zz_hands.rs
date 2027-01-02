@@ -468,7 +468,10 @@ impl GSSimZzHands {
         let since = if ARSENAL.extends(arsenal) && ARSENAL.own(arsenal) == 0 {
             get_int(arsenal, "_charge_started")
         } else {
-            arsenal.call("charging_since", &[]).try_to_relaxed().unwrap_or(-1)
+            arsenal
+                .call("charging_since", &[])
+                .try_to_relaxed()
+                .unwrap_or(-1)
         };
         (since >= 0).then_some(since)
     }

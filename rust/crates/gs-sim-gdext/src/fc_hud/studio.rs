@@ -294,10 +294,7 @@ fn animate(view: &mut Obj, delta: f64) -> f64 {
     let slow = 1. - (-delta * 1.5 / seconds).exp();
     for (field, time) in [("_open_t", 0.28), ("_slot_t", 0.22)] {
         let raised_now = (num(view, field) + delta / time).min(1.).to_variant();
-        view.set(
-            field,
-            &raised_now,
-        );
+        view.set(field, &raised_now);
     }
     let input = Input::singleton();
     let stick = Vector2::new(
@@ -307,17 +304,11 @@ fn animate(view: &mut Obj, delta: f64) -> f64 {
     if stick.length() > 0.2 {
         let speed = num(view, "spin_speed") * delta;
         let yaw_to = (num(view, "_yaw_to") + stick.x as f64 * speed).to_variant();
-        view.set(
-            "_yaw_to",
-            &yaw_to,
-        );
+        view.set("_yaw_to", &yaw_to);
         let pitch_to = (num(view, "_pitch_to") + stick.y as f64 * speed * 0.5)
-                .clamp(-0.9, 0.9)
-                .to_variant();
-        view.set(
-            "_pitch_to",
-            &pitch_to,
-        );
+            .clamp(-0.9, 0.9)
+            .to_variant();
+        view.set("_pitch_to", &pitch_to);
     }
     for (field, target) in [
         ("_yaw", "_yaw_to"),
@@ -326,10 +317,7 @@ fn animate(view: &mut Obj, delta: f64) -> f64 {
     ] {
         let value = num(view, field);
         let raised = (value + (num(view, target) - value) * slow).to_variant();
-        view.set(
-            field,
-            &raised,
-        );
+        view.set(field, &raised);
     }
     let focus = view
         .get("_focus")

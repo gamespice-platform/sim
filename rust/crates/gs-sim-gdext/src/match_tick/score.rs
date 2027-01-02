@@ -1,6 +1,6 @@
 //! Preserve the order of board changes, feed, kill notification, respawn and the win check.
-use crate::any_dict::AnyPush as _;
 use super::GSSimMatchTick;
+use crate::any_dict::AnyPush as _;
 use crate::{
     game_frame::{num, obj},
     score_table::records::{GSSimPlayerScore, add_team_score},
@@ -91,10 +91,7 @@ fn count(
         let team = number(killer, "team");
         if team > 0 && team == number(victim, "team") {
             let team_kills = (number(killer, "team_kills") + 1).to_variant();
-            killer.set(
-                "team_kills",
-                &team_kills,
-            );
+            killer.set("team_kills", &team_kills);
             let score_value = (number(killer, "score") + friendly).to_variant();
             killer.set("score", &score_value);
         } else {

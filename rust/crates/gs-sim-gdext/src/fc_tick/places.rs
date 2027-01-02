@@ -89,10 +89,7 @@ pub(super) fn build(pre: &mut Obj, map: &Obj) -> bool {
     );
     pre.set("_boxes", &(boxes.len() as i64).to_variant());
     let builds = (super::int(&pre.get("_builds")) + 1).to_variant();
-    pre.set(
-        "_builds",
-        &builds,
-    );
+    pre.set("_builds", &builds);
     let usable = !own_pits && !own_mech;
     pre.set("_usable", &usable.to_variant());
     if usable {

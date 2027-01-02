@@ -45,7 +45,8 @@ impl GSSimEyeBeams {
             Some(view) => view.get_global_position(),
             None => {
                 let state = self.state(player)?;
-                crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, eye_height, 0.0)
+                crate::fps_state::read::<Vector3>(&state, "position")
+                    + Vector3::new(0.0, eye_height, 0.0)
             }
         };
         let command = held::<Object>(player, &k.command)?;
@@ -70,7 +71,8 @@ impl GSSimEyeBeams {
         let crouch = crate::fps_state::read::<f64>(&state, "crouch_fraction").clamp(0.0, 1.0);
         let height = stand + (of(&k.crouch_height) - stand) * crouch;
         let up = (height - of(&k.radius) * 0.5) as f32;
-        let origin = crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, up, 0.0);
+        let origin =
+            crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, up, 0.0);
         Some((origin, aim(player)?))
     }
 }

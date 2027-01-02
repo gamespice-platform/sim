@@ -175,10 +175,10 @@ fn weapons(game: &mut Obj) {
         return;
     };
     if let Some(mut layer) = obj(game, "weapon_layer") {
-        #[cfg(feature="weapon")]
+        #[cfg(feature = "weapon")]
         crate::weapon_ticks::arena::tick(&mut layer);
-        #[cfg(not(feature="weapon"))]
-        layer.call("tick",&[]);
+        #[cfg(not(feature = "weapon"))]
+        layer.call("tick", &[]);
     }
     let (Ok(turn), Some(mut physics)) = (
         game.get("_turn")

@@ -105,8 +105,8 @@ pub(crate) use rig_hooks::sprint_carry;
 #[cfg(feature = "world_hold")]
 pub(crate) mod measure;
 pub(crate) mod rig_turn;
-pub(crate) mod scope_lens;
 pub(crate) mod scope_draw;
+pub(crate) mod scope_lens;
 pub(crate) mod seat;
 #[cfg(feature = "world_hold")]
 mod sight_fit;
@@ -121,7 +121,9 @@ pub(crate) mod view_shot;
 pub(crate) use view_shot::follow;
 pub(crate) mod world_shot;
 
-pub(crate) fn projectile_model(id: &godot::prelude::Variant) -> Option<godot::prelude::Gd<godot::classes::Node3D>> {
+pub(crate) fn projectile_model(
+    id: &godot::prelude::Variant,
+) -> Option<godot::prelude::Gd<godot::classes::Node3D>> {
     #[cfg(feature = "world_hold")]
     {
         use godot::prelude::*;

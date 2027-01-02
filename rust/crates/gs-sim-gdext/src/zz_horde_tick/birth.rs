@@ -1,7 +1,7 @@
 //! The spawner emits synchronously. Attach health first so each hitbox
 //! resolves its owner to the zombie, then publish the completed NPC.
-use crate::any_dict::AnyPush as _;
 use super::{GSSimZzHordeTick, Obj, dict, int, npc, num, obj, zz_asks};
+use crate::any_dict::AnyPush as _;
 use crate::{
     gs_combat,
     stock::Stock,
@@ -204,10 +204,7 @@ fn boxes(horde: &Obj, body: &mut Gd<Node3D>, meta: &VarDictionary) -> Option<Gd<
         }
     }
     let revision = (int(&set.clone().upcast(), "revision") + 1).to_variant();
-    set.set(
-        "revision",
-        &revision,
-    );
+    set.set("revision", &revision);
     set.set("_owner", &body.to_variant());
     Some(set)
 }
@@ -257,8 +254,9 @@ fn register(horde: &mut Obj, npc: &mut Obj, game: &Obj, def: &Obj, meta: &VarDic
     let Some(mut entities) = obj(game, "entities") else {
         return;
     };
-    let Some(id) = crate::gs_entity::open_npc(&mut entities, &body.clone().upcast(), zz_asks::now(game))
-        .filter(|&id| id != 0)
+    let Some(id) =
+        crate::gs_entity::open_npc(&mut entities, &body.clone().upcast(), zz_asks::now(game))
+            .filter(|&id| id != 0)
     else {
         return;
     };

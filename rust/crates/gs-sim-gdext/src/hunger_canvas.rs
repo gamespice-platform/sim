@@ -812,7 +812,9 @@ impl GSSimHungerCanvas {
             };
             let flag = row.get("alive").and_then(|v| v.try_to::<bool>().ok());
             let at = row.get("at").and_then(|v| v.try_to::<Vector2>().ok());
-            let radius = row.get("radius").and_then(|v| v.try_to_relaxed::<f64>().ok());
+            let radius = row
+                .get("radius")
+                .and_then(|v| v.try_to_relaxed::<f64>().ok());
             let (Some(true), Some(at), Some(radius)) = (flag, at, radius) else {
                 continue;
             };

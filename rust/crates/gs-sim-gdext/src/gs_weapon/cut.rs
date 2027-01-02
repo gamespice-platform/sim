@@ -283,7 +283,9 @@ fn remade(script: &Gd<Script>, key: &GString, source: &Resource) -> Option<VarDi
         }
     }
     mesh.set_meta(SOURCE, &source.to_variant());
-    Some(vdict! {"mesh"=>&mesh,"plug"=>&plug,"removed"=>removed,"near"=>&row.at(2),"far"=>&row.at(3)})
+    Some(
+        vdict! {"mesh"=>&mesh,"plug"=>&plug,"removed"=>removed,"near"=>&row.at(2),"far"=>&row.at(3)},
+    )
 }
 fn remember(mut cache: VarDictionary, key: &GString, value: Variant, limit: i64) {
     cache.remove(key);
@@ -310,7 +312,12 @@ fn register(script: &Gd<Script>, key: &GString, source: &Resource, row: &VarDict
             surfaces.push(&entry.to_variant());
         }
     }
-    let value = varray![&surfaces, &row.at("removed"), &row.at("near"), &row.at("far")];
+    let value = varray![
+        &surfaces,
+        &row.at("removed"),
+        &row.at("near"),
+        &row.at("far")
+    ];
     remember(
         script.get("geometry").to(),
         key,

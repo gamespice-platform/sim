@@ -2,7 +2,9 @@
 //! house follows its interpolated occupants, with its own player's eye last.
 use super::{look::GSSimLookAtMeLook, tick::GSSimLookAtMeTick, world};
 use crate::witches::{
-    GSSimWitchDraw, people::GSSimWitchPeople, scare_view::GSSimWitchScareView,
+    GSSimWitchDraw,
+    people::GSSimWitchPeople,
+    scare_view::GSSimWitchScareView,
     scares::{Clear, GSSimWitchScares, View},
 };
 use crate::{

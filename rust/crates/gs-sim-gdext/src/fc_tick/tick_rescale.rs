@@ -433,7 +433,12 @@ impl Change {
             }
             self.stamp(
                 &mut mind,
-                &["throw_at", "throw_cook_from", "door_until", "last_think_tick"],
+                &[
+                    "throw_at",
+                    "throw_cook_from",
+                    "door_until",
+                    "last_think_tick",
+                ],
             );
         }
         if let Some(view) = object(bridge, "killview") {

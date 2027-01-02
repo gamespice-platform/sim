@@ -924,7 +924,8 @@ impl GSSimFcPlayersCall {
         {
             let (rows, pre) = (held(&game, &k._walk_rows), held(&game, &k._volume_pre));
             let state = field(&k.state);
-            self.passes.walk(&classes.walk, rows, state, pre, &roster(&game));
+            self.passes
+                .walk(&classes.walk, rows, state, pre, &roster(&game));
         }
         if let Some(mut stats) = held::<Object>(&game, &k.demo_stats) {
             let all = stat_int(&classes.demo, &k.whole_all);

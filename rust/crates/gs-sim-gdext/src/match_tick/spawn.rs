@@ -317,10 +317,7 @@ fn select(
         }
     }
     let selections = (whole(selector, "_selections") + 1).to_variant();
-    selector.set(
-        "_selections",
-        &selections,
-    );
+    selector.set("_selections", &selections);
     if best.is_none() && own & FALLBACK != 0 {
         best = selector
             .call("_fallback", vslice![*raw, tick, team])
@@ -334,10 +331,7 @@ fn select(
             .cloned();
         if best.is_some() {
             let fallbacks = (whole(selector, "_fallbacks") + 1).to_variant();
-            selector.set(
-                "_fallbacks",
-                &fallbacks,
-            );
+            selector.set("_fallbacks", &fallbacks);
         } else {
             unusable(tick);
         }

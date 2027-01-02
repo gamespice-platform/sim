@@ -130,7 +130,8 @@ impl GSSimWipeoutView {
         {
             rig.set_global_position(at + Vector3::new(0.0, height as f32, 0.0));
         }
-        let velocity: Vector3 = crate::fps_state::field(&state, "velocity").unwrap_or(Vector3::ZERO);
+        let velocity: Vector3 =
+            crate::fps_state::field(&state, "velocity").unwrap_or(Vector3::ZERO);
         let speed = Vector2::new(velocity.x, velocity.z).length();
         let mode: i64 = crate::fps_state::field(&state, "mode").unwrap_or(0);
         let crouch: f64 = crate::fps_state::field(&state, "crouch_fraction").unwrap_or(0.0);

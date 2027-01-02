@@ -356,13 +356,7 @@ impl GSSimProcgen {
 
     /// The walkable cells reachable four ways from ([param x], [param y]), in the order they are met.
     #[func]
-    fn flood(
-        cells: PackedByteArray,
-        width: i64,
-        height: i64,
-        x: i64,
-        y: i64,
-    ) -> PackedInt32Array {
+    fn flood(cells: PackedByteArray, width: i64, height: i64, x: i64, y: i64) -> PackedInt32Array {
         crate::calls::hit("GSSimProcgen.flood");
         PackedInt32Array::from(flood(cells.as_slice(), side(width), side(height), x, y))
     }

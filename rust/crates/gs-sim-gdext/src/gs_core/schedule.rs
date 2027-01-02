@@ -53,7 +53,9 @@ impl GSSimRandomSchedule {
             return true;
         }
         let p = if SCHEDULE.own(&schedule) != 0 {
-            let said = schedule.clone().call("probability_at", &[since.to_variant()]);
+            let said = schedule
+                .clone()
+                .call("probability_at", &[since.to_variant()]);
             crate::game_frame::float(&said)
         } else {
             probability(&schedule, since)

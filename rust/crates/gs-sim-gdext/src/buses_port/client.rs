@@ -208,11 +208,7 @@ fn hear(audio: &Obj, game: &Obj, at: Vector3, delta: f64) {
         let runners = rules
             .bind()
             .on(game.get("players").to(), game.get("sides").to(), 2);
-        crate::audio_ear::walkers(
-            audio,
-            &runners.upcast_any_array(),
-            crate::any_dict::no_dict,
-        );
+        crate::audio_ear::walkers(audio, &runners.upcast_any_array(), crate::any_dict::no_dict);
     }
 }
 

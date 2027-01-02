@@ -145,16 +145,13 @@ impl Plan<'_> {
         if self.spec.contains_key("drum") {
             let swing = num(&dict(&self.spec, "drum"), "swing", 90.);
             let drum_keys = varray![
-                    &varray![self.t0("turn"), 0.0f64],
-                    &varray![self.t1("turn"), swing],
-                    &varray![self.t0("return"), swing],
-                    &varray![self.t1("return"), 0.0f64]
-                ]
-                .to_variant();
-            self.seq.set(
-                "drum_keys",
-                &drum_keys,
-            );
+                &varray![self.t0("turn"), 0.0f64],
+                &varray![self.t1("turn"), swing],
+                &varray![self.t0("return"), swing],
+                &varray![self.t1("return"), 0.0f64]
+            ]
+            .to_variant();
+            self.seq.set("drum_keys", &drum_keys);
         }
     }
     pub fn cylinder(&mut self, eject: i64, count: i64) {

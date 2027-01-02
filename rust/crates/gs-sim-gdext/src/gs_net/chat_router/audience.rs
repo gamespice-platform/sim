@@ -133,7 +133,9 @@ pub(super) fn receives(host: &mut Obj, peer: i64, message: &Obj, channel: &Obj) 
 }
 pub(super) fn recipients(host: &mut Obj, message: &Obj, channel: &Obj) -> PackedInt32Array {
     if AUDIENCE.own(host) & 256 != 0 {
-        return host.call("_recipients_for", vslice![*message, *channel]).to();
+        return host
+            .call("_recipients_for", vslice![*message, *channel])
+            .to();
     }
     let mut out = PackedInt32Array::new();
     if field(channel, "scope") == 3 {

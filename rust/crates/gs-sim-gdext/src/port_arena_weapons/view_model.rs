@@ -1,8 +1,8 @@
 //! `AwViewModel`'s frame of a reload whose sequence moves something itself, and its aim button. The pack's own reloads are
 //! drawn by [`GSSimReloadSequence`] whole; here every sampler a game's sequence overrides is asked, and the rest is native.
 
-use gs_sim_math::Vec3;
 use gs_sim_hold::reload_seq::Sequence;
+use gs_sim_math::Vec3;
 
 use crate::gs_weapon::reload_phase::AW_HOOKS;
 use crate::gs_weapon::rig_hooks::GSSimRigHooks;
@@ -185,11 +185,7 @@ pub(crate) fn show_through(view: &mut Gd<Node3D>, seq: &Obj, f: f64) {
         {
             own.set_visible(!out);
         }
-        let (lift, back) = if playing {
-            asked.stroke(f)
-        } else {
-            (0.0, 0.0)
-        };
+        let (lift, back) = if playing { asked.stroke(f) } else { (0.0, 0.0) };
         #[cfg(feature = "net_history")]
         crate::view_frame::set_reload_bolt(view, back, lift);
         #[cfg(not(feature = "net_history"))]
@@ -202,12 +198,8 @@ fn stand_parts(parts: Gd<Node3D>, asked: &Asked, holder: &Gd<Node3D>, f: f64, k:
     let scale = f64::from(to_holder.basis.get_scale().x).max(LEAST_SCALE);
     let size = crate::game_frame::float(&asked.script.get(&k.prop_scale)) / scale;
     let mut props = parts.upcast::<Object>();
-    let moving = crate::shot_frame::stand_rows(
-        &mut props,
-        asked.rows(f),
-        to_holder.affine_inverse(),
-        size,
-    );
+    let moving =
+        crate::shot_frame::stand_rows(&mut props, asked.rows(f), to_holder.affine_inverse(), size);
     if !moving && let Some(mut own) = alive::<Node3D>(&props, &k._own) {
         // In its well until the hand pulls it, out of sight while the hand fetches the next, in its well again.
         own.set_transform(read(&props, &k._own_local));

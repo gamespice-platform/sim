@@ -30,7 +30,14 @@ impl GSSimZzSurfaces {
 
     /// A surface's picture with its mipmaps: `pattern` drawn in `a` and `b`, `n` tiles a side for `tiles`.
     #[func]
-    fn picture(&self, seed: i64, pattern: GString, a: Color, b: Color, n: i64) -> Option<Gd<Image>> {
+    fn picture(
+        &self,
+        seed: i64,
+        pattern: GString,
+        a: Color,
+        b: Color,
+        n: i64,
+    ) -> Option<Gd<Image>> {
         crate::calls::hit("GSSimZzSurfaces.picture");
         let mut image = Image::create(SIZE, SIZE, false, Format::RGB8)?;
         let mut noise = FastNoiseLite::new_gd();
@@ -65,10 +72,7 @@ fn surface_of(collider: &Variant, shape_index: i64) -> Option<String> {
         return None;
     }
     let owner = body.shape_find_owner(shape_index as i32);
-    let node = body
-        .shape_owner_get_owner(owner)?
-        .try_cast::<Node>()
-        .ok()?;
+    let node = body.shape_owner_get_owner(owner)?.try_cast::<Node>().ok()?;
     node.has_meta("surface")
         .then(|| node.get_meta("surface").stringify().to_string())
 }
@@ -80,8 +84,8 @@ fn penetration(mat: &str) -> Option<&'static str> {
         "glass" | "whiteboard" => "glass",
         "wood" | "wood_floor" | "parquet" | "gym" | "carpet" | "fabric" => "wood",
         "dirt" | "grass" | "sand" | "hedge" | "rubber" => "dirt",
-        "concrete" | "stone" | "brick" | "sidewalk" | "asphalt" | "ceiling" | "paint" | "plaster"
-        | "tile" | "tile_small" | "tile_check" | "roof" | "chalkboard" => "concrete",
+        "concrete" | "stone" | "brick" | "sidewalk" | "asphalt" | "ceiling" | "paint"
+        | "plaster" | "tile" | "tile_small" | "tile_check" | "roof" | "chalkboard" => "concrete",
         "metal" | "locker" => "metal",
         _ => return None,
     })

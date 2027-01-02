@@ -180,11 +180,17 @@ pub(crate) fn set_aim(figure: &mut Gd<Node>, aim: f64) {
 pub(crate) fn frame_delta(figure: &mut Gd<Node>) -> f64 {
     FIGURE.with(|k| {
         if FIGURES.own(figure) & FRAME_DELTA != 0 {
-            return figure.call(&k.frame_delta, &[]).try_to_relaxed().unwrap_or(0.0);
+            return figure
+                .call(&k.frame_delta, &[])
+                .try_to_relaxed()
+                .unwrap_or(0.0);
         }
         #[allow(clippy::cast_possible_wrap)] // a frame count
         let now = Engine::singleton().get_process_frames() as i64;
-        let last = figure.get(&k.posed_frame).try_to_relaxed::<i64>().unwrap_or(-1);
+        let last = figure
+            .get(&k.posed_frame)
+            .try_to_relaxed::<i64>()
+            .unwrap_or(-1);
         write(figure, &k.posed_frame, now);
         if last < 0 || !figure.is_inside_tree() {
             return 0.0;

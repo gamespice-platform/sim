@@ -254,7 +254,11 @@ pub(crate) fn take(waves: &Gd<Object>, most: i64) -> i64 {
 pub(crate) fn strength(waves: &Gd<Object>) -> f64 {
     KEYS.with(|k| {
         if WAVES.own(waves) & STRENGTH != 0 {
-            return waves.clone().call(&k.strength, &[]).try_to_relaxed().unwrap_or(1.0);
+            return waves
+                .clone()
+                .call(&k.strength, &[])
+                .try_to_relaxed()
+                .unwrap_or(1.0);
         }
         let step = if read::<i64>(waves, &k.style) == CLOCK {
             let lasted = if read::<i64>(waves, &k.stage) == HORDE {

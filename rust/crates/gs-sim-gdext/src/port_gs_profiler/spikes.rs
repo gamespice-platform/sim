@@ -246,7 +246,9 @@ fn hints(rec: &AnyDictionary) -> Array<GString> {
         for name in list.iter_shared().take(3) {
             names.push(name.stringify().to_string());
         }
-        out.push(&GString::from(format!("{label}{}", names.join(", ")).as_str()));
+        out.push(&GString::from(
+            format!("{label}{}", names.join(", ")).as_str(),
+        ));
     }
     out
 }

@@ -300,7 +300,9 @@ fn native_enc(d: &NetDecl, v: &Variant) -> Option<Enc> {
     match d.ty {
         ty::BOOL => match vt {
             VariantType::BOOL => Some(Enc::Int(i64::from(v.booleanize()))),
-            VariantType::INT => Some(Enc::Int(i64::from(v.try_to_relaxed::<i64>().unwrap_or(0) != 0))),
+            VariantType::INT => Some(Enc::Int(i64::from(
+                v.try_to_relaxed::<i64>().unwrap_or(0) != 0,
+            ))),
             VariantType::FLOAT => {
                 Some(Enc::Int(i64::from(v.try_to::<f64>().unwrap_or(0.0) != 0.0)))
             }

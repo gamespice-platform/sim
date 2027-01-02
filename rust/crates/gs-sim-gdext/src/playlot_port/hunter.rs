@@ -73,9 +73,11 @@ pub(super) fn tick(entity: &mut Obj, delta: f64) {
 
 /// The character in force, worked out again only when the server's skill changed.
 fn refresh(entity: &mut Obj, k: &Keys) {
-    let skill = alive::<Object>(entity, &k.game)
-        .and_then(|game| held::<Object>(&game, &k.npc_skill));
-    let revision = skill.as_ref().map_or(0, |skill| read::<i64>(skill, &k.revision));
+    let skill =
+        alive::<Object>(entity, &k.game).and_then(|game| held::<Object>(&game, &k.npc_skill));
+    let revision = skill
+        .as_ref()
+        .map_or(0, |skill| read::<i64>(skill, &k.revision));
     if revision == read::<i64>(entity, &k.skill_revision)
         && held::<Object>(entity, &k.character).is_some()
     {
@@ -284,11 +286,7 @@ impl GSSimPlaylotHunter {
             ) else {
                 return true;
             };
-            character::has_reacted(
-                &who,
-                read(&npc, &k.target_since),
-                read(&context, &k.now),
-            )
+            character::has_reacted(&who, read(&npc, &k.target_since), read(&context, &k.now))
         })
     }
 }

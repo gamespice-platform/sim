@@ -52,10 +52,7 @@ fn apply(native: &Gd<GSSimBusesDraw>, host: &mut Obj, sample: VarDictionary) {
         Callable::from_object_method(native, "replay_body").bind(&[game.to_variant()]),
         KIND,
     );
-    let Some(eye) = seen
-        .get("eye")
-        .and_then(|v| v.try_to::<Transform3D>().ok())
-    else {
+    let Some(eye) = seen.get("eye").and_then(|v| v.try_to::<Transform3D>().ok()) else {
         return;
     };
     let Some(mut framing) = obj(host, "_framing") else {

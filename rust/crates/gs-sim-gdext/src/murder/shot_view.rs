@@ -79,7 +79,10 @@ fn swing(who: &Obj) {
 }
 
 fn fired(host: &Obj, session: i64, from: Vector3, to: Vector3, hit: bool) {
-    let mine = host.get("_watch_id").try_to::<i64>().is_ok_and(|id| id == session);
+    let mine = host
+        .get("_watch_id")
+        .try_to::<i64>()
+        .is_ok_and(|id| id == session);
     let game = obj(host, "game");
     let who = if mine && obj(host, "player").is_some() {
         obj(host, "player")

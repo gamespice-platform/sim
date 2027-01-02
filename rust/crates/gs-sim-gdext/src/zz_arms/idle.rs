@@ -25,11 +25,7 @@ pub(super) fn slot_of(arsenal: &Gd<Object>, k: &Keys) -> Option<Gd<Object>> {
 
 /// `rig.would_idle(command)`. `gate` is `GSWeaponBehaviour.idle_gate` not being 0. A rig, arsenal or behaviour that
 /// declares its part of the answer again is asked itself.
-pub(super) fn would_idle(
-    rig: &mut Gd<Object>,
-    command: &Gd<Object>,
-    gate: bool,
-) -> bool {
+pub(super) fn would_idle(rig: &mut Gd<Object>, command: &Gd<Object>, gate: bool) -> bool {
     KEYS.with(|k| {
         if !RIG.extends(rig) || RIG.own(rig) != 0 {
             return rig

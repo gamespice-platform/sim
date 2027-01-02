@@ -20,7 +20,6 @@ static RIG: Stock = Stock::new("gs_weapon_rig.gd", &[]);
 static OLD_RIG: Stock = Stock::new("zee_weapon_rig.gd", &[]);
 static VIEW: Stock = Stock::new("zee_view_model.gd", &["equipped", "aim_fraction"]);
 
-
 /// The live weapon rig `player` carries.
 fn rig_of(player: &Obj) -> Option<Obj> {
     child(player, "zee_rig").filter(|rig| RIG.extends(rig) || OLD_RIG.extends(rig))
@@ -61,9 +60,7 @@ pub(super) fn primary_up(client: &mut Obj) {
 }
 
 pub(super) fn secondary_up(client: &mut Obj) {
-    if !let_go(client, ALT)
-        || !flag(client, "_pulling")
-        || client.get("tool").to_string() != "grav"
+    if !let_go(client, ALT) || !flag(client, "_pulling") || client.get("tool").to_string() != "grav"
     {
         return;
     }
@@ -170,7 +167,8 @@ fn body_burst(client: &Obj, point: Vector3) {
     let Some(mut rig) = rig(client).filter(|rig| rig.has_method("shot_fx")) else {
         return;
     };
-    let Some(mut fx) = object(&rig.call("shot_fx", &[])).filter(|fx| fx.has_method("play_body_hit"))
+    let Some(mut fx) =
+        object(&rig.call("shot_fx", &[])).filter(|fx| fx.has_method("play_body_hit"))
     else {
         return;
     };
@@ -195,8 +193,7 @@ fn hand_kind(pose: &str) -> &'static str {
 }
 
 fn new_grip() -> Option<Obj> {
-    let mut class =
-        try_load::<Script>("res://addons/gs_player_char/core/gs_view_grip.gd").ok()?;
+    let mut class = try_load::<Script>("res://addons/gs_player_char/core/gs_view_grip.gd").ok()?;
     object(&class.call("new", &[]))
 }
 
@@ -307,7 +304,10 @@ impl GSSimPlaylotClientNode {
             return;
         };
         // Offline nobody counts the shots: this client does, so its third-person device fires too.
-        let fired = player.get("multi_fire").try_to_relaxed::<i64>().unwrap_or(0);
+        let fired = player
+            .get("multi_fire")
+            .try_to_relaxed::<i64>()
+            .unwrap_or(0);
         player.set("multi_fire", &((fired + 1) & 15).to_variant());
         if rig_of(&player).is_some() {
             press(&mut client, "_zee_buttons", FIRE, true);

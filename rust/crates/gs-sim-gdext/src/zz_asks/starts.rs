@@ -151,7 +151,10 @@ fn points(mechanics: &mut Obj) -> AnyArray {
     }
     let mut out = VarArray::new();
     if let Some(mut logic) = obj(mechanics, "_logic") {
-        for mut entity in list(&logic, "entities").iter_shared().filter_map(|v| as_obj(&v)) {
+        for mut entity in list(&logic, "entities")
+            .iter_shared()
+            .filter_map(|v| as_obj(&v))
+        {
             if !entity
                 .get("classname")
                 .to_string()

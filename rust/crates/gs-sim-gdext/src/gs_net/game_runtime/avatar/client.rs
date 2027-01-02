@@ -114,8 +114,7 @@ fn learn(node: &mut Obj, peer: i64) {
     };
     // The game's own entries are left alone: only what was written here is written again.
     if has(&bridge, &table, peer)
-        && !(has(node, "_seeded", peer)
-            && get(&bridge, &table, peer) == get(node, "_seeded", peer))
+        && !(has(node, "_seeded", peer) && get(&bridge, &table, peer) == get(node, "_seeded", peer))
     {
         return;
     }
@@ -245,7 +244,9 @@ fn play_stock(node: &mut Obj, peer: i64, id: GString, looping: bool, elapsed: f6
         return;
     }
     let row = entry_of(node, peer, &id).to_variant();
-    let clip = prop(&row, "clip").try_to_relaxed::<GString>().unwrap_or_default();
+    let clip = prop(&row, "clip")
+        .try_to_relaxed::<GString>()
+        .unwrap_or_default();
     let scene = node.get("_scenes").call("get", &[id.to_variant()]);
     if scene.is_nil() || len(&row) == 0 {
         queue(node, peer, &id, looping, elapsed);

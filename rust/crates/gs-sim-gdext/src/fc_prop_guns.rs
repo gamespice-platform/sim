@@ -212,7 +212,10 @@ impl Hands<'_> {
             return Some(view.get_global_position());
         }
         let state = held::<Object>(&held::<Object>(player, &k.controller)?, &k.state)?;
-        Some(crate::fps_state::read::<Vector3>(&state, "position") + Vector3::new(0.0, self.eye_height, 0.0))
+        Some(
+            crate::fps_state::read::<Vector3>(&state, "position")
+                + Vector3::new(0.0, self.eye_height, 0.0),
+        )
     }
 }
 

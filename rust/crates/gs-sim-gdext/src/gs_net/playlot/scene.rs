@@ -236,7 +236,10 @@ fn register_toys(bridge: &mut Obj) {
 }
 fn behaviour(bridge: &mut Obj, def: Option<&Obj>) -> Option<Obj> {
     if BASE.own(bridge) & 16 != 0 {
-        return bridge.call("_behaviour_for", vslice![def.cloned()]).try_to().ok();
+        return bridge
+            .call("_behaviour_for", vslice![def.cloned()])
+            .try_to()
+            .ok();
     }
     let meta = def.map_or_else(VarDictionary::new, |def| def.get("meta").to());
     let kind = meta

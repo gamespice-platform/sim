@@ -172,11 +172,7 @@ impl GSSimBotMind {
             return false;
         };
         let mut io = Vec::with_capacity(15);
-        io.extend([
-            num(&aim, "yaw"),
-            num(&aim, "pitch"),
-            num(&aim, "react_at"),
-        ]);
+        io.extend([num(&aim, "yaw"), num(&aim, "pitch"), num(&aim, "react_at")]);
         pack(&mut io, &aim, &p);
         this.bind_mut()
             .trigger(now, distance, PackedFloat64Array::from(io))

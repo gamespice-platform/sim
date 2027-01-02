@@ -294,10 +294,9 @@ fn command(sim: &Obj, yaw: f64, stick: Vector2, jump: bool) -> Option<Obj> {
 
 /// `input` is whatever the host or simulator calls a command; only `GSFpsSimulator`'s is an object.
 fn run_tick(host: &Obj, sim: &Obj, ep: &Obj, state: &Obj, input: &Variant) -> i64 {
-    let event =
-        crate::surf_sim::single(&sim.to_variant(), &state.to_variant(), input)
-            .try_to_relaxed::<i64>()
-            .unwrap_or_default();
+    let event = crate::surf_sim::single(&sim.to_variant(), &state.to_variant(), input)
+        .try_to_relaxed::<i64>()
+        .unwrap_or_default();
     let landed = landing(host, state, ep, event);
     if landed != 0 {
         landed
@@ -383,7 +382,10 @@ pub(crate) fn pilot_command(pilot: &Obj, state: &Obj) -> Option<Obj> {
 fn command_stock(pilot: &Obj, state: &Obj) -> Option<Obj> {
     let sim = obj(pilot, "sim")?;
     let reference = num(pilot, "reference_yaw");
-    let heading = heading_of(crate::fps_state::get(state, "velocity").try_to().ok()?, reference);
+    let heading = heading_of(
+        crate::fps_state::get(state, "velocity").try_to().ok()?,
+        reference,
+    );
     let action = surf_hooks::action(pilot.clone(), state.to_variant()) as usize;
     let (angle, jump) = ACTIONS.get(action).copied().unwrap_or(ACTIONS[0]);
     let stick = angle.map_or(Vector2::ZERO, |a| {

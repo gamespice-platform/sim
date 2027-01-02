@@ -1,6 +1,6 @@
 //! Server crate placement, bomb fuses, physics and loot replication.
-use crate::any_dict::AnySet as _;
 use super::{GSSimZzTicks, Obj, as_obj, flag, int, num, obj};
+use crate::any_dict::AnySet as _;
 use crate::{
     zz::loot,
     zz_asks::{dict, now},

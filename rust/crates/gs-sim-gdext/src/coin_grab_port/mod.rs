@@ -144,9 +144,16 @@ impl GSSimCoinGrab {
             .get("config")
             .try_to::<Gd<Object>>()
             .map_or(0, |config| {
-                config.get("coin_value").try_to_relaxed::<i64>().unwrap_or(0)
+                config
+                    .get("coin_value")
+                    .try_to_relaxed::<i64>()
+                    .unwrap_or(0)
             });
-        let score = who.get(&self.names.score).try_to_relaxed::<i64>().unwrap_or(0) + value;
+        let score = who
+            .get(&self.names.score)
+            .try_to_relaxed::<i64>()
+            .unwrap_or(0)
+            + value;
         who.set(&self.names.score, &score.to_variant());
         let collected = game.get("collected").try_to_relaxed::<i64>().unwrap_or(0);
         game.set("collected", &(collected + 1).to_variant());
@@ -285,8 +292,14 @@ impl GSSimCoinGrab {
             position
         } else {
             let from = Vector2::new(
-                behaviour.get(&names.net_x).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
-                behaviour.get(&names.net_y).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
+                behaviour
+                    .get(&names.net_x)
+                    .try_to_relaxed::<f64>()
+                    .unwrap_or(0.0) as f32,
+                behaviour
+                    .get(&names.net_y)
+                    .try_to_relaxed::<f64>()
+                    .unwrap_or(0.0) as f32,
             );
             who.set(&names.score, &behaviour.get(&names.net_score));
             let walls = vector(&game, &names.size);
@@ -311,8 +324,14 @@ impl GSSimCoinGrab {
                 continue;
             };
             let position = Vector2::new(
-                behaviour.get(&names.net_x).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
-                behaviour.get(&names.net_y).try_to_relaxed::<f64>().unwrap_or(0.0) as f32,
+                behaviour
+                    .get(&names.net_x)
+                    .try_to_relaxed::<f64>()
+                    .unwrap_or(0.0) as f32,
+                behaviour
+                    .get(&names.net_y)
+                    .try_to_relaxed::<f64>()
+                    .unwrap_or(0.0) as f32,
             );
             who.set(&names.position, &position.to_variant());
             who.set(&names.score, &behaviour.get(&names.net_score));

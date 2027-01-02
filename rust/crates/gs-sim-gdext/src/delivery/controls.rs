@@ -1,5 +1,4 @@
 //! Local action dispatch and the shared client/server use path.
-use nodes::GSSimDeliveryClientNode;
 use super::{
     frame,
     game::{dict, int},
@@ -10,6 +9,7 @@ use godot::{
     classes::{Camera3D, Label, Script, Time},
     prelude::*,
 };
+use nodes::GSSimDeliveryClientNode;
 type Obj = Gd<Object>;
 static CLIENT: Stock = Stock::new(
     "dd_client.gd",

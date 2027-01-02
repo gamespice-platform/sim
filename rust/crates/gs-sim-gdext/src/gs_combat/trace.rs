@@ -170,7 +170,12 @@ impl GSSimCombatTrace {
                 None => {}
             }
             if let Some(observer) = callable(&trace, &k.ray_observer) {
-                notify_ray(&observer, from, dir, found.as_ref().map_or(max, Found::distance));
+                notify_ray(
+                    &observer,
+                    from,
+                    dir,
+                    found.as_ref().map_or(max, Found::distance),
+                );
             }
         });
     }
@@ -240,7 +245,14 @@ impl GSSimCombatTrace {
             let mut bodies = one(k, set);
             bodies.ready(k, v3(from), v3(dir), max);
             if let Some((index, d, p, n)) = set_ray(&bodies.sets[0], v3(from), v3(dir), max) {
-                fill_body(k, &bodies.boxes[0][index], d, vector(p), vector(n), &mut hit);
+                fill_body(
+                    k,
+                    &bodies.boxes[0][index],
+                    d,
+                    vector(p),
+                    vector(n),
+                    &mut hit,
+                );
             }
         });
     }

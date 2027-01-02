@@ -104,7 +104,8 @@ pub(super) fn follow(presentation: &mut Obj, mut player: Obj) {
     let armour = if custom & 4 != 0 {
         Callable::from_object_method(presentation, "_wear_armour").bindv(&varray![&player])
     } else {
-        Callable::from_object_method(&native, "wear_armour").bindv(&varray![&*presentation, &player])
+        Callable::from_object_method(&native, "wear_armour")
+            .bindv(&varray![&*presentation, &player])
     };
     connect(&mut player, "mirror_weapon_changed", &wear);
     if let Some(mut arsenal) = object(&player, "arsenal") {

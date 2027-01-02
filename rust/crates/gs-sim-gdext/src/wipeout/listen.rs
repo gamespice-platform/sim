@@ -124,8 +124,7 @@ impl GSSimWipeoutView {
     /// The player's own shot, from the drawn rig: a predicted use, heard at the camera the tick it happens.
     #[func]
     fn own_shot(outcome: Obj, client: Obj) {
-        if let Some(camera) = child(&client, "camera").and_then(|c| c.try_cast::<Camera3D>().ok())
-        {
+        if let Some(camera) = child(&client, "camera").and_then(|c| c.try_cast::<Camera3D>().ok()) {
             weapon(&client, camera.get_global_position(), kind_number(&outcome));
         }
     }

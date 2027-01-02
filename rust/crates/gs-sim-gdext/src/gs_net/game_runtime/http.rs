@@ -664,7 +664,9 @@ fn route(host: &mut Obj, req: &mut Obj) -> Option<Obj> {
     let path = req.get("path").to_string();
     let routes = host.get("_routes").to::<VarDictionary>();
     let name = format!("{method} {path}");
-    let mut handler = routes.get(name.as_str()).and_then(|v| v.try_to::<Callable>().ok());
+    let mut handler = routes
+        .get(name.as_str())
+        .and_then(|v| v.try_to::<Callable>().ok());
     if handler.is_none() {
         let mut longest = None;
         for raw in host

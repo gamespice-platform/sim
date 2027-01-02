@@ -573,7 +573,11 @@ impl GSSimVoiceRouter {
             max_samples,
             frame.unwrap_or(-1),
         );
-        let at = |i: usize| out.get(i).and_then(|v| v.try_to_relaxed::<i64>().ok()).unwrap_or(0);
+        let at = |i: usize| {
+            out.get(i)
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
+                .unwrap_or(0)
+        };
         match at(0) {
             1 => {
                 refuse(&mut router, "refused_format", "format");
@@ -819,7 +823,10 @@ impl GSSimVoiceRouter {
                 let value = |name: &str| router.get(name).try_to_relaxed::<f64>().unwrap_or(0.0);
                 let range = value("proximity_range");
                 let min_distance = value("proximity_min_distance");
-                let falloff = router.get("proximity_falloff").try_to_relaxed::<i64>().unwrap_or(0);
+                let falloff = router
+                    .get("proximity_falloff")
+                    .try_to_relaxed::<i64>()
+                    .unwrap_or(0);
                 let occlusion_gain = value("occlusion_gain");
                 let can_hear = hook("can_hear_fn");
                 let occlusion =
@@ -1038,7 +1045,10 @@ fn within_rate(router: &Gd<Object>, peer: i64, size: i64) -> bool {
     if per_second <= 0 {
         return true;
     }
-    let window_sec = router.get("rate_window_sec").try_to_relaxed::<f64>().unwrap_or(0.0);
+    let window_sec = router
+        .get("rate_window_sec")
+        .try_to_relaxed::<f64>()
+        .unwrap_or(0.0);
     let now = godot::classes::Time::singleton().get_ticks_msec() as i64;
     let mut rates = router
         .get("_rates")
@@ -1084,7 +1094,10 @@ impl GSSimVoiceCapture {
         };
         let mut encoder = object(&manager, "_encoder");
         let frame_samples = frame_samples(&config);
-        let frame_ms = config.get("frame_ms").try_to_relaxed::<f64>().unwrap_or(0.0);
+        let frame_ms = config
+            .get("frame_ms")
+            .try_to_relaxed::<f64>()
+            .unwrap_or(0.0);
         let codec_id = config.get("codec_id").to_string();
 
         let mut guard = 0;
@@ -1112,7 +1125,10 @@ impl GSSimVoiceCapture {
                 continue;
             };
             let payload = manager::encode(encoder, samples);
-            let sequence = manager.get("_sequence").try_to_relaxed::<i64>().unwrap_or(0);
+            let sequence = manager
+                .get("_sequence")
+                .try_to_relaxed::<i64>()
+                .unwrap_or(0);
             let channel = manager.get("channel").try_to_relaxed::<i64>().unwrap_or(0);
             let spurt = gate.get("_spurt_start").booleanize();
             let bytes = packet(&codec_id, sequence, frame_samples, channel, spurt, &payload);

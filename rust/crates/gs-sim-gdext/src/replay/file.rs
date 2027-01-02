@@ -15,10 +15,7 @@ const INDEX_ENTRY: i64 = 61;
 const FOOTER: i64 = 60;
 const KEYFRAME: i64 = 1;
 
-static WRITER: Stock = Stock::new(
-    "gs_replay_writer.gd",
-    &["is_open", "write_chunk", "_store"],
-);
+static WRITER: Stock = Stock::new("gs_replay_writer.gd", &["is_open", "write_chunk", "_store"]);
 static RING: Stock = Stock::new("gs_replay_ring.gd", &["push"]);
 
 thread_local! {
@@ -91,10 +88,7 @@ fn hash(key: &PackedByteArray, parts: &[&[u8]]) -> PackedByteArray {
             .ok()
             .and_then(|mut crypto| {
                 crypto
-                    .call(
-                        "hmac_digest",
-                        vslice![HashType::SHA256.ord(), *key, joined],
-                    )
+                    .call("hmac_digest", vslice![HashType::SHA256.ord(), *key, joined])
                     .try_to()
                     .ok()
             })
@@ -250,7 +244,10 @@ pub(super) fn keep(ring: &mut Gd<Object>, chunk: &Gd<Object>) {
     // With no keyframe over the window's start, only what the window needs stays.
     let drop = covering.unwrap_or(before.saturating_sub(1));
     let mut drop_front = |bytes: &mut i64| {
-        if let Some(gone) = chunks.pop_front().and_then(|v| v.try_to::<Gd<Object>>().ok()) {
+        if let Some(gone) = chunks
+            .pop_front()
+            .and_then(|v| v.try_to::<Gd<Object>>().ok())
+        {
             *bytes -= frame_size(&gone, &c);
         }
         chunks.len()
@@ -284,7 +281,10 @@ pub(super) fn keep(ring: &mut Gd<Object>, chunk: &Gd<Object>) {
 pub(crate) fn debug(channel: &str, message: &str, fields: &VarDictionary) {
     LOG.with(|s| {
         if let Some(mut log) = s.clone() {
-            log.call("debug", vslice![StringName::from(channel), message, *fields]);
+            log.call(
+                "debug",
+                vslice![StringName::from(channel), message, *fields],
+            );
         }
     });
 }

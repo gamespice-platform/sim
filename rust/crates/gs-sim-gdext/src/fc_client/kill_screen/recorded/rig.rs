@@ -218,7 +218,9 @@ pub(super) fn swap(
             return None;
         }
         let holds = if own & 4 != 0 {
-            screen.call("_holds_current", vslice![rig, *id]).booleanize()
+            screen
+                .call("_holds_current", vslice![rig, *id])
+                .booleanize()
         } else {
             let held = if VIEW_RESET.own(&rig) & 4 != 0 {
                 rig.call("equipped", &[])

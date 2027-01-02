@@ -26,7 +26,12 @@ fn screen_text(announcer: &mut Obj, game: &mut Obj) -> GString {
             players
                 .get(&id)
                 .and_then(|who| who.try_to::<Obj>().ok())
-                .map(|who| who.get("display_name").stringify().to_string().to_uppercase())
+                .map(|who| {
+                    who.get("display_name")
+                        .stringify()
+                        .to_string()
+                        .to_uppercase()
+                })
                 .unwrap_or_default()
         };
         text.push_str(&format!("\n{}  {name}", place + 1));
@@ -61,13 +66,14 @@ pub(super) fn tick(announcer: &mut Obj, game: &mut Obj) {
         && let Some(mut stage) = child(game, "stage")
     {
         let screens = if COURSE.extends(&stage) && COURSE.own(&stage) & 1 == 0 {
-            !stage
-                .get("_screens")
-                .to::<AnyArray>()
-                .is_empty()
+            !stage.get("_screens").to::<AnyArray>().is_empty()
         } else {
             stage.has_method("screen_count")
-                && stage.call("screen_count", &[]).try_to_relaxed::<i64>().unwrap_or(0) > 0
+                && stage
+                    .call("screen_count", &[])
+                    .try_to_relaxed::<i64>()
+                    .unwrap_or(0)
+                    > 0
         };
         if screens {
             announcer.set("_screen_msec", &now.to_variant());

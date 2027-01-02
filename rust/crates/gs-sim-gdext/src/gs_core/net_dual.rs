@@ -449,7 +449,10 @@ fn whole(object: &mut Gd<Object>, method: &str, args: &[Variant]) -> i32 {
 }
 
 fn text(object: &mut Gd<Object>, method: &str, args: &[Variant]) -> GString {
-    object.call(method, args).try_to_relaxed().unwrap_or_default()
+    object
+        .call(method, args)
+        .try_to_relaxed()
+        .unwrap_or_default()
 }
 
 /// The remote the WebSocket server itself sees, by name: a test's stand-in answers too.

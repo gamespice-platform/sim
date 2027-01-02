@@ -25,7 +25,9 @@ pub(crate) fn render_state_at(mut controller: Gd<Object>, alpha: Option<f64>) ->
         return Variant::nil();
     };
     let reuse = controller.get("render_reuse").booleanize();
-    draw.bind().state(controller, alpha.unwrap_or(-1.0), reuse).to_variant()
+    draw.bind()
+        .state(controller, alpha.unwrap_or(-1.0), reuse)
+        .to_variant()
 }
 
 pub(crate) fn render_position(mut controller: Gd<Object>) -> Vector3 {

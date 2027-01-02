@@ -102,7 +102,11 @@ impl GSSimWeaponDropReads {
             if time.get_ticks_msec() as i64 >= until_msec {
                 break;
             }
-            let count = if start.contains(&id) { start_depth } else { depth };
+            let count = if start.contains(&id) {
+                start_depth
+            } else {
+                depth
+            };
             drops.call("prewarm", &[id, count.to_variant()]);
             next += 1;
         }

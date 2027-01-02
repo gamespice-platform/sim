@@ -486,7 +486,10 @@ fn frame(
         if let Some(weapons) = weapons
             && let Some(state) = Names::new().state(&player)
         {
-            let angles = Vector2::new(crate::fps_state::value::<f64>(&state, "yaw") as f32, num(&state, "pitch") as f32);
+            let angles = Vector2::new(
+                crate::fps_state::value::<f64>(&state, "yaw") as f32,
+                num(&state, "pitch") as f32,
+            );
             aw_view::drive_rig(
                 weapons,
                 angles,

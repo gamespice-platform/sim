@@ -210,7 +210,10 @@ fn walk_each(game: &mut Obj, delta: f64) {
         let args = [tick.to_variant(), delta.to_variant()];
         if own_step {
             let work = Callable::from_object_method(&player, "simulate").bind(&args);
-            game.call("step_against_view", &[id, args[0].clone(), work.to_variant()]);
+            game.call(
+                "step_against_view",
+                &[id, args[0].clone(), work.to_variant()],
+            );
         } else {
             crate::hull_step::against(game, &id, tick, || {
                 player.call("simulate", &args);
@@ -248,8 +251,7 @@ fn watch(game: &Obj) {
         };
         let most = obj(&player, "health").map_or(0.0, |health| num(&health, "max_health"));
         let to = whole(&player, "entity_id");
-        let Some(mut fall) =
-            crate::gs_combat::direct::make(0, to, most * 10.0, Variant::nil())
+        let Some(mut fall) = crate::gs_combat::direct::make(0, to, most * 10.0, Variant::nil())
         else {
             continue;
         };
@@ -714,7 +716,13 @@ impl GSSimHsGame {
     #[func(gd_self)]
     fn _on_taunt_due(this: Gd<Self>, id: StringName, now: f64) {
         let _entered = crate::stock::entered(&this, "_on_taunt_due");
-        crate::round_use::controls::taunt(&mut this.upcast(), &id, &StringName::default(), true, now);
+        crate::round_use::controls::taunt(
+            &mut this.upcast(),
+            &id,
+            &StringName::default(),
+            true,
+            now,
+        );
     }
     #[func(gd_self)]
     fn taunt(

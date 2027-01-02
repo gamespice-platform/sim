@@ -326,10 +326,7 @@ pub(crate) fn replay(screen: &Gd<Object>, id: StringName, outcome: Gd<Object>, c
             return;
         };
         if own & 2 != 0 {
-            fx.call(
-                "play_eject",
-                vslice![case.port, id, case.speed, case.scale],
-            );
+            fx.call("play_eject", vslice![case.port, id, case.speed, case.scale]);
         } else if let Some(mut frame) = frame {
             let profile = profile(&mut frame, &fx, &id);
             GSSimShotFrame::eject(

@@ -150,9 +150,7 @@ impl GSSimPhGame {
         #[cfg(feature = "net_bits")]
         return crate::gs_net::prop_hunt::standing(&game, side);
         #[cfg(not(feature = "net_bits"))]
-        all(&game).map_or(0, |all| {
-            all.bind().left(players(&game), sides(&game), side)
-        })
+        all(&game).map_or(0, |all| all.bind().left(players(&game), sides(&game), side))
     }
     #[func(gd_self)]
     fn sides_are_playable(this: Gd<Self>) -> bool {

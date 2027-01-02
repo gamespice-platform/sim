@@ -291,7 +291,10 @@ impl INode3D for GSSimHumanoidFigureNode {
         use crate::figure_ticks::GSSimFigureTicks;
         let mut node = node;
         let engine = Engine::singleton();
-        node.set("_ticked_frame", &(engine.get_process_frames() as i64).to_variant());
+        node.set(
+            "_ticked_frame",
+            &(engine.get_process_frames() as i64).to_variant(),
+        );
         let Ok(config) = node.get("_ticker_type").try_to::<Gd<Object>>() else {
             return;
         };

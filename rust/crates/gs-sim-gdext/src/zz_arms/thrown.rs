@@ -7,8 +7,8 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 
 fn definition(game: &Obj, spawn: &Obj) -> Option<Obj> {
-    let mut weapons = crate::stock::constant(game, "ZzWeapons")
-        .and_then(|v| v.try_to::<Gd<Script>>().ok())?;
+    let mut weapons =
+        crate::stock::constant(game, "ZzWeapons").and_then(|v| v.try_to::<Gd<Script>>().ok())?;
     let mut rows = weapons.get("_by_id").to::<VarDictionary>();
     if rows.is_empty() {
         weapons.call("all_defs", &[]);

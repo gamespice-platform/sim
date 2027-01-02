@@ -249,7 +249,10 @@ impl GSSimZzTurn {
             }
             let state = object(player.get("controller")).and_then(|c| object(c.get("state")));
             let (yaw, pitch) = state.map_or((0.0, 0.0), |state| {
-                (crate::fps_state::value(&state, "yaw"), read(&state, "pitch"))
+                (
+                    crate::fps_state::value(&state, "yaw"),
+                    read(&state, "pitch"),
+                )
             });
             if let Some(command) = self.new_command(bits, yaw, pitch, slot) {
                 out.push(&value);

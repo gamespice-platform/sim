@@ -17,7 +17,11 @@ use godot::classes::{
 };
 
 fn copy(view: &Obj, source: &Gd<Material>) -> Option<Gd<Material>> {
-    let material = source.duplicate_resource_ex().done_or_null()?.try_cast::<Material>().ok()?;
+    let material = source
+        .duplicate_resource_ex()
+        .done_or_null()?
+        .try_cast::<Material>()
+        .ok()?;
     if let Ok(mut shader) = material.clone().try_cast::<ShaderMaterial>() {
         let mut script = view.get_script()?;
         while !script
@@ -139,7 +143,9 @@ pub(super) fn fade_parts(view: &mut Gd<Node3D>, limb: &StringName, joint: Vector
     if !joint.is_finite() || view.get("_material").is_nil() {
         return;
     }
-    let Some(tree) = view.get_tree_or_null() else { return };
+    let Some(tree) = view.get_tree_or_null() else {
+        return;
+    };
     let wanted = StringName::from(format!("Gib_{limb}").as_str());
     let nearest = tree
         .get_nodes_in_group("gs_npc_gibs")

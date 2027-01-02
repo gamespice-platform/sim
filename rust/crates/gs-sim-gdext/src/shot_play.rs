@@ -375,7 +375,11 @@ impl GSSimShotFrame {
             0.0
         };
         let level = num(&script, "volume_db") + extra_db + make_up + own_db;
-        voice.set_bus(&fx.get("bus").try_to_relaxed::<StringName>().unwrap_or_default());
+        voice.set_bus(
+            &fx.get("bus")
+                .try_to_relaxed::<StringName>()
+                .unwrap_or_default(),
+        );
         voice.set_stream(&played);
         voice.set_volume_db(level as f32);
         // The ceiling clamps after volume_db.
@@ -403,7 +407,10 @@ impl GSSimShotFrame {
     ) {
         crate::calls::hit("GSSimShotFrame.eject");
         let script = fx.clone().upcast::<Object>();
-        let most = fx.get("max_shells").try_to_relaxed::<i64>().unwrap_or_default();
+        let most = fx
+            .get("max_shells")
+            .try_to_relaxed::<i64>()
+            .unwrap_or_default();
         let shown = fx.get("visuals").booleanize() && fx.get("eject_shells").booleanize();
         if !shown || most <= 0 || !fx.is_inside_tree() || !port.origin.is_finite() {
             return;
@@ -496,7 +503,10 @@ impl GSSimShotFrame {
             .try_to::<Callable>()
             .ok()
             .filter(Callable::is_valid);
-        let mask = fx.get("collision_mask").try_to_relaxed::<i64>().unwrap_or_default();
+        let mask = fx
+            .get("collision_mask")
+            .try_to_relaxed::<i64>()
+            .unwrap_or_default();
         let mut skip: Array<Rid> = fx.get("exclude").try_to().unwrap_or_default();
         let space = fx.get_world_3d().and_then(|w| w.get_direct_space_state());
         let mut found = VarDictionary::new();

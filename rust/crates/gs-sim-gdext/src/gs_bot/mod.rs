@@ -16,20 +16,20 @@ pub(crate) mod heatmap;
 pub(crate) mod join;
 #[cfg(feature = "brain")]
 pub(crate) mod life;
-#[cfg(feature = "brain")]
-mod lists;
 #[cfg(all(feature = "navjoin", feature = "navpoly", feature = "navroute"))]
 pub(crate) mod links;
 #[cfg(feature = "brain")]
-pub(crate) mod muster;
+mod lists;
 #[cfg(feature = "brain")]
-mod policy;
+pub(crate) mod muster;
 #[cfg(all(feature = "navjoin", feature = "navpoly"))]
 mod nav_edges;
 #[cfg(all(feature = "navjoin", feature = "navpoly"))]
 mod nav_prep;
 #[cfg(all(feature = "navpoly", feature = "navroute"))]
 pub(crate) mod navigation;
+#[cfg(feature = "brain")]
+mod policy;
 #[cfg(feature = "crowd")]
 mod spacing;
 #[cfg(all(feature = "navpoly", feature = "navroute"))]

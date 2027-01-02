@@ -827,7 +827,10 @@ fn allow(k: &Keys, limiter: &mut Obj, key: &Variant, cost: f64) -> bool {
     let rate: f64 = read(limiter, &k.rate);
     let burst: f64 = read(limiter, &k.burst);
     let refilled = |entry: &VarArray| {
-        let tokens: f64 = entry.get(0).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(0.0);
+        let tokens: f64 = entry
+            .get(0)
+            .and_then(|v| v.try_to_relaxed().ok())
+            .unwrap_or(0.0);
         let at: i64 = entry.get(1).and_then(|v| v.try_to().ok()).unwrap_or(now);
         (burst.min(tokens + (now - at) as f64 / 1000.0 * rate), at)
     };
@@ -2574,7 +2577,10 @@ pub(super) fn clear_line(trace: &Obj, from: Vector3, to: Vector3) -> bool {
         if let Some(glass) = space.glass.take()
             && let Some((_, query)) = space.direct.as_mut()
         {
-            let layer = glass.get("glass_mask").try_to_relaxed::<u32>().unwrap_or_default();
+            let layer = glass
+                .get("glass_mask")
+                .try_to_relaxed::<u32>()
+                .unwrap_or_default();
             query.set_collision_mask(space.mask & !layer);
         }
         space.ray(v3(from), v3(offset / len), len as f64).is_none()

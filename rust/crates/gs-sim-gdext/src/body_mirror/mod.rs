@@ -334,7 +334,11 @@ pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), false) {
+    if crate::hide_seek_port::net::events::update(
+        behaviour,
+        tick.try_to_relaxed().unwrap_or(-1),
+        false,
+    ) {
         return;
     }
     #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]
@@ -513,7 +517,11 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         feature = "net_pack",
         feature = "weapon_net"
     ))]
-    if crate::hide_seek_port::net::events::update(behaviour, tick.try_to_relaxed().unwrap_or(-1), true) {
+    if crate::hide_seek_port::net::events::update(
+        behaviour,
+        tick.try_to_relaxed().unwrap_or(-1),
+        true,
+    ) {
         return;
     }
     #[cfg(all(feature = "seek", feature = "brain", feature = "net_bits"))]

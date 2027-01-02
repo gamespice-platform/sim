@@ -379,7 +379,10 @@ impl GSSimVehicleRunOver {
             let weight = (f64::from(body.get_mass()) * 0.001).max(light).min(heavy);
             let speed = f64::from(Vec3::new(velocity.x, 0.0, velocity.z).length());
             let damage = (speed - min_speed * 0.5) * per_speed * weight;
-            let instance = vehicle.get("instance_id").try_to_relaxed::<i64>().unwrap_or(0);
+            let instance = vehicle
+                .get("instance_id")
+                .try_to_relaxed::<i64>()
+                .unwrap_or(0);
             for &i in hit
                 .try_to::<PackedInt32Array>()
                 .unwrap_or_default()
@@ -671,8 +674,8 @@ fn pilot_from(
             stuck_for: n(&k.stuck_for),
             reversing_for: n(&k.reversing_for),
         };
-        let asked = alive::<Object>(pilot, &k.last_command)
-            .map_or(0.0, |last| read(&last, &k.throttle));
+        let asked =
+            alive::<Object>(pilot, &k.last_command).map_or(0.0, |last| read(&last, &k.throttle));
         let route: PackedVector3Array = read(pilot, &k.route);
         let points: Vec<Vec3> = route.as_slice().iter().map(|&p| v3(p)).collect();
         let at = Body {
@@ -692,7 +695,13 @@ fn pilot_from(
         }
         let command = blank_command(pilot, k);
         if let Ok(mut command) = command.try_to::<Gd<Object>>() {
-            let safe = |v: f64, low: f64| if v.is_finite() { v.clamp(low, 1.0) } else { 0.0 };
+            let safe = |v: f64, low: f64| {
+                if v.is_finite() {
+                    v.clamp(low, 1.0)
+                } else {
+                    0.0
+                }
+            };
             command.set(&k.throttle, &safe(s.throttle, -1.0).to_variant());
             command.set(&k.steer, &safe(s.steer, -1.0).to_variant());
             command.set(&k.brake, &safe(s.brake, 0.0).to_variant());

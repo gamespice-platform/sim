@@ -335,10 +335,7 @@ impl GSSimPunishmentStore {
             return;
         }
         let remote_failures = (field(&store, "remote_failures") + 1).to_variant();
-        store.set(
-            "remote_failures",
-            &remote_failures,
-        );
+        store.set("remote_failures", &remote_failures);
         table(&store, "_pending").set(&id, &punishment);
         let why = obj(&sent, "error")
             .map(|e| e.get("message"))

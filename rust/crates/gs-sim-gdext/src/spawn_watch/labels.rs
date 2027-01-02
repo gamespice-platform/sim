@@ -1,7 +1,7 @@
-use godot::builtin::math::ApproxEq;
 use crate::game_frame::num;
 use crate::net_glue::flag;
 use crate::stock::Stock;
+use godot::builtin::math::ApproxEq;
 use godot::classes::{Camera3D, INode3D, Label3D, Node3D};
 use godot::prelude::*;
 

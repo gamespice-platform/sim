@@ -364,7 +364,9 @@ fn drive(player: &mut Obj, turn: &Turn) -> Variant {
     };
     let slot = slot_of(player, turn.slot);
     let state = obj(player, "controller").and_then(|c| obj(&c, "state"));
-    let (yaw, pitch) = state.map_or((0.0, 0.0), |s| (crate::fps_state::value::<f64>(&s, "yaw"), num(&s, "pitch")));
+    let (yaw, pitch) = state.map_or((0.0, 0.0), |s| {
+        (crate::fps_state::value::<f64>(&s, "yaw"), num(&s, "pitch"))
+    });
     #[cfg(feature = "survivors")]
     let command = turns
         .try_cast::<crate::zz_turn::GSSimZzTurn>()

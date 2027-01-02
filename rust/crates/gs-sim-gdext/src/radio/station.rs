@@ -37,7 +37,9 @@ fn track(station: &Obj, id: &GString) -> Option<VarDictionary> {
         return None;
     }
     if hooks & 1 != 0 {
-        let row = library.call("get_track", vslice![*id]).to::<VarDictionary>();
+        let row = library
+            .call("get_track", vslice![*id])
+            .to::<VarDictionary>();
         return (!row.is_empty()).then_some(row);
     }
     library
@@ -158,7 +160,10 @@ fn playing(station: &mut Obj, at: f64) -> VarDictionary {
     for key in ["title", "artist", "kind", "size", "sha256", "duration"] {
         out.set(key, &row.at(key));
     }
-    out.set("album", &row.get("album").unwrap_or_else(|| "".to_variant()));
+    out.set(
+        "album",
+        &row.get("album").unwrap_or_else(|| "".to_variant()),
+    );
     out.set(
         "cover",
         row.get("cover").is_some_and(|v| !v.stringify().is_empty()),

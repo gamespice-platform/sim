@@ -173,7 +173,11 @@ impl GSSimVehicleSound {
         }
         let wait = num(&host.clone().upcast(), "_damage_wait") - delta.max(0.001);
         host.set("_damage_wait", &wait.max(0.0).to_variant());
-        if !host.get("_paths").to::<VarDictionary>().contains_key("flyby") {
+        if !host
+            .get("_paths")
+            .to::<VarDictionary>()
+            .contains_key("flyby")
+        {
             return;
         }
         let camera = host

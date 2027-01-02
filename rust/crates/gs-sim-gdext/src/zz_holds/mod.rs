@@ -189,7 +189,10 @@ impl GSSimZzHolds {
                 if let Some((_, mask)) = masks.iter().find(|(k, _)| *k == key) {
                     return *mask;
                 }
-                let mask = player.call("_script_hooks", &[]).try_to_relaxed().unwrap_or(0);
+                let mask = player
+                    .call("_script_hooks", &[])
+                    .try_to_relaxed()
+                    .unwrap_or(0);
                 masks.push((key, mask));
                 mask
             });

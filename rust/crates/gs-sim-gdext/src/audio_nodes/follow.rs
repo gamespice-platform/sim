@@ -134,9 +134,11 @@ fn bind(owner: &mut Obj, walking: bool) -> Option<Gd<GSSimAudioSteps>> {
         } else if surf {
             surf_curve(owner, &mut native.bind_mut(), custom);
         } else {
-            native
-                .bind_mut()
-                .slide_setup(None, Variant::nil(), if hooks & 256 == 0 { 1 } else { 0 });
+            native.bind_mut().slide_setup(
+                None,
+                Variant::nil(),
+                if hooks & 256 == 0 { 1 } else { 0 },
+            );
         }
         if if surf {
             custom & 3 == 0
@@ -446,7 +448,9 @@ impl GSSimBodyAudioNode {
 
     #[func(gd_self)]
     fn is_tracking(this: Gd<Self>, body: Variant) -> bool {
-        this.get("_bodies").to::<VarDictionary>().contains_key(&body)
+        this.get("_bodies")
+            .to::<VarDictionary>()
+            .contains_key(&body)
     }
 
     /// Writes the native tick's state back into `_bodies`, which it keeps holding: called before `_bodies` is read.

@@ -366,9 +366,7 @@ fn step(sim: &Obj, s: &Obj, c: &Obj) -> i64 {
     crate::player_controller::step::simulate(&mut motor, s.clone(), c.clone(), delta);
     let mechanics = sim.get("mechanics").to::<Callable>();
     let mut event = if mechanics.is_valid() {
-        mechanics
-            .call(vslice![*s, motor, delta, start])
-            .to::<i64>()
+        mechanics.call(vslice![*s, motor, delta, start]).to::<i64>()
     } else {
         0
     };

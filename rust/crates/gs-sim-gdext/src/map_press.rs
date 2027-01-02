@@ -269,7 +269,11 @@ pub(crate) fn blocked_stock(node: &mut Obj, io: &mut Obj, info: AnyDictionary) {
     };
     let kind = record.get("kind").to_string();
     if matches!(kind.as_str(), "slide" | "rotate" | "plat")
-        && record.get("wait").try_to_relaxed::<f64>().unwrap_or_default() >= 0.0
+        && record
+            .get("wait")
+            .try_to_relaxed::<f64>()
+            .unwrap_or_default()
+            >= 0.0
     {
         let target = if opening { 0.0 } else { 1.0 };
         if MOVER.own(node) & 4 != 0 {

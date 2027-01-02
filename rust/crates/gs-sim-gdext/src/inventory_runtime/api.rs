@@ -1,8 +1,6 @@
 //! What the inventory scripts call. Each one is the stock method's own body, so an
 //! override that calls `super` lands here and never comes back round.
-use super::grid::{
-    Grid, Items, cells, entries, plain_first_fit, plain_footprint, shallow_mass,
-};
+use super::grid::{Grid, Items, cells, entries, plain_first_fit, plain_footprint, shallow_mass};
 use super::{Obj, history, int, ops, perform, snapshot, success};
 use crate::any_dict;
 use godot::prelude::*;

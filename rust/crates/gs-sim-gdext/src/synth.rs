@@ -25,7 +25,14 @@ fn wav_of(data: &PackedByteArray, rate: i64) -> Gd<AudioStreamWav> {
 }
 
 /// Samples `start..end` of `voice` into `data`; the phase the next slice starts from.
-fn fill(voice: &Voice, data: &mut PackedByteArray, start: i64, end: i64, phase: f64, salt: i64) -> f64 {
+fn fill(
+    voice: &Voice,
+    data: &mut PackedByteArray,
+    start: i64,
+    end: i64,
+    phase: f64,
+    salt: i64,
+) -> f64 {
     let (from, to) = voice.noise_key();
     voice.fill(data.as_mut_slice(), start, end, phase, |index| {
         shot::unit_from(shot::mix4(index, salt, from, to))
@@ -118,7 +125,14 @@ impl GSSimSynthEntry {
         };
         while self.done < self.frames {
             let end = self.frames.min(self.done + CHUNK);
-            self.phase = fill(&voice, &mut self.data, self.done, end, self.phase, self.salt);
+            self.phase = fill(
+                &voice,
+                &mut self.data,
+                self.done,
+                end,
+                self.phase,
+                self.salt,
+            );
             self.done = end;
             if deadline.is_some_and(|at| Time::singleton().get_ticks_usec() >= at) {
                 break;

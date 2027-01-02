@@ -1,7 +1,7 @@
 //! Editor viewport, free camera and one-at-a-time prop thumbnails.
-use godot::classes::object::ConnectFlags;
-use godot::builtin::math::ApproxEq;
 use crate::stock::Stock;
+use godot::builtin::math::ApproxEq;
+use godot::classes::object::ConnectFlags;
 use godot::classes::{
     Camera2D, Camera3D, DisplayServer, INode, ISubViewport, ImageTexture, MeshInstance3D, Node,
     Node3D, RenderingServer, SubViewport, image::Format, sub_viewport::UpdateMode,
@@ -130,8 +130,7 @@ fn render(node: &mut Gd<SubViewport>, prop: GString) {
     camera.look_at(centre);
     node.set_update_mode(UpdateMode::ONCE);
     let next = node.callable("_finish_icon").bindv(&varray![&prop, &model]);
-    RenderingServer::singleton()
-        .connect_flags("frame_post_draw", &next, ConnectFlags::ONE_SHOT);
+    RenderingServer::singleton().connect_flags("frame_post_draw", &next, ConnectFlags::ONE_SHOT);
 }
 #[derive(GodotClass)]
 #[class(base=SubViewport,init)]

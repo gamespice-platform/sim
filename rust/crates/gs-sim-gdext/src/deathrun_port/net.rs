@@ -159,9 +159,9 @@ pub(crate) fn dispatch(handler: &Callable, message: &Variant) -> bool {
     events::dispatch(handler, message)
 }
 mod events;
-pub(crate) mod roster;
 #[cfg(all(feature = "course", feature = "hull_view"))]
 mod hulls;
+pub(crate) mod roster;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimDeathrunNet {
@@ -457,9 +457,7 @@ impl GSSimDeathrunNet {
                         feature = "players",
                         feature = "survivors"
                     )))]
-                    player
-                        .clone()
-                        .call("step_controller", vslice![tick, delta]);
+                    player.clone().call("step_controller", vslice![tick, delta]);
                 });
             }
         }

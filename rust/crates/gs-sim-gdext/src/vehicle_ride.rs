@@ -106,10 +106,7 @@ pub(crate) fn free_seat(vehicle: &Obj) -> Option<Obj> {
 /// Counts a refusal and says why.
 fn turn_away(ride: &mut Obj, rider: &StringName, vehicle: &Variant, reason: &GString) -> Refused {
     let refusal_count = (whole(ride, "refusal_count") + 1).to_variant();
-    ride.set(
-        "refusal_count",
-        &refusal_count,
-    );
+    ride.set("refusal_count", &refusal_count);
     ride.emit_signal("refused", vslice![*rider, *vehicle, *reason]);
     Refused::new("forbidden", &reason.to_string(), String::new())
 }
@@ -223,10 +220,7 @@ fn seated(
         stow(ride, rider, node, vehicle, &seat);
     }
     let enter_count = (whole(ride, "enter_count") + 1).to_variant();
-    ride.set(
-        "enter_count",
-        &enter_count,
-    );
+    ride.set("enter_count", &enter_count);
     note(ride, "on_seated", "entered", vehicle, rider, &seat, None);
     Ok(seat)
 }
@@ -262,12 +256,7 @@ fn clearance(
 }
 /// The first of a seat's exits with room to stand. A hull on its side or its tail keeps only its heading, or the offsets
 /// would point into the ground or the sky.
-fn place(
-    ride: &mut Obj,
-    vehicle: &Obj,
-    seat: &Obj,
-    node: &Gd<Node3D>,
-) -> Result<Vector3, Refused> {
+fn place(ride: &mut Obj, vehicle: &Obj, seat: &Obj, node: &Gd<Node3D>) -> Result<Vector3, Refused> {
     let mut frame = node.get_global_transform();
     let mut right = frame.basis.col_a();
     right.y = 0.;
@@ -287,7 +276,8 @@ fn place(
     query.set_shape(&capsule);
     query.set_collision_mask(whole(ride, "exit_mask") as u32);
     let excluded = if RIDE.own(ride) & 64 != 0 {
-        ride.call("_exclusions", vslice![*vehicle]).to::<Array<Rid>>()
+        ride.call("_exclusions", vslice![*vehicle])
+            .to::<Array<Rid>>()
     } else {
         aboard(ride, vehicle)
     };

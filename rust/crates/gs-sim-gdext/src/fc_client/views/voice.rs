@@ -201,10 +201,7 @@ pub(super) fn grunt_stock(view: &mut Obj, game: &mut Obj, player: &Obj, amount: 
     }
     let at = player.get("global_position").to::<Vector3>() + Vector3::UP * 1.5;
     let reach = float(&rules.get("hear_range"));
-    if !own
-        && reach > 0.0
-        && f64::from(at.distance_to(ear(view))) > reach
-    {
+    if !own && reach > 0.0 && f64::from(at.distance_to(ear(view))) > reach {
         return;
     }
     let id = player.get("player_id").to::<i64>();

@@ -95,10 +95,7 @@ fn done(browser: &mut Obj) {
     browser.set("_refreshing", &false.to_variant());
     let count = online(browser);
     let refresh_finished = whole(browser, "_refresh_total");
-    browser.emit_signal(
-        "refresh_finished",
-        vslice![count, refresh_finished],
-    );
+    browser.emit_signal("refresh_finished", vslice![count, refresh_finished]);
 }
 fn fill(browser: &mut Obj) {
     if BROWSER.own(browser) & 4 != 0 {

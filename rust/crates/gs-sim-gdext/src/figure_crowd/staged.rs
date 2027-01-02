@@ -619,7 +619,8 @@ fn mind_done(
 
 /// Up in the skeleton's space, for a figure outside the list (`_skeleton_up`).
 fn skeleton_up(f: &Script, n: &Names) -> Option<Vector3> {
-    static UP: crate::stock::Stock = crate::stock::Stock::new("gs_humanoid_figure_clips.gd", &["_skeleton_up"]);
+    static UP: crate::stock::Stock =
+        crate::stock::Stock::new("gs_humanoid_figure_clips.gd", &["_skeleton_up"]);
     if UP.extends(f) && UP.own(f) == 0 {
         let up = pose::space(f).basis.inverse() * Vector3::UP;
         return Some(up.try_normalized().unwrap_or(Vector3::ZERO));
@@ -939,10 +940,7 @@ impl GSSimFigureSteps {
     fn figure_grip(figure: Gd<Object>) -> VarDictionary {
         let mut out = VarDictionary::new();
         let aim = grip::aim(&Kit::hooks(), &figure, 1.0, true);
-        out.set(
-            "target",
-            aim.as_ref().map_or(Vector3::INF, |aim| aim.point),
-        );
+        out.set("target", aim.as_ref().map_or(Vector3::INF, |aim| aim.point));
         out.set("on_node", aim.as_ref().is_some_and(|aim| aim.on_node));
         out.set("handed", aim.as_ref().is_some_and(|aim| aim.handed));
         out.set("reach", aim.as_ref().map_or(0.0, |aim| aim.reach));

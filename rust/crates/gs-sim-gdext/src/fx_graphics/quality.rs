@@ -34,7 +34,7 @@ fn value(row: &VarDictionary, key: &str, default: f64) -> f64 {
 fn environment(node: &mut Gd<Node>, mut env: Obj, hooks: u32) {
     if !env.has_meta(META) {
         let ssao = vdict!{"ssao":&env.get("ssao_enabled"),"glow":&env.get("glow_enabled"),"ssr":&env.get("ssr_enabled")}.to_variant();
-        env.set_meta(META,&ssao);
+        env.set_meta(META, &ssao);
     }
     if hooks & 4 != 0 {
         node.call("_apply_env", vslice![env]);

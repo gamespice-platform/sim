@@ -95,13 +95,7 @@ pub(super) fn draw(net: &mut Gd<Object>) {
 }
 
 /// What `ScPlatforms.adopt` does: the state first, since it can take the body away, then the pose.
-pub(crate) fn adopt(
-    platforms: &mut Gd<Object>,
-    index: i64,
-    lean: Vector2,
-    sink: f64,
-    state: i64,
-) {
+pub(crate) fn adopt(platforms: &mut Gd<Object>, index: i64, lean: Vector2, sink: f64, state: i64) {
     KEYS.with(|k| {
         let Some(mut deck) = deck(k, platforms, index) else {
             return;

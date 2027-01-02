@@ -502,12 +502,10 @@ impl GSSimPlaylotWristNode {
         };
         let aim = if aim.length_squared() < 0.0001 {
             let camera = this.get("_camera").try_to::<Gd<Camera3D>>().ok();
-            let basis = camera
-                .filter(Gd::is_instance_valid)
-                .map_or_else(
-                    || muzzle.get_global_transform().basis,
-                    |camera| camera.get_global_transform().basis,
-                );
+            let basis = camera.filter(Gd::is_instance_valid).map_or_else(
+                || muzzle.get_global_transform().basis,
+                |camera| camera.get_global_transform().basis,
+            );
             -basis.col_c()
         } else {
             aim

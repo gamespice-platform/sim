@@ -135,10 +135,7 @@ fn run_lanes(rows: &mut Obj, tick: i64, delta: f64) -> Option<PackedInt64Array> 
     walk.set("_busy", &false.to_variant());
     for (key, index) in [("native_rows", 1), ("script_rows", 11)] {
         let raised = (int(rows, key) + told.get(index).unwrap_or_default()).to_variant();
-        rows.set(
-            key,
-            &raised,
-        );
+        rows.set(key, &raised);
     }
     Some(PackedInt64Array::from(&told.as_slice()[12..]))
 }

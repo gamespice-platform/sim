@@ -10,7 +10,8 @@ fn shifted(event: Gd<InputEvent>, shift: f32) -> Gd<InputEvent> {
         return event;
     }
     let Some(copy) = event
-        .duplicate_resource_ex().done_or_null()
+        .duplicate_resource_ex()
+        .done_or_null()
         .and_then(|node| node.try_cast::<InputEvent>().ok())
     else {
         return event;
@@ -122,7 +123,9 @@ fn press(widget: &mut Gd<Control>, event: Gd<InputEventScreenTouch>) {
 }
 
 pub(crate) fn input(widget: &mut Gd<Control>, event: Gd<InputEvent>) {
-    if !flag(&widget.clone().upcast(), "touch") || obj(&widget.clone().upcast(), "_touch_sampler").is_none() {
+    if !flag(&widget.clone().upcast(), "touch")
+        || obj(&widget.clone().upcast(), "_touch_sampler").is_none()
+    {
         return;
     }
     if let Ok(touch) = event.clone().try_cast::<InputEventScreenTouch>() {

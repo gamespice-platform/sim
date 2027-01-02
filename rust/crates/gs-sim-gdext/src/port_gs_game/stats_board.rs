@@ -124,10 +124,7 @@ fn values_of(tracker: &mut Obj, key: &StringName) -> Option<Obj> {
         let row = entry(&tracker.get("_players"), &key.to_variant())?;
         return entry(&row, &"session".to_variant())?.try_to().ok();
     }
-    if !tracker
-        .call("has_player", &[key.to_variant()])
-        .booleanize()
-    {
+    if !tracker.call("has_player", &[key.to_variant()]).booleanize() {
         return None;
     }
     tracker
@@ -203,11 +200,7 @@ impl Column {
     /// The lifetime figure once this game's is on top of it.
     fn merge(&mut self, held: f64, new: f64) -> f64 {
         let Some(stock) = &self.stock else {
-            return float(
-                &self
-                    .def
-                    .call("merge", vslice![held, new, true]),
-            );
+            return float(&self.def.call("merge", vslice![held, new, true]));
         };
         match stock.kind {
             0 => held + new,
@@ -340,8 +333,8 @@ impl GSSimStatsBoard {
 
 /// The module's hook, asked only when the game has one. No borrow of the board is held meanwhile.
 fn hook(module: i64, bit: u32, args: &[Variant]) -> VarDictionary {
-    let module = InstanceId::try_from_i64(module)
-        .and_then(|id| Gd::<Object>::try_from_instance_id(id).ok());
+    let module =
+        InstanceId::try_from_i64(module).and_then(|id| Gd::<Object>::try_from_instance_id(id).ok());
     let Some(mut module) = module else {
         return VarDictionary::new();
     };

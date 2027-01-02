@@ -6,10 +6,7 @@ use crate::world_awake::GSSimWorldAwake;
 use godot::classes::{CollisionObject3D, Engine, SceneTree, Script};
 use godot::prelude::*;
 
-static PROVIDER: Stock = Stock::new(
-    "zee_art_provider.gd",
-    &["pose_two_handed", "sprint_world"],
-);
+static PROVIDER: Stock = Stock::new("zee_art_provider.gd", &["pose_two_handed", "sprint_world"]);
 static REST: Stock = Stock::new("zee_world_model.gd", &["_rest"]);
 static MAG: Stock = Stock::new("zee_watched_magazine.gd", &["update", "hide"]);
 const TICKS: &str = "res://addons/zee_weapons/view/zee_world_ticks.gd";

@@ -66,8 +66,7 @@ fn map_editing(edit: &Obj) -> bool {
         || (obj(edit, "shell").is_some() && obj(edit, "world_editor").is_none())
 }
 
-static TOUCH: crate::stock::Stock =
-    crate::stock::Stock::new("fc_touch.gd", &["active", "is_held"]);
+static TOUCH: crate::stock::Stock = crate::stock::Stock::new("fc_touch.gd", &["active", "is_held"]);
 
 /// `FcTouch.active`: the touch overlay is up.
 fn touch_active(touch: &Obj) -> bool {
@@ -324,14 +323,12 @@ impl GSSimFcFireKeys {
         };
         let mut player = held::<Object>(client, &k.player);
         let touch = held::<Object>(client, &k._touch);
-        let editing = held::<Object>(client, &k._map_edit)
-            .is_some_and(|e| map_editing(&e));
+        let editing = held::<Object>(client, &k._map_edit).is_some_and(|e| map_editing(&e));
         let driven = rules.driven;
         // With the touch overlay up Godot turns every touch into a left click too, which must not read as the Fire key.
         let firing = !editing
             && driven
-            && ((down(&k.arena_fire)
-                && !touch.as_ref().is_some_and(touch_active))
+            && ((down(&k.arena_fire) && !touch.as_ref().is_some_and(touch_active))
                 || touch.as_ref().is_some_and(|t| touch_held(t, &k.fire)));
         let now = Time::singleton().get_ticks_msec() as f64 * 0.001;
         let right = driven
@@ -369,8 +366,8 @@ impl GSSimFcFireKeys {
         buttons = bit(buttons, FLASHLIGHT, flash > 0);
         // For the server's No Scope medal; nothing simulated reads it.
         buttons = bit(buttons, AIM, right && aims);
-        let reload = down(&k.arena_reload)
-            || touch.as_ref().is_some_and(|t| touch_held(t, &k.reload));
+        let reload =
+            down(&k.arena_reload) || touch.as_ref().is_some_and(|t| touch_held(t, &k.reload));
         buttons = bit(buttons, RELOAD, driven && reload);
         buttons = bit(buttons, FIRE_MODE, driven && down(&k.arena_fire_mode));
         buttons = bit(buttons, DROP, driven && down(&k.arena_weapon_drop));

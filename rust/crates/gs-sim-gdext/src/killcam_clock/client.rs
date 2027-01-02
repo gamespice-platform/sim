@@ -1,6 +1,6 @@
 //! Kill-view clip validation, camera handover and playback setup.
-use godot::classes::object::ConnectFlags;
 use super::{GSSimKillcam, GSSimKillcamRing, IDLE, WAITING};
+use godot::classes::object::ConnectFlags;
 pub(crate) mod host;
 use crate::killcam_stage::GSSimKillcamStage;
 use crate::stock::Stock;
@@ -180,8 +180,11 @@ fn start(cam: &mut Obj, buffer: Obj, kill: VarDictionary, info: VarDictionary) -
             node.add_child(&banner.try_cast::<Node>().ok()?);
         }
         if let Some(mut banner) = child(cam, "banner") {
-            banner
-                .connect_flags("skip_pressed", &cam.callable("request_skip"), ConnectFlags::ONE_SHOT);
+            banner.connect_flags(
+                "skip_pressed",
+                &cam.callable("request_skip"),
+                ConnectFlags::ONE_SHOT,
+            );
         }
     }
     if let Some(mut banner) = child(cam, "banner") {
@@ -439,7 +442,9 @@ fn pose_sample(
     killer: Variant,
     victim: Variant,
 ) -> VarDictionary {
-    let time = sample.get("time").and_then(|v| v.try_to_relaxed::<f64>().ok());
+    let time = sample
+        .get("time")
+        .and_then(|v| v.try_to_relaxed::<f64>().ok());
     let callable = |key: &str| {
         host.get(key)
             .try_to::<Callable>()

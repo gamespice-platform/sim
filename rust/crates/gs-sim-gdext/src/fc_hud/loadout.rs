@@ -1,8 +1,8 @@
 //! Dirty weapon rows, ability buttons and the ballot-aware stack.
 mod thumbnail;
-use crate::hud_piece::GSSimHudPiece;
 use super::*;
 use crate::held_slot as held;
+use crate::hud_piece::GSSimHudPiece;
 use godot::classes::{Engine, SubViewport};
 static GLANCE: Stock = Stock::inner(
     "res://game/fc_hud_glance.gd",

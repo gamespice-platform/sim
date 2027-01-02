@@ -196,7 +196,8 @@ fn flag_progress(objective: &mut Obj, own: u32) -> f64 {
     let area = if own & AREA != 0 {
         objective.call("capture_area", &[]).try_to::<Obj>().ok()
     } else {
-        obj(objective, "def").and_then(|def| obj(&def, "flag_capture_area").or_else(|| obj(&def, "area")))
+        obj(objective, "def")
+            .and_then(|def| obj(&def, "flag_capture_area").or_else(|| obj(&def, "area")))
     };
     let Some(centre) = area.and_then(|a| a.get("centre").try_to::<Vector3>().ok()) else {
         return 0.0;
@@ -447,7 +448,10 @@ fn take_manager_body(manager: &mut Obj, wire: &VarDictionary) {
     if let Some(tick) = wire.get("t") {
         manager.set("_tick", &int(&tick).to_variant());
     }
-    let Some(rows) = wire.get("o").and_then(|rows| rows.try_to::<AnyArray>().ok()) else {
+    let Some(rows) = wire
+        .get("o")
+        .and_then(|rows| rows.try_to::<AnyArray>().ok())
+    else {
         return;
     };
     let by_id = (SET.own(&set) == 0).then(|| dict(&set, "_by_id"));

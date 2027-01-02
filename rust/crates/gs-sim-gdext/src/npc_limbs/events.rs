@@ -213,9 +213,8 @@ pub(crate) fn bind_view(body: &Obj, view: &Gd<Node3D>) {
             if let (Ok(key), Ok(def)) = (
                 key.try_to_relaxed::<StringName>(),
                 def.try_to::<VarDictionary>(),
-            )
-                && crate::zz::view::cuts::draw(&mut view.clone(), &key, &def, Vector3::ZERO, true)
-                    .is_some()
+            ) && crate::zz::view::cuts::draw(&mut view.clone(), &key, &def, Vector3::ZERO, true)
+                .is_some()
             {
                 continue;
             }

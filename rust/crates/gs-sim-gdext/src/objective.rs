@@ -25,7 +25,9 @@ pub(crate) fn out3(v: Vec3) -> Vector3 {
 /// One property, or the name of what was wrong with it.
 fn read<T: FromGodot>(from: &Gd<Object>, name: &str, wrong: &mut Vec<String>) -> Option<T> {
     let v = from.get(name);
-    let got = (!v.is_nil()).then(|| v.try_to_relaxed::<T>().ok()).flatten();
+    let got = (!v.is_nil())
+        .then(|| v.try_to_relaxed::<T>().ok())
+        .flatten();
     if got.is_none() {
         wrong.push(format!("{name} is {:?}", v.get_type()));
     }

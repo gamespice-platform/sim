@@ -682,7 +682,10 @@ impl GSSimNetInputs {
         let Ok(bytes) = reader.get("_bytes").try_to::<PackedByteArray>() else {
             return;
         };
-        let end = reader.get("_end_bits").try_to_relaxed::<i64>().unwrap_or(-1);
+        let end = reader
+            .get("_end_bits")
+            .try_to_relaxed::<i64>()
+            .unwrap_or(-1);
         let span = (server_roster::int(&reader, "_bit_pos"), end);
         let own = Some(reader.clone());
         let (inputs, end) = this.bind().kinds.read_from(&bytes, span, own, &make);

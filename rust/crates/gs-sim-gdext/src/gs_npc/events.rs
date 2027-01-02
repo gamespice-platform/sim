@@ -94,7 +94,8 @@ fn remove_stock(spawner: &mut Obj, id: i64, reason: StringName) -> bool {
     }
     let owners = spawner.get("_by_owner").to::<VarDictionary>();
     if let Some(list) = owners.get(&npc.get("owner_id")) {
-        list.to::<godot::builtin::AnyArray>().erase(&id.to_variant());
+        list.to::<godot::builtin::AnyArray>()
+            .erase(&id.to_variant());
     }
     spawner.emit_signal("removed", vslice![npc, reason]);
     npc.set("alive", &false.to_variant());
@@ -128,10 +129,7 @@ fn report_stock(spawner: &mut Obj, id: i64, by: StringName) -> bool {
     }
     npc.set("health", &0.0.to_variant());
     let kill_count = (spawner.get("kill_count").to::<i64>() + 1).to_variant();
-    spawner.set(
-        "kill_count",
-        &kill_count,
-    );
+    spawner.set("kill_count", &kill_count);
     if let Some(mut brain) = obj(&npc, "brain") {
         ai::died(&mut brain, &by);
     }

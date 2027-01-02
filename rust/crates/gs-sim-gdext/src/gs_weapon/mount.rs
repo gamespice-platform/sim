@@ -199,10 +199,7 @@ pub(super) fn first(view: &mut Obj, art: &Obj) {
     if let Some(mut node) = super::housing::build(&style) {
         let at = Transform3D::new(Basis::IDENTITY, node.get_position());
         if VIEW.own(view) & 2 != 0 {
-            let Ok(part) = view
-                .call("_add_built", vslice![node, at])
-                .try_to::<Model>()
-            else {
+            let Ok(part) = view.call("_add_built", vslice![node, at]).try_to::<Model>() else {
                 return;
             };
             node = part;

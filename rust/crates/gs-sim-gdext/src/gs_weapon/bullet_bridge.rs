@@ -125,7 +125,12 @@ fn applies(node: &Obj, tuning: &Obj) -> bool {
 }
 
 fn multiply(tuning: &Obj, scales: &Obj, fields: &[(&str, &str)]) -> Obj {
-    let Some(copy) = tuning.clone().cast::<Resource>().duplicate_resource_ex().done_or_null() else {
+    let Some(copy) = tuning
+        .clone()
+        .cast::<Resource>()
+        .duplicate_resource_ex()
+        .done_or_null()
+    else {
         return tuning.clone();
     };
     let mut copy = copy.upcast::<Object>();

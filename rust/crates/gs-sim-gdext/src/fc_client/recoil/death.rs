@@ -1,6 +1,6 @@
 //! FC's network and local kill events share the body fall, voice and final killcam record.
-use crate::any_dict::AnyPush as _;
 use super::{GSSimFcRecoil, local};
+use crate::any_dict::AnyPush as _;
 mod award;
 pub(crate) mod body;
 mod feed;
@@ -143,7 +143,10 @@ impl GSSimFcRecoil {
         else {
             return;
         };
-        if let Some(mut timer) = node.get_tree_or_null().map(|mut tree| tree.create_timer(0.25)) {
+        if let Some(mut timer) = node
+            .get_tree_or_null()
+            .map(|mut tree| tree.create_timer(0.25))
+        {
             let callback = screen
                 .callable("prepare_killer_arms")
                 .bindv(&varray![killer]);

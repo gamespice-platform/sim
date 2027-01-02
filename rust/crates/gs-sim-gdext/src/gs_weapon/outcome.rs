@@ -85,7 +85,8 @@ impl GSSimWeaponOutcome {
     #[func(gd_self)]
     fn add_shot(this: Gd<Self>, shot: Variant) -> Variant {
         crate::calls::hit("GSSimWeaponOutcome.add_shot");
-        this.get("shots").call("append", std::slice::from_ref(&shot));
+        this.get("shots")
+            .call("append", std::slice::from_ref(&shot));
         shot
     }
 

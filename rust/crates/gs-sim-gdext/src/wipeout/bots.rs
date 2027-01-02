@@ -14,14 +14,7 @@ use super::{io_bot::GSSimWipeoutIoBot, runners::GSSimWipeoutRunners};
 type Obj = Gd<Object>;
 static RUNNERS: Stock = Stock::new(
     "wo_runners.gd",
-    &[
-        "run",
-        "_ready_for",
-        "_on_due",
-        "tune",
-        "sent",
-        "race_order",
-    ],
+    &["run", "_ready_for", "_on_due", "tune", "sent", "race_order"],
 );
 static GAME: Stock = Stock::new("wo_game_runners.gd", &["_drive_io", "race_order"]);
 static IO: Stock = Stock::new("wo_io_bot.gd", &["run", "_on_asks"]);

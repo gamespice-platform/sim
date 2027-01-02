@@ -82,9 +82,8 @@ impl GSSimNpcSpawnerTick {
     fn npcs_near(spawner: Gd<Object>, point: Vector3, radius: f64) -> VarArray {
         crate::calls::hit("GSSimNpcSpawnerTick.npcs_near");
         let reach = radius * radius;
-        let near = |npc: &Gd<Object>| {
-            f64::from(npc::position(npc).distance_squared_to(point)) <= reach
-        };
+        let near =
+            |npc: &Gd<Object>| f64::from(npc::position(npc).distance_squared_to(point)) <= reach;
         gathered(npc::living(&spawner).into_iter().filter(near))
     }
 

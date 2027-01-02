@@ -216,12 +216,7 @@ impl GSSimBusesNet {
 
     /// The fields of one message by name, and `ok`.
     #[func]
-    fn unpack(
-        &self,
-        kind: i64,
-        body: PackedByteArray,
-        falls: Option<Gd<Object>>,
-    ) -> VarDictionary {
+    fn unpack(&self, kind: i64, body: PackedByteArray, falls: Option<Gd<Object>>) -> VarDictionary {
         read(kind, &mut Reader::new(body.as_slice()), falls)
     }
 }

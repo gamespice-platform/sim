@@ -1,6 +1,6 @@
 //! The authority picks one reaction and sends it with the death event.
-use crate::any_dict::AnySet as _;
 use super::{GSSimPhGame, Obj, flag, num, obj, players, sides, whole};
+use crate::any_dict::AnySet as _;
 use crate::{gs_player::death, stock::Stock};
 use godot::{builtin::AnyDictionary, classes::Node3D, prelude::*};
 static PROGRESS: Stock = Stock::new("ph_progress.gd", &["on_died"]);
@@ -140,10 +140,7 @@ fn died(game: &mut Obj, mut player: Obj, damage: Obj) {
         reaction(game, &player, &damage, shooter.as_ref()).to_variant()
     };
     player.set("death", &fall);
-    game.emit_signal(
-        "player_died",
-        vslice![id, by, why, damage.get("weapon_id")],
-    );
+    game.emit_signal("player_died", vslice![id, by, why, damage.get("weapon_id")]);
 }
 #[godot_api(secondary)]
 impl GSSimPhGame {
