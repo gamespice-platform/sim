@@ -914,6 +914,7 @@ mod player_walk;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_zones;
 #[cfg(feature = "players")]
+mod list_rules;
 mod players;
 #[cfg(any(feature = "brain", feature = "clips"))]
 mod pool;

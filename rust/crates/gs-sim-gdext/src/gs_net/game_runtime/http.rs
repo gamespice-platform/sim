@@ -480,6 +480,21 @@ impl GSSimHttpServer {
     fn _close(_this: Gd<Self>, c: Obj) {
         close(&c);
     }
+    /// `GSHttpServer.stop`'s connections: each closed, a game's own `_close` asked, the list emptied.
+    #[func(gd_self)]
+    fn close_connections(this: Gd<Self>) {
+        let mut host: Obj = this.upcast();
+        let own = HTTP.own(&host) & 256 != 0;
+        let connections = host.get("_conns");
+        for conn in connections.to::<godot::builtin::AnyArray>().iter_shared() {
+            if own {
+                host.call("_close", &[conn]);
+            } else if let Ok(conn) = conn.try_to::<Obj>() {
+                close(&conn);
+            }
+        }
+        connections.call("clear", &[]);
+    }
     #[func(gd_self)]
     fn _route(this: Gd<Self>, mut req: Obj) -> Option<Obj> {
         route(&mut this.upcast(), &mut req)
