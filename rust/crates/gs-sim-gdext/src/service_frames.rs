@@ -1,5 +1,6 @@
 // the derive writes `base: base` for a class whose only field is its base
 #![allow(clippy::redundant_field_names)]
+mod achievement_rules;
 pub(crate) mod achievements;
 mod clocks;
 mod deploy;

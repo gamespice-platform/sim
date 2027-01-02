@@ -396,6 +396,13 @@ impl GSSimPropsRuntime {
         impact_native(&mut damage, id, Some(speed), &by)
     }
     /// The health left, or why it was refused (below 0): `GSPropDamage._refused` words it.
+    /// What a refused `hurt` or `break_now` means, in words, as `[code, message, detail]`.
+    #[func]
+    fn refusal(&self, damage: Obj, why: i64, id: i64, verb: GString) -> PackedStringArray {
+        crate::calls::hit("GSSimPropsRuntime.refusal");
+        refusal_of(&damage, why, id, &verb.to_string())
+    }
+
     #[func]
     fn hurt(&self, mut damage: Obj, id: i64, amount: f64, by: StringName) -> f64 {
         crate::calls::hit("GSSimPropsRuntime.hurt");
@@ -418,4 +425,42 @@ impl GSSimPropsRuntime {
         crate::calls::hit("GSSimPropsRuntime.break_prop");
         broken(&mut damage, &prop, &by)
     }
+}
+/// A refusal as `[code, message, detail]`, from the reason the hurt or break gave.
+fn refusal_of(damage: &Obj, why: i64, id: i64, verb: &str) -> PackedStringArray {
+    let (code, message, detail) = match why {
+        NOT_OURS => (
+            "forbidden",
+            format!("Only an authoritative prop-damage node may {verb} a prop."),
+            String::new(),
+        ),
+        NO_AMOUNT => (
+            "invalid",
+            "Damage must be positive.".to_string(),
+            String::new(),
+        ),
+        NO_SPAWNER => ("state", "No spawner.".to_string(), String::new()),
+        NO_PROP => ("invalid", "No such prop.".to_string(), id.to_string()),
+        _ => {
+            let name = obj(damage, "_spawner")
+                .and_then(|spawner| prop_of(&spawner, id))
+                .and_then(|prop| obj(&prop, "def"))
+                .map_or_else(String::new, |mut def| {
+                    def.call("name_or_id", &[]).stringify().to_string()
+                });
+            if why == UNBREAKABLE {
+                (
+                    "unsupported",
+                    "That prop cannot be broken.".to_string(),
+                    name,
+                )
+            } else {
+                ("forbidden", "Its owner has protected it.".to_string(), name)
+            }
+        }
+    };
+    [code, &message, &detail]
+        .iter()
+        .map(|s| GString::from(*s))
+        .collect()
 }
