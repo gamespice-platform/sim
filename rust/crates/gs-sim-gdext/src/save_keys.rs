@@ -19,16 +19,19 @@ pub struct GSSimSave {}
 impl GSSimSave {
     #[func]
     fn valid_key(key: GString) -> bool {
+        crate::calls::hit("GSSimSave.valid_key");
         let key = key.to_string();
         !key.starts_with('.') && named(&key, 96, &['_', '-', '.'])
     }
     #[func]
     fn valid_id(slot: GString) -> bool {
+        crate::calls::hit("GSSimSave.valid_id");
         named(&slot.to_string(), 64, &['_', '-'])
     }
     /// The keys in `directory`: every file ending in `suffix`, with it cut off.
     #[func]
     fn keys(directory: GString, suffix: GString) -> PackedStringArray {
+        crate::calls::hit("GSSimSave.keys");
         let mut out = PackedStringArray::new();
         if !DirAccess::dir_exists_absolute(&directory) {
             return out;
