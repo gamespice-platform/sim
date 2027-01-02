@@ -188,12 +188,22 @@ fn rules(host: &Obj) -> Vec<u8> {
         return Vec::new();
     };
     let rules = snap.get("rules").to::<VarDictionary>();
-    let mut out = vec![0x45];
-    word(&mut out, rules.len().min(65535) as i64);
+    let mut out = vec![0x45, 0, 0];
+    // The split reply holds MAX * CHUNK bytes with its 4-byte header. Only whole rules
+    // that fit are written, and the count is the number written.
+    let room = MAX * CHUNK - 4;
+    let mut count = 0u16;
     for (name, value) in rules.iter_shared() {
-        string(&mut out, &name.stringify().to_string());
-        string(&mut out, &value.stringify().to_string());
+        let mut row = Vec::new();
+        string(&mut row, &name.stringify().to_string());
+        string(&mut row, &value.stringify().to_string());
+        if out.len() + row.len() > room || count == u16::MAX {
+            break;
+        }
+        out.append(&mut row);
+        count += 1;
     }
+    out[1..3].copy_from_slice(&count.to_le_bytes());
     out
 }
 fn split(host: &mut Obj, body: &[u8]) -> Packets {
