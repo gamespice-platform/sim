@@ -4,6 +4,7 @@ use crate::brain::GSSimBotMind;
 use crate::random::next_unit;
 use crate::stock::Stock;
 use godot::builtin::AnyArray;
+use godot::classes::Script;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -158,6 +159,18 @@ fn stock_home(style: &mut Obj, mind: &mut Mind) -> bool {
     true
 }
 
+/// A script constant. A subclass's constant map lists only its own, so the bases are walked.
+fn constant(style: &Obj, name: &str) -> VarDictionary {
+    let mut next = style.get_script();
+    while let Some(mut script) = next {
+        if let Some(value) = script.get_script_constant_map().get(name) {
+            return value.to();
+        }
+        next = script.get_base_script();
+    }
+    VarDictionary::new()
+}
+
 fn table(style: &Obj, settings: &Obj) -> VarDictionary {
     let mut base = settings.clone();
     loop {
@@ -170,7 +183,7 @@ fn table(style: &Obj, settings: &Obj) -> VarDictionary {
         }
         let table = base.get("_style_table").to::<VarDictionary>();
         return if table.is_empty() {
-            style.get("_default_table").to()
+            constant(style, "DEFAULTS")
         } else {
             table
         };
@@ -205,10 +218,7 @@ fn apply(style: &mut Obj, given: VarDictionary, p: &Obj) {
     set(style, "rev", rev);
     let active = !given.is_empty();
     set(style, "active", active);
-    let mut row = style
-        .get("_neutral")
-        .to::<VarDictionary>()
-        .duplicate_shallow();
+    let mut row = constant(style, "NEUTRAL").duplicate_shallow();
     for (key, value) in given.iter_shared() {
         row.set(&key, &value);
     }
