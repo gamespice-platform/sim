@@ -37,8 +37,11 @@ jobs:
         needs: validate
         name: native ${{ matrix.platform }}
         runs-on: ${{ matrix.runner }}
+        # The Intel macOS cross build ran past 180 minutes at codegen-units=1 (2027-01-02): it alone splits codegen.
+        env:
+            CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ matrix.platform == 'macos-x86_64' && '16' || '1' }}
         # A cold macOS build alone takes about 25 minutes; with the unit tests before it, 40 was too short.
-        timeout-minutes: 180
+        timeout-minutes: 360
         strategy:
             fail-fast: false
             matrix:
@@ -160,7 +163,7 @@ jobs:
         needs: validate
         name: native ${{ matrix.platform }}
         runs-on: ubuntu-22.04
-        timeout-minutes: 180
+        timeout-minutes: 360
         strategy:
             fail-fast: false
             matrix:
