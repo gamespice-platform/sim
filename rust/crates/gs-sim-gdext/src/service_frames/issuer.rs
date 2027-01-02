@@ -118,10 +118,7 @@ fn frame(node: &mut Obj) {
         let crowded = connections.len() as i64 >= whole(node, "max_connections")
             || obj(node, "_addresses").is_some_and(|mut limits| {
                 !limits
-                    .call(
-                        "has_room",
-                        vslice![connections, peer.get_connected_host()],
-                    )
+                    .call("has_room", vslice![connections, peer.get_connected_host()])
                     .booleanize()
             });
         if crowded {

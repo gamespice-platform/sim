@@ -80,7 +80,9 @@ fn count(window: &mut Obj, list: &mut VarArray, now: i64) -> f64 {
 pub(super) fn add(window: &mut Obj, subject: &GString, weight: f64, threshold: i64) -> f64 {
     let hooks = WINDOW.own(window);
     if hooks & 1 != 0 {
-        return window.call("add", vslice![*subject, weight, threshold]).to();
+        return window
+            .call("add", vslice![*subject, weight, threshold])
+            .to();
     }
     let now = ticks();
     if hooks & 4 != 0 {
