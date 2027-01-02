@@ -491,8 +491,15 @@ impl GSSimFcFigures {
             };
             (batch, std::mem::take(&mut me.queue), me.carried, me.usec)
         };
-        // A body rebuilt after its present queued the figure it had then.
-        queue.retain(|q| q.figure.is_instance_valid());
+        // A body rebuilt after its present queued the figure it had then, and one removed since is out of the tree
+        // until its deferred free: nothing draws it, and asking its global transform logs an error.
+        queue.retain(|q| {
+            q.figure.is_instance_valid()
+                && q.figure
+                    .clone()
+                    .try_cast::<godot::classes::Node>()
+                    .is_ok_and(|node| node.is_inside_tree())
+        });
         let all = budget_usec <= 0 || (max_wait > 0 && carried >= max_wait);
         // As many first as the budget holds at the last cost: one call for a crowd is cheaper than one per few.
         let mut take = if all {
