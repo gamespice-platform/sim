@@ -14,6 +14,12 @@ on:
     pull_request:
     workflow_dispatch:
 
+# The extension crate is large: with debug info its test build (library and harness at once) ran the
+# 16 GB Linux runners out of memory. CI ships only release builds, which have none anyway.
+env:
+    CARGO_PROFILE_DEV_DEBUG: 0
+    CARGO_PROFILE_TEST_DEBUG: 0
+
 jobs:
     validate:
         uses: gamespice-platform/ci/.github/workflows/validate.yml@v1.4.9
@@ -71,6 +77,9 @@ jobs:
             run:
                 shell: bash
         steps:
+            - name: More swap (the extension crate is large)
+              if: runner.os == 'Linux'
+              run: sudo fallocate -l 12G /swap-ci && sudo chmod 600 /swap-ci && sudo mkswap /swap-ci && sudo swapon /swap-ci || echo "::warning::no extra swap"
             - uses: actions/checkout@v4
             - name: Is there a crate yet
               id: crate
@@ -189,6 +198,9 @@ jobs:
             run:
                 shell: bash
         steps:
+            - name: More swap (the extension crate is large)
+              if: runner.os == 'Linux'
+              run: sudo fallocate -l 12G /swap-ci && sudo chmod 600 /swap-ci && sudo mkswap /swap-ci && sudo swapon /swap-ci || echo "::warning::no extra swap"
             - uses: actions/checkout@v4
               with:
                   path: project
@@ -252,6 +264,9 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 40
         steps:
+            - name: More swap (the extension crate is large)
+              if: runner.os == 'Linux'
+              run: sudo fallocate -l 12G /swap-ci && sudo chmod 600 /swap-ci && sudo mkswap /swap-ci && sudo swapon /swap-ci || echo "::warning::no extra swap"
             - uses: actions/checkout@v4
               with:
                   path: project
